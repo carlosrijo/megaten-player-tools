@@ -25,7 +25,7 @@ use indexmap::IndexSet;
 use super::effect::Effect;
 use super::gear_effects;
 use crate::Result;
-use crate::data::game_data::{GameData, double_parse, int_parse, member_objects, member_text, parse_xml, reference_rows, server_constants_text, xml_children, xml_value};
+use crate::data::game_data::{GameData, d8, double_parse, int_parse, member_objects, member_text, parse_xml, reference_rows, server_constants_text, xml_children, xml_value};
 use crate::data::stat_labels;
 use crate::fmt;
 use crate::game::progress_reader::ProgressState;
@@ -345,11 +345,6 @@ impl Rules {
         }
         Ok(r)
     }
-}
-
-/// `{n:D8}`
-fn d8(n: i32) -> String {
-    if n < 0 { format!("-{:08}", -(n as i64)) } else { format!("{n:08}") }
 }
 
 fn tsv(name: &str) -> Result<Vec<Vec<String>>> {
