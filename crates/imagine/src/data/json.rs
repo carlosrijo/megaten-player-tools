@@ -134,14 +134,7 @@ pub fn num(n: Option<&Value>) -> Option<f64> {
 /// `double.TryParse(s, NumberStyles.Float, InvariantCulture)`: white space around the number is only the ASCII kind .NET
 /// allows (9-13 and 32; not U+00A0 and the like), "NaN" parses.
 fn parse_double(s: &str) -> Option<f64> {
-    let t = s.trim_matches(|c: char| matches!(c, '\t'..='\r' | ' ' | '\0'));
-    if t.chars().next().is_none_or(char::is_whitespace) || t.chars().last().is_none_or(char::is_whitespace) {
-        return None;
-    }
-    if t.eq_ignore_ascii_case("nan") {
-        return Some(f64::NAN);
-    }
-    crate::fmt::parse_f64(t)
+    crate::fmt::parse_f64(s.trim_matches(|c: char| matches!(c, '\t'..='\r' | ' ' | '\0')))
 }
 
 /// `Json.Int(n)` (default 0): the number truncated toward zero (saturating, NaN -> 0 like .NET 9+).
@@ -180,6 +173,11 @@ pub fn truthy(n: Option<&Value>) -> bool {
 /// `Json.Arr`: the non-null elements of an array; nothing for anything that is not an array.
 pub fn arr(n: Option<&Value>) -> impl Iterator<Item = &Value> {
     n.and_then(|v| v.as_array()).into_iter().flatten().filter(|v| !v.is_null())
+}
+
+/// The numbers of an array as ints ([`int`]), leaving out the zeros.
+pub fn nonzero_ints(n: Option<&Value>) -> Vec<i32> {
+    arr(n).map(|x| int(Some(x))).filter(|&x| x != 0).collect()
 }
 
 /// `JsonNode.ToString()`: a string without quotes, other values as JSON text; `None` for null.

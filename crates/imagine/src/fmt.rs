@@ -251,16 +251,14 @@ pub fn parse_f64(s: &str) -> Option<f64> {
     if t.is_empty() {
         return None;
     }
-    let lower = t.to_ascii_lowercase();
-    match lower.as_str() {
-        "nan" | "+nan" | "-nan" => return Some(f64::NAN),
-        "infinity" | "+infinity" | "∞" | "+∞" => return Some(f64::INFINITY),
-        "-infinity" | "-∞" => return Some(f64::NEG_INFINITY),
-        _ => {}
-    }
     // Rust also reads "inf"/"nan" spellings .NET doesn't; anything with letters other than an exponent is rejected
-    if lower.chars().any(|c| c.is_ascii_alphabetic() && c != 'e') {
-        return None;
+    if t.contains('∞') || t.chars().any(|c| c.is_ascii_alphabetic() && !matches!(c, 'e' | 'E')) {
+        return match t.to_ascii_lowercase().as_str() {
+            "nan" | "+nan" | "-nan" => Some(f64::NAN),
+            "infinity" | "+infinity" | "∞" | "+∞" => Some(f64::INFINITY),
+            "-infinity" | "-∞" => Some(f64::NEG_INFINITY),
+            _ => None,
+        };
     }
     t.parse::<f64>().ok()
 }

@@ -1111,7 +1111,7 @@ impl GameData {
                 continue;
             }
             let Some(id) = crate::fmt::parse_i32(key) else { continue };
-            if names.get(&id).cloned().flatten().is_some_and(|n| crate::text::eq_ic(&n, name.trim())) {
+            if names.get(&id).and_then(|n| n.as_deref()).is_some_and(|n| crate::text::eq_ic(n, name.trim())) {
                 if found.is_some_and(|f| f != id) {
                     return Ok(None);
                 }
@@ -1352,7 +1352,7 @@ impl GameData {
     /// name shown is the game's own. Pages show such a name greyed out, with the Japanese in its tooltip.
     pub fn skill_name_ja(&self, id: i32) -> Result<Option<String>> {
         let Some((ja, en)) = self.skill_translations()?.get(&id) else { return Ok(None) };
-        Ok((self.skill_names()?.get(&id).cloned().flatten().as_deref() == Some(en.as_str())).then(|| ja.clone()))
+        Ok((self.skill_names()?.get(&id).and_then(|n| n.as_deref()) == Some(en.as_str())).then(|| ja.clone()))
     }
 
     // ---------- Enchants (tarot/soul crystals) and fusion sets ----------
@@ -1378,7 +1378,6 @@ impl GameData {
     pub fn enchant_sets(&self) -> Result<&Vec<EnchantSet>> {
         once(&self.enchant_sets, || {
             let root = self.load_content_json(&["armory", "enchant-sets.json"], json!({ "sets": {} }))?;
-            let nonzero = |n: Option<&Value>| -> Vec<i32> { json::arr(n).map(|x| json::int(Some(x))).filter(|&x| x != 0).collect() };
             let mut res = Vec::new();
             for (_, v) in json::as_object(root.at("sets"))? {
                 if v.is_null() {
@@ -1387,8 +1386,8 @@ impl GameData {
                 res.push(EnchantSet {
                     id: json::int(v.at("id")),
                     effects: json::arr(v.at("effects")).map(|x| json::int(Some(x))).collect(),
-                    tokusei: nonzero(v.at("tokuseiIds")),
-                    conditions: json::arr(v.at("conditions")).map(|c| (json::int(c.at("type")), nonzero(c.at("tokuseiIds")))).collect(),
+                    tokusei: json::nonzero_ints(v.at("tokuseiIds")),
+                    conditions: json::arr(v.at("conditions")).map(|c| (json::int(c.at("type")), json::nonzero_ints(c.at("tokuseiIds")))).collect(),
                 });
             }
             Ok(res)
@@ -1468,12 +1467,8 @@ impl GameData {
     /// one id come from the same crystal, but only one side may be in a table.
     pub fn crystal_name(&self, id: i32, tarot: Option<bool>) -> Result<Option<String>> {
         let sides = self.enchant_sides()?;
-        let mut tries: Vec<(i32, bool)> = Vec::new();
-        match tarot {
-            Some(t) => tries.extend([(id, t), (id, !t)]),
-            None => tries.extend([(id, true), (id, false)]),
-        }
-        for key in tries {
+        let first = tarot.unwrap_or(true);
+        for key in [(id, first), (id, !first)] {
             if let Some(side) = sides.get(&key) {
                 if side.crystal_item > 0 {
                     if let Some(n) = self.item_name(side.crystal_item)?.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()) {
@@ -1562,7 +1557,7 @@ impl GameData {
         })?;
         Ok(match src {
             SItemSource::Game(m) => m.get(&id).cloned().unwrap_or_default(),
-            SItemSource::Website(o) => json::arr(o.get(&id.to_string())).map(|x| json::int(Some(x))).filter(|&x| x != 0).collect(),
+            SItemSource::Website(o) => json::nonzero_ints(o.get(&id.to_string())),
         })
     }
 
@@ -1711,19 +1706,18 @@ impl GameData {
                     if sides.contains_key(&(eid, is_tarot)) {
                         continue;
                     }
-                    let nonzero = |n: Option<&Value>| -> Vec<i32> { json::arr(n).map(|x| json::int(Some(x))).filter(|&x| x != 0).collect() };
                     sides.insert(
                         (eid, is_tarot),
                         EnchantSide {
                             name: json::str(s.at("name")),
-                            tokusei: nonzero(s.at("tokuseiIds")),
+                            tokusei: json::nonzero_ints(s.at("tokuseiIds")),
                             conditions: json::arr(s.at("conditions"))
                                 .map(|c| {
                                     (
                                         json::int(c.at("type")),
                                         json::int(json::arr(c.at("params")).next()),
                                         json::int(json::arr(c.at("params")).nth(1)),
-                                        nonzero(c.at("tokuseiIds")),
+                                        json::nonzero_ints(c.at("tokuseiIds")),
                                     )
                                 })
                                 .collect(),
@@ -1836,8 +1830,7 @@ impl GameData {
         if let Some(d) = st.defs.get(&id) {
             return Ok(d.clone());
         }
-        let mut d: Option<Arc<TokuseiDef>> = None;
-        if let Some(j) = self.tokusei()?.at(&id.to_string()) {
+        let d = if let Some(j) = self.tokusei()?.at(&id.to_string()) {
             let v = |c: &Value, id_field: &str| TokValue {
                 id: json::str(c.at(id_field)),
                 r#type: json::int(c.at("type")),
@@ -1847,7 +1840,7 @@ impl GameData {
                 precision: json::int(c.at("attr").at("precision")),
                 modifier: None,
             };
-            d = Some(Arc::new(TokuseiDef {
+            Some(Arc::new(TokuseiDef {
                 id,
                 target: json::str(j.at("target")).unwrap_or_else(|| "SELF".into()),
                 conditions: json::arr(j.at("conditions"))
@@ -1863,11 +1856,9 @@ impl GameData {
                 correct: json::arr(j.at("correct")).chain(json::arr(j.at("tokuseiCorrect"))).map(|c| v(c, "id")).collect(),
                 aspects: json::arr(j.at("aspects")).map(|c| v(c, "type")).collect(),
                 from_client_text: false,
-            }));
-        }
-        let d = match d {
-            Some(d) => Some(d),
-            None => self.client_tokusei(id)?,
+            }))
+        } else {
+            self.client_tokusei(id)?
         };
         st.defs.insert(id, d.clone());
         Ok(d)
