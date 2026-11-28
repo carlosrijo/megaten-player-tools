@@ -7,9 +7,6 @@
 //! is shared (`Arc`); the fusion parser's crystal test (`data.IsCrystal`) cannot report an error through the parser's
 //! `bool` callback, so a data file that cannot be read counts as "not a crystal" there.
 
-// The checks keep the C# shape (nested ifs, index loops) so each line can be compared with the original.
-#![allow(clippy::collapsible_if, clippy::needless_range_loop, clippy::type_complexity, clippy::too_many_arguments, clippy::manual_range_contains)]
-
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 use std::sync::atomic::{AtomicI32, Ordering};

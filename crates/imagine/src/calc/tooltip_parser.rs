@@ -176,36 +176,21 @@ impl TooltipParser {
                     target = "self".into();
                 };
             }
-            if rx::is(trim, r"^\[Characteristics\]$") {
-                section = "characteristic".into();
+            // section headers: (pattern, section, the next line is the crystal's or card's name)
+            const HEADERS: [(&str, &str, bool); 5] = [
+                (r"^\[Characteristics\]$", "characteristic", false),
+                (r"^\[Modification Slot\]$", "mod", false),
+                (r"^\[Tarot Fusion\]$", "tarot", true),
+                (r"^\[Soul Fusion\]$", "soul", true),
+                (r"^\[Appearance Bonus\]$", "appearance", false),
+            ];
+            if let Some(&(_, s, name_line)) = trim.starts_with('[').then(|| HEADERS.iter().find(|h| rx::is(trim, h.0))).flatten() {
+                section = s.into();
                 reset!();
                 cur_set = None;
-                continue;
-            }
-            if rx::is(trim, r"^\[Modification Slot\]$") {
-                section = "mod".into();
-                reset!();
-                cur_set = None;
-                continue;
-            }
-            if rx::is(trim, r"^\[Tarot Fusion\]$") {
-                section = "tarot".into();
-                reset!();
-                cur_set = None;
-                skip_first = true;
-                continue;
-            }
-            if rx::is(trim, r"^\[Soul Fusion\]$") {
-                section = "soul".into();
-                reset!();
-                cur_set = None;
-                skip_first = true;
-                continue;
-            }
-            if rx::is(trim, r"^\[Appearance Bonus\]$") {
-                section = "appearance".into();
-                reset!();
-                cur_set = None;
+                if name_line {
+                    skip_first = true;
+                }
                 continue;
             }
             if rx::is(trim, r"^\[Expiration Date\]") {

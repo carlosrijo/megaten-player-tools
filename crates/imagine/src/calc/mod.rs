@@ -1,4 +1,7 @@
 //! Port of `src/Calc/*.cs`: effects and bonus math.
+
+// The checks keep the C# shape (nested ifs, index loops) so each line can be compared with the original.
+#![allow(clippy::collapsible_if, clippy::needless_range_loop, clippy::type_complexity, clippy::too_many_arguments, clippy::manual_range_contains)]
 pub mod effect;
 pub mod tooltip_parser;
 pub mod bonuses;

@@ -14,9 +14,6 @@
 //! [`Result`]; `GameData` is shared (`Arc`) because the calculators are used from worker threads; where a C# string could be
 //! null and the C# would have thrown (a missing stat id, a missing condition type) the text is empty here.
 
-// The checks keep the C# shape (nested ifs, index loops) so each line can be compared with the original.
-#![allow(clippy::collapsible_if, clippy::needless_range_loop, clippy::type_complexity, clippy::too_many_arguments, clippy::manual_range_contains)]
-
 use std::sync::Arc;
 
 use indexmap::IndexMap;

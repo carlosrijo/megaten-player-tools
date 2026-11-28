@@ -17,9 +17,6 @@
 //! quest-bonus-game.tsv = server QuestBonusData, reference\compendium-bonus-game.tsv = DevilBookBonusData + client text),
 //! and their descriptions name the bonuses here.
 
-// The checks keep the C# shape (nested ifs, index loops) so each line can be compared with the original.
-#![allow(clippy::collapsible_if, clippy::needless_range_loop, clippy::type_complexity, clippy::too_many_arguments, clippy::manual_range_contains)]
-
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
