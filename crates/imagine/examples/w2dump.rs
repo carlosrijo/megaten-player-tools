@@ -465,7 +465,7 @@ fn gear(h: &mut H) -> Result<()> {
         for al in aligns {
             let classes = store.expertise_classes()?;
             let ranks = store.expertise_ranks()?;
-            let mk = |table: Option<Vec<imagine::game::SetRecord>>, classes: &IndexMap<String, i32>, ranks: Option<IndexMap<i32, i32>>| GearEffects::new(al, classes, Arc::clone(&data), table, ranks);
+            let mk = |table: Option<Vec<imagine::game::SetRecord>>, classes: &IndexMap<String, i32>, ranks: Option<IndexMap<i32, i32>>| GearEffects::new(al, classes, Arc::clone(&data), table.map(Into::into), ranks);
             h.try_(&format!("{who} A {al} full"), |h| Ok(sets_dump(h, &mk(table.clone(), &classes, Some(ranks.clone())).compute(&texts, idv, t_, s_, d_, level, None)?)));
             h.try_(&format!("{who} A {al} no table"), |h| Ok(sets_dump(h, &mk(None, &classes, Some(ranks.clone())).compute(&texts, idv, t_, s_, d_, level, None)?)));
             h.try_(&format!("{who} A {al} no table no ranks"), |h| Ok(sets_dump(h, &mk(None, &IndexMap::new(), None).compute(&texts, idv, None, None, None, 0, None)?)));

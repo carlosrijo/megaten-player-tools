@@ -122,7 +122,7 @@ fn set_bonuses_and_appearance() {
         SetRecord { id: 278, pieces: vec![4274], tokusei: vec![60350] },
         SetRecord { id: 4, pieces: vec![6527, 6292], tokusei: vec![300093] },
     ];
-    let gear = GearEffects::new("NEUTRAL", &IndexMap::new(), data(), Some(table), None);
+    let gear = GearEffects::new("NEUTRAL", &IndexMap::new(), data(), Some(table.into()), None);
     let none: HashMap<i32, String> = HashMap::new();
     let r = gear.set_bonuses(&[6290, 6490, 4274, 6527], &none, &none).unwrap();
     let line = |s: &imagine::calc::gear_effects::SetReport| format!("{}|{}|{}|{}|{}|{}", s.set_id, s.pieces, s.worn, s.active, s.appearance, s.piece_ids.len());

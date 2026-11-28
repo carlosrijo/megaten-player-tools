@@ -116,7 +116,7 @@ pub fn is_pct_correct(id: &str) -> bool {
 pub struct GearEffects {
     alignment: String,
     data: Arc<GameData>,
-    set_table: Option<Vec<SetRecord>>,
+    set_table: Option<Arc<[SetRecord]>>,
     expertise_ranks: Option<IndexMap<i32, i32>>,
     // Tooltip-only mode keeps "With X:" / soul-stone lines as text conditions; game-data mode leaves them to the fusion-set table.
     parser: TooltipParser,
@@ -133,7 +133,7 @@ impl GearEffects {
         alignment: &str,
         expertise_classes: &IndexMap<String, i32>,
         data: Arc<GameData>,
-        set_table: Option<Vec<SetRecord>>,
+        set_table: Option<Arc<[SetRecord]>>,
         expertise_ranks: Option<IndexMap<i32, i32>>,
     ) -> GearEffects {
         let classes = || expertise_classes.iter().map(|(k, v)| (k.clone(), *v));

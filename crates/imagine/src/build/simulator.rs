@@ -133,7 +133,7 @@ struct Base {
     taken_at: Option<String>,
     cal: Option<Calibration>,
     alignment: String,
-    set_table: Vec<SetRecord>,
+    set_table: Arc<[SetRecord]>,
     /// Which sets (indexes into `set_table`, in the table's order) each piece is in.
     sets_of: HashMap<i32, Vec<usize>>,
     /// Points of the regular expertises (10000 per rank), and what the saved chain ranks have over the chain formula on
@@ -170,7 +170,7 @@ impl Base {
             taken_at: None,
             cal: None,
             alignment: String::new(),
-            set_table: Vec::new(),
+            set_table: Vec::new().into(),
             sets_of: HashMap::new(),
             points: IndexMap::new(),
             chain_extra: IndexMap::new(),
@@ -356,7 +356,7 @@ impl Simulator {
         b.level = level;
         b.stat_level = 0;
         b.alignment = align;
-        b.set_table = sets;
+        b.set_table = sets.into();
         self.anchor(&mut b)?;
         let b = Arc::new(b);
         st.blanks.insert(key, Arc::clone(&b));
@@ -461,7 +461,7 @@ impl Simulator {
             b.totals[i] = pairs[2 * i].wrapping_add(pairs[2 * i + 1]);
         }
         b.alignment = store.alignment()?;
-        b.set_table = sets;
+        b.set_table = sets.into();
         b.demon = DigitalizeSave::load(store)?;
         let lv = store.tooltips_level()?;
         b.level = if lv > 0 { lv } else { b.stat_level };
@@ -680,7 +680,7 @@ impl Simulator {
         };
         let ids: Vec<i32> = s.items.iter().map(|w| w.as_ref().map_or(0, |w| w.id)).collect();
         let details: Vec<Option<WornItem>> = s.items.iter().map(|w| w.as_ref().map(|w| (**w).clone())).collect();
-        let gear = GearEffects::new(&b.alignment, &classes, Arc::clone(data), Some(b.set_table.clone()), Some(ranks.clone()))
+        let gear = GearEffects::new(&b.alignment, &classes, Arc::clone(data), Some(Arc::clone(&b.set_table)), Some(ranks.clone()))
             .compute(&texts, Some(&ids), None, None, Some(&details), b.level, Some(&tip_ok))?;
 
         let mut names: Vec<Option<String>> = vec![None; 15];
