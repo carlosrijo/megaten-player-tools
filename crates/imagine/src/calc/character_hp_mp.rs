@@ -24,6 +24,7 @@
 //! - `Store.LastStatsPath` is the path itself ([`from_saved_stats`]).
 
 use super::effect::Effect;
+use crate::data::json;
 use crate::fmt;
 use crate::Result;
 use serde_json::Value;
@@ -130,32 +131,6 @@ pub fn digitalized_with_result(normal: &Calibration, stats: &BTreeMap<i32, i32>,
     digitalized(normal, g(0), g(1), g(2), g(3), hp, mp, digi_flat_hp, digi_flat_mp)
 }
 
-// ---- the few loosely-typed JSON reads (Data.Json) this file does ----
-
-/// `Json.Num`
-fn json_num(n: Option<&Value>) -> Option<f64> {
-    match n? {
-        Value::Number(x) => x.as_f64(),
-        Value::String(s) => fmt::parse_f64(s),
-        _ => None,
-    }
-}
-
-/// `Json.Int(n)`: `(int)d`, 0 when there is no number.
-fn json_int(n: Option<&Value>) -> i32 {
-    json_num(n).map(|d| d as i32).unwrap_or(0)
-}
-
-/// `Json.Str`
-fn json_str(n: Option<&Value>) -> Option<String> {
-    match n? {
-        Value::String(s) => Some(s.clone()),
-        Value::Number(x) => x.as_f64().map(fmt::g),
-        Value::Bool(b) => Some(if *b { "true" } else { "false" }.to_string()),
-        _ => None,
-    }
-}
-
 /// Percent HP_MAX / MP_MAX of the given switched-on skills (e.g. -10% MP for each MP-lowering toggle).
 /// `passives` is `GameData.Passives` (skill id as text -> the passive's JSON); `stat` is "HP_MAX" or "MP_MAX".
 pub fn toggle_pct(passives: &serde_json::Map<String, Value>, on: &[i32], stat: &str) -> f64 {
@@ -164,8 +139,8 @@ pub fn toggle_pct(passives: &serde_json::Map<String, Value>, on: &[i32], stat: &
         let mut inner = 0.0f64;
         if let Some(Value::Array(tbl)) = passives.get(&id.to_string()).and_then(|p| p.get("correctTbl")) {
             for c in tbl.iter().filter(|c| !c.is_null()) {
-                if json_str(c.get("id")).as_deref() == Some(stat) && json_int(c.get("type")) == 1 {
-                    inner += json_num(c.get("value")).unwrap_or(0.0);
+                if json::str(c.get("id")).as_deref() == Some(stat) && json::int(c.get("type")) == 1 {
+                    inner += json::num(c.get("value")).unwrap_or(0.0);
                 }
             }
         }
@@ -207,17 +182,17 @@ pub fn from_saved_stats(last_stats_path: &Path, passives: &serde_json::Map<Strin
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let last: Value = serde_json::from_str(text)?;
     let pairs: Vec<i32> = match last.get("pairs") {
-        Some(Value::Array(a)) => a.iter().filter(|x| !x.is_null()).map(|p| json_int(Some(p))).collect(),
+        Some(Value::Array(a)) => a.iter().filter(|x| !x.is_null()).map(|p| json::int(Some(p))).collect(),
         _ => Vec::new(),
     };
     let then: Vec<i32> = match last.get("toggles_on") {
-        Some(Value::Array(ta)) => ta.iter().map(|n| json_int(Some(n))).collect(),
+        Some(Value::Array(ta)) => ta.iter().map(|n| json::int(Some(n))).collect(),
         _ => toggles_now.map(|t| t.to_vec()).unwrap_or_default(),
     };
     let now: Vec<i32> = toggles_now.map(|t| t.to_vec()).unwrap_or_default();
     Ok((
-        calibrate_from_reading(passives, json_int(last.get("level")), &pairs, json_int(last.get("max_hp")), json_int(last.get("max_mp")), &then, &now),
-        json_str(last.get("taken_at")),
+        calibrate_from_reading(passives, json::int(last.get("level")), &pairs, json::int(last.get("max_hp")), json::int(last.get("max_mp")), &then, &now),
+        json::str(last.get("taken_at")),
     ))
 }
 

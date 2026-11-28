@@ -5,8 +5,7 @@
 //! DemonState::UpdateSharedState, TokuseiManager::CalculateAttributeValue):
 //!   title       nothing: a title is an id and a text (MiTitleData), the server gives it no effect.
 //!   clan        the CLAN_LEVEL_SKILLS skills of every level up to the clan's. The client lists them among the learned
-//!               skills (progress +412), so the learned-passive pass already counts them; `compute` adds them only when
-//!               include_clan_skills is set.
+//!               skills (progress +412), so the learned-passive pass already counts them: nothing is added here.
 //!   quest       the QUEST_BONUS tokusei of every threshold <= the count of completed NORMAL/REPEATABLE quests; values
 //!               with QUEST_BONUS_DIVIDE are value x floor(count / divisor).
 //!   compendium  with Demonic Compendium v2 (valuable 251): DEMON_BOOK_SUMMONER_BONUS (for the character) and
@@ -18,48 +17,29 @@
 //! quest-bonus-game.tsv = server QuestBonusData, reference\compendium-bonus-game.tsv = DevilBookBonusData + client text),
 //! and their descriptions name the bonuses here.
 
-// The checks keep the C# shape (nested ifs, index loops) so each line can be compared with the original.
-#![allow(clippy::collapsible_if, clippy::needless_range_loop, clippy::type_complexity, clippy::too_many_arguments, clippy::manual_range_contains)]
-
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use indexmap::{IndexMap, IndexSet};
+use indexmap::IndexSet;
 
 use super::effect::Effect;
 use super::gear_effects;
-use super::item_effects::ItemEffects;
 use crate::Result;
-use crate::data::game_data::{GameData, double_parse, int_parse, member_objects, member_text, parse_xml, reference_file, server_constants_text, xml_children, xml_value};
-use crate::data::json::{self, At};
+use crate::data::game_data::{GameData, d8, double_parse, int_parse, member_objects, member_text, parse_xml, reference_rows, server_constants_text, xml_children, xml_value};
 use crate::data::stat_labels;
 use crate::fmt;
-use crate::game::progress_reader::{self, ProgressState};
-use crate::memory::GameMemory;
+use crate::game::progress_reader::ProgressState;
 
 /// Is this one of the clan level skills (the server's CLAN_LEVEL_SKILLS)?
 pub fn is_clan_skill(data: &GameData, skill_id: i32) -> Result<bool> {
     Ok(Rules::load(data)?.clan_level_skills.iter().any(|l| l.contains(&skill_id)))
 }
 
-/// All four kinds of extra bonus for the state. fx is used for the clan skills (include_clan_skills).
-pub fn compute(data: &GameData, fx: Option<&ItemEffects>, state: Option<&ProgressState>, include_clan_skills: bool) -> Result<Vec<Effect>> {
+/// The quest and compendium bonuses for the state (a title gives nothing; the clan's skills count as learned passives).
+pub fn compute(data: &GameData, state: Option<&ProgressState>) -> Result<Vec<Effect>> {
     let mut res = Vec::new();
     let Some(state) = state else { return Ok(res) };
     let rules = Rules::load(data)?;
-
-    // Clan: skills by clan level
-    if include_clan_skills {
-        if let Some(lvl) = clan_level(data, Some(state))?.filter(|&l| l > 0) {
-            let mut i = 0;
-            while i < lvl as usize && i < rules.clan_level_skills.len() {
-                for &sid in &rules.clan_level_skills[i] {
-                    res.extend(skill_effects(data, fx, sid, &format!("{} Lv{}: {}", state.clan_name.as_deref().unwrap_or("Clan"), i + 1, skill_name(data, sid)))?);
-                }
-                i += 1;
-            }
-        }
-    }
 
     // Quest bonus
     if let Some(qc) = state.quest_bonus_count {
@@ -72,14 +52,7 @@ pub fn compute(data: &GameData, fx: Option<&ItemEffects>, state: Option<&Progres
             }
         }
     } else {
-        res.push(Effect {
-            label: "Quest bonus not counted: the completed-quest count isn't known".into(),
-            cond: "unparsed".into(),
-            source: "quest".into(),
-            item: "Quest bonus".into(),
-            missing_data: true,
-            ..Default::default()
-        });
+        res.push(Effect::missing("Quest bonus not counted: the completed-quest count isn't known", "quest", "Quest bonus"));
     }
 
     // Demonic Compendium
@@ -112,14 +85,7 @@ pub fn compute(data: &GameData, fx: Option<&ItemEffects>, state: Option<&Progres
             }
         }
     } else {
-        res.push(Effect {
-            label: "Compendium bonus not counted: the compendium entry count isn't known".into(),
-            cond: "unparsed".into(),
-            source: "compendium".into(),
-            item: "Demonic Compendium".into(),
-            missing_data: true,
-            ..Default::default()
-        });
+        res.push(Effect::missing("Compendium bonus not counted: the compendium entry count isn't known", "compendium", "Demonic Compendium"));
     }
 
     Ok(res)
@@ -139,54 +105,14 @@ pub fn clan_level(data: &GameData, state: Option<&ProgressState>) -> Result<Opti
     Ok(Some(lvl as i32))
 }
 
-/// The clan level skills learned, in level order (clan level, skill id, name).
-pub fn clan_skills(data: &GameData, state: Option<&ProgressState>) -> Result<Vec<(i32, i32, String)>> {
-    let rules = Rules::load(data)?;
-    let mut res = Vec::new();
-    for (i, skills) in rules.clan_level_skills.iter().enumerate() {
-        for &s in skills {
-            if state.and_then(|st| st.learned_skills.as_ref()).is_some_and(|l| l.contains(&s)) {
-                res.push((i as i32 + 1, s, skill_name(data, s)));
-            }
-        }
-    }
-    Ok(res)
-}
-
-/// The server's quest-bonus count from a CharacterProgress.CompletedQuests mask (bit id; 128 bytes): completed quests
-/// whose QuestData type is NORMAL or REPEATABLE (reference\quest-types.tsv). None when the table is missing.
-pub fn quest_bonus_count_from_mask(completed_quests: Option<&[u8]>) -> Result<Option<i32>> {
-    let Some(mask) = completed_quests else { return Ok(None) };
-    let mut ids = Vec::new();
-    for id in 0..mask.len() * 8 {
-        if (mask[id / 8] & (1 << (id % 8))) != 0 {
-            ids.push(id as i32);
-        }
-    }
-    quest_bonus_count(Some(ids))
-}
-
 /// The quest-bonus count from completed quest ids (the client's completed-quest map, DemonReader.ReadQuests): those
 /// whose QuestData type is NORMAL or REPEATABLE. Checked on Rubito: 28 + 4 = 32, as the Quest Completion Bonuses window
 /// shows (its text says repeatable quests don't count, but the number only matches with them). None when the table
 /// is missing.
 pub fn quest_bonus_count(completed: Option<impl IntoIterator<Item = i32>>) -> Result<Option<i32>> {
     let Some(completed) = completed else { return Ok(None) };
-    let Some(file) = reference_file("quest-types.tsv") else { return Ok(None) };
-    let mut bonus: IndexSet<i32> = IndexSet::new();
-    for line in file.lines()? {
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let r: Vec<&str> = line.split('\t').collect();
-        if r.len() > 1 {
-            if let Some(id) = fmt::parse_i32(r[0]) {
-                if r[1] == "NORMAL" || r[1] == "REPEATABLE" {
-                    bonus.insert(id);
-                }
-            }
-        }
-    }
+    let Some(rows) = reference_rows("quest-types.tsv")? else { return Ok(None) };
+    let bonus: HashSet<i32> = rows.iter().filter(|r| r.len() > 1 && (r[1] == "NORMAL" || r[1] == "REPEATABLE")).filter_map(|r| fmt::parse_i32(&r[0])).collect();
     Ok(Some(completed.into_iter().filter(|c| bonus.contains(c)).count() as i32))
 }
 
@@ -194,24 +120,12 @@ pub fn quest_bonus_count(completed: Option<impl IntoIterator<Item = i32>>) -> Re
 /// unique entry ids among the set bits' records with a group id (reference\devil-book.tsv). None when the table is missing.
 pub fn compendium_count(devil_book: Option<&[u8]>) -> Result<Option<i32>> {
     let Some(book) = devil_book else { return Ok(None) };
-    let Some(file) = reference_file("devil-book.tsv") else { return Ok(None) };
-    let mut entries: IndexSet<i32> = IndexSet::new();
-    for line in file.lines()? {
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let r: Vec<&str> = line.split('\t').collect();
-        if r.len() < 6 {
-            continue;
-        }
-        let Some(shift) = fmt::parse_i32(r[1]) else { continue };
-        if r[4] == "0" || shift < 0 || (shift / 8) as usize >= book.len() {
-            continue;
-        }
+    let Some(rows) = reference_rows("devil-book.tsv")? else { return Ok(None) };
+    let mut entries: HashSet<i32> = HashSet::new();
+    for r in rows.iter().filter(|r| r.len() >= 6 && r[4] != "0") {
+        let Some(shift) = fmt::parse_i32(&r[1]).filter(|&s| s >= 0 && ((s / 8) as usize) < book.len()) else { continue };
         if (book[(shift / 8) as usize] & (1 << (shift % 8))) != 0 {
-            if let Some(entry) = fmt::parse_i32(r[5]) {
-                entries.insert(entry);
-            }
+            entries.extend(fmt::parse_i32(&r[5]));
         }
     }
     Ok(Some(entries.len() as i32))
@@ -231,21 +145,7 @@ pub fn all_compendium_entries() -> Result<Option<IndexSet<i32>>> {
 
 /// reference\devil-book.tsv as (shiftValue, entryID) pairs. None when the table is missing.
 fn devil_book_rows() -> Result<Option<Vec<(i32, i32)>>> {
-    let Some(file) = reference_file("devil-book.tsv") else { return Ok(None) };
-    let mut rows = Vec::new();
-    for line in file.lines()? {
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let r: Vec<&str> = line.split('\t').collect();
-        if r.len() < 6 {
-            continue;
-        }
-        if let (Some(s), Some(e)) = (fmt::parse_i32(r[1]), fmt::parse_i32(r[5])) {
-            rows.push((s, e));
-        }
-    }
-    Ok(Some(rows))
+    Ok(reference_rows("devil-book.tsv")?.map(|rows| rows.iter().filter(|r| r.len() >= 6).filter_map(|r| Some((fmt::parse_i32(&r[1])?, fmt::parse_i32(&r[5])?))).collect()))
 }
 
 // ---------- effects ----------
@@ -258,16 +158,7 @@ fn num(v: f64) -> String {
 fn tokusei_effects(rules: &Rules, tid: i32, source: &str, item: &str, target: &str, quest_count: i32, book_count: i32) -> Vec<Effect> {
     let mut res = Vec::new();
     let Some(vals) = rules.tokusei.get(&tid) else {
-        res.push(Effect {
-            label: format!("Unknown effect (tokusei {tid})"),
-            cond: "unparsed".into(),
-            source: source.into(),
-            item: item.into(),
-            tokusei: tid,
-            target: target.into(),
-            missing_data: true,
-            ..Default::default()
-        });
+        res.push(Effect { tokusei: tid, target: target.into(), ..Effect::missing(&format!("Unknown effect (tokusei {tid})"), source, item) });
         return res;
     };
     for v in vals {
@@ -327,27 +218,6 @@ fn tokusei_effects(rules: &Rules, tid: i32, source: &str, item: &str, target: &s
         res.push(e);
     }
     res
-}
-
-fn skill_effects(data: &GameData, fx: Option<&ItemEffects>, sid: i32, item: &str) -> Result<Vec<Effect>> {
-    let mut res = Vec::new();
-    let Some(s) = data.passives()?.get(&sid.to_string()).filter(|v| !v.is_null()) else { return Ok(res) };
-    // a null calculator (C#) fails at its first use
-    let need = || fx.ok_or_else(|| anyhow::anyhow!("Object reference not set to an instance of an object."));
-    for c in json::arr(s.at("correctTbl")) {
-        res.push(need()?.correct(&json::str(c.at("id")).unwrap_or_default(), json::int(c.at("type")), json::num(c.at("value")).unwrap_or(0.0), "always", "clan", item));
-    }
-    for t in json::arr(s.at("tokuseiIds")) {
-        res.extend(need()?.tokusei(json::int(Some(t)), "clan", item)?);
-    }
-    Ok(res)
-}
-
-fn skill_name(data: &GameData, sid: i32) -> String {
-    match data.skill_names().ok().and_then(|n| n.get(&sid)) {
-        Some(n) => n.clone().unwrap_or_default(),
-        None => format!("skill {sid}"),
-    }
 }
 
 // ---------- server rules ----------
@@ -477,16 +347,8 @@ impl Rules {
     }
 }
 
-/// `{n:D8}`
-fn d8(n: i32) -> String {
-    if n < 0 { format!("-{:08}", -(n as i64)) } else { format!("{n:08}") }
-}
-
 fn tsv(name: &str) -> Result<Vec<Vec<String>>> {
-    Ok(match reference_file(name) {
-        Some(f) => f.lines()?.into_iter().filter(|l| !l.is_empty() && !l.starts_with('#')).map(|l| l.split('\t').map(str::to_string).collect()).collect(),
-        None => Vec::new(),
-    })
+    Ok(reference_rows(name)?.unwrap_or_default())
 }
 
 /// "7004-7006" / "7002,7003" / "20000000,20000001" -> ids.
@@ -506,64 +368,6 @@ fn ids(s: &str) -> Result<Vec<i32>> {
         }
     }
     Ok(res)
-}
-
-// ---------- test path ----------
-
-/// A text report for the own character of the given memory (no Main needed): state, then every effect and the counted
-/// totals per label. quest_bonus_count / compendium_count: the counts when known (the client's memory doesn't hold them).
-pub fn report(mem: &GameMemory, data: &GameData, fx: &ItemEffects, quest_bonus_count: Option<i32>, compendium_count: Option<i32>, include_clan_skills: bool) -> Result<String> {
-    let Some(st) = progress_reader::read(mem, quest_bonus_count, compendium_count, None) else { return Ok("own character not found".to_string()) };
-    report_state(&st, data, fx, include_clan_skills)
-}
-
-/// The body of [`report`] for a state already read.
-pub fn report_state(st: &ProgressState, data: &GameData, fx: &ItemEffects, include_clan_skills: bool) -> Result<String> {
-    let mut sb = String::new();
-    let clan_skills_learned = clan_skills(data, Some(st))?;
-    sb.push_str(&format!(
-        "clan: {}, level {} ({} clan skills learned: {})\r\n",
-        st.clan_name.as_deref().unwrap_or("(none)"),
-        clan_level(data, Some(st))?.map_or("?".to_string(), |l| l.to_string()),
-        clan_skills_learned.len(),
-        clan_skills_learned.iter().map(|c| c.1.to_string()).collect::<Vec<_>>().join(", ")
-    ));
-    sb.push_str(&format!(
-        "quest bonus count: {}; compendium entries: {}\r\n",
-        st.quest_bonus_count.map_or("unknown".to_string(), |c| c.to_string()),
-        st.compendium_count.map_or("unknown".to_string(), |c| c.to_string())
-    ));
-    let fxs = compute(data, Some(fx), Some(st), include_clan_skills)?;
-    for e in &fxs {
-        let value = match e.value {
-            Some(v) => format!("{}{}{}", if v >= 0.0 { "+" } else { "" }, num(v), if e.pct { "%" } else { "" }),
-            None => String::new(),
-        };
-        sb.push_str(&format!(
-            "  [{}] {} | {} {} | {}{}{}\r\n",
-            e.source,
-            e.item,
-            e.label,
-            value,
-            e.cond,
-            if e.target != "self" { format!(" {}", e.target) } else { String::new() },
-            if !e.cond_note.is_empty() { format!(" ({})", e.cond_note) } else { String::new() }
-        ));
-    }
-    for (title, target) in [("totals (counted, self):", "self"), ("totals (counted, summoned demon):", "partner")] {
-        sb.push_str(title);
-        sb.push_str("\r\n");
-        // GroupBy (Source, Label, Pct): first-appearance order
-        let mut groups: IndexMap<(String, String, bool), f64> = IndexMap::new();
-        for e in fxs.iter().filter(|e| e.counted() && e.target == target && e.value.is_some()) {
-            let sum = groups.entry((e.source.clone(), e.label.clone(), e.pct)).or_insert(0.0);
-            *sum += e.value.unwrap_or(0.0);
-        }
-        for ((source, label, pct), sum) in groups {
-            sb.push_str(&format!("  {source:<10} {label} +{}{}\r\n", num(sum), if pct { "%" } else { "" }));
-        }
-    }
-    Ok(sb)
 }
 
 #[cfg(test)]

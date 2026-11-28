@@ -150,7 +150,7 @@ fn a_sets_bonus_part_has_no_set_number_in_its_name() {
         from: from.into(),
         ..Default::default()
     };
-    let rows = dash.bonus_rows(vec![part("Set: Yashamaru Armor (Red) (set 1792)"), part("Fusion set: Ogami's + Satan's (fusion set 4)"), part("Mercedes (soul)")], None).unwrap();
+    let rows = dash.bonus_rows(&mut [part("Set: Yashamaru Armor (Red) (set 1792)"), part("Fusion set: Ogami's + Satan's (fusion set 4)"), part("Mercedes (soul)")], None).unwrap();
     let row = rows.iter().find(|r| r.get("bonus").and_then(Value::as_str) == Some("LNG-R")).expect("a Long-Range row");
     let parts = row["parts"].as_array().unwrap();
     let by = |kind: &str| parts.iter().find(|p| p["kind"] == kind).unwrap_or_else(|| panic!("{kind}: {parts:#?}"));

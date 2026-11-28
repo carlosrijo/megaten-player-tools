@@ -69,12 +69,8 @@ impl Digitalize {
         if d.mitama_type > 0 {
             for set in mitama_sets_of(d, t, false) {
                 let b = if mitama_boost { &set.bonus_ex } else { &set.bonus };
-                let mut i = 0;
-                while i + 1 < b.len() {
-                    if b[i] == -1 && b[i + 1] != 0 {
-                        found.push((b[i + 1], format!("Mitama set {}", set_name(set.id)), Pic::Client(MITAMA_PICTURE)));
-                    }
-                    i += 2;
+                for p in b.chunks_exact(2).filter(|p| p[0] == -1 && p[1] != 0) {
+                    found.push((p[1], format!("Mitama set {}", set_name(set.id)), Pic::Client(MITAMA_PICTURE)));
                 }
             }
         }

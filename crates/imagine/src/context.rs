@@ -31,7 +31,7 @@ impl Context {
             &self.store.alignment()?,
             &self.store.expertise_classes()?,
             Arc::clone(&self.data),
-            self.store.load_set_table()?,
+            self.store.load_set_table()?.map(Into::into),
             Some(self.store.expertise_ranks()?),
         ))
     }

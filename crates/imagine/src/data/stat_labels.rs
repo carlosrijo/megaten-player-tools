@@ -13,7 +13,7 @@ use std::sync::{LazyLock, OnceLock};
 use indexmap::IndexMap;
 use regex::Regex;
 
-use super::game_data::{GameData, TokValue, reference_file, reference_file_on_disk};
+use super::game_data::{GameData, TokValue, Tsv, reference_file_on_disk, reference_tsv};
 use crate::Result;
 
 const FILE: &str = "stat-labels-game.tsv";
@@ -24,15 +24,9 @@ fn labels() -> &'static HashMap<String, String> {
     LABELS.get_or_init(|| {
         let mut d = HashMap::new();
         // C# would throw on an unreadable file; here the table stays empty
-        if let Some(lines) = reference_file(FILE).and_then(|f| f.lines().ok()) {
-            for line in &lines {
-                if line.is_empty() || line.starts_with('#') {
-                    continue;
-                }
-                let r: Vec<&str> = line.split('\t').collect();
-                if r.len() > 1 && !r[1].is_empty() {
-                    d.insert(r[0].to_string(), r[1].to_string());
-                }
+        for r in reference_tsv(FILE).unwrap_or_default().rows() {
+            if r.len() > 1 && !r[1].is_empty() {
+                d.insert(r[0].to_string(), r[1].to_string());
             }
         }
         d
@@ -87,28 +81,35 @@ pub const UNCOUNTED_NOTE: &str = "not counted: how it applies isn't known";
 /// `kind<TAB>id<TAB>text`): kind `status` (an aspect whose value is a status: `{status}` in the text), `named` (an aspect
 /// shown, not counted), `skill` (a skill condition: `{v}` is its value), `role` (a type name the code looks for, by
 /// what it does: see [`linked_condition`]). Empty in a build without the sealed data.
-fn sealed_labels() -> &'static HashMap<(String, String), String> {
-    static L: OnceLock<HashMap<(String, String), String>> = OnceLock::new();
+fn sealed_labels() -> &'static HashMap<String, HashMap<String, String>> {
+    static L: OnceLock<HashMap<String, HashMap<String, String>>> = OnceLock::new();
     L.get_or_init(|| {
         let text = super::pack::entry(super::pack::LABELS).map(String::from_utf8_lossy).unwrap_or_default();
-        text.lines()
-            .filter_map(|l| {
-                let mut p = l.splitn(3, '\t');
-                Some(((p.next()?.to_string(), p.next()?.to_string()), p.next()?.trim_end().to_string()))
-            })
-            .collect()
+        let mut by_kind: HashMap<String, HashMap<String, String>> = HashMap::new();
+        for l in text.lines() {
+            let mut p = l.splitn(3, '\t');
+            if let (Some(kind), Some(id), Some(t)) = (p.next(), p.next(), p.next()) {
+                by_kind.entry(kind.to_string()).or_default().insert(id.to_string(), t.trim_end().to_string());
+            }
+        }
+        by_kind
     })
+}
+
+/// The sealed wording of `id` under `kind`.
+fn sealed(kind: &str, id: &str) -> Option<&'static str> {
+    sealed_labels().get(kind)?.get(id).map(String::as_str)
 }
 
 /// A skill condition worded by the sealed data (kind `skill`), `{v}` filled in; `None` when it has no wording.
 pub fn sealed_skill_condition(id: &str, value: i32) -> Option<String> {
-    sealed_labels().get(&("skill".to_string(), id.to_string())).map(|t| t.replace("{v}", &value.to_string()))
+    sealed("skill", id).map(|t| t.replace("{v}", &value.to_string()))
 }
 
 /// The skill condition type whose value is another tokusei: the effect applies while that one does (kind `role`, id
 /// `linked`). `None` in a build without the sealed data, where no tokusei has such a condition.
 pub fn linked_condition() -> Option<&'static str> {
-    sealed_labels().get(&("role".to_string(), "linked".to_string())).map(String::as_str)
+    sealed("role", "linked")
 }
 
 /// Whether a skill condition's type is [`linked_condition`].
@@ -130,11 +131,10 @@ pub fn aspect_show(id: &str, value: f64) -> Option<AspectShow> {
         "SUMMON_STATUS" => AspectShow::Sentence(format!("A summoned partner gets {}", status())),
         "KNOCKBACK_STATUS_ADD" => AspectShow::Sentence(format!("Knocking an enemy back inflicts {}", status())),
         _ => {
-            let l = sealed_labels();
-            if let Some(t) = l.get(&("status".to_string(), id.to_string())) {
+            if let Some(t) = sealed("status", id) {
                 AspectShow::Sentence(t.replace("{status}", &status()))
-            } else if let Some(t) = l.get(&("named".to_string(), id.to_string())) {
-                AspectShow::Uncounted(t.as_str())
+            } else if let Some(t) = sealed("named", id) {
+                AspectShow::Uncounted(t)
             } else {
                 AspectShow::Unknown
             }
@@ -241,14 +241,10 @@ fn same(a: f64, b: f64) -> bool {
 pub fn generate(data: &GameData) -> Result<(usize, std::path::PathBuf)> {
     let text_path = reference_file_on_disk("tokusei-client-text.tsv")
         .ok_or_else(|| anyhow::Error::new(std::io::Error::new(std::io::ErrorKind::NotFound, "reference\\tokusei-client-text.tsv not found")))?;
-    let text = super::json::read_all_text(&text_path)?;
+    let text = Tsv(Some(super::json::read_all_text(&text_path)?));
     // stat -> label -> (count, example tokusei)
     let mut votes: IndexMap<String, IndexMap<String, (i32, i32)>> = IndexMap::new();
-    for line in super::json::lines(&text) {
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let r: Vec<&str> = line.split('\t').collect();
+    for r in text.rows() {
         if r.len() < 3 {
             continue;
         }

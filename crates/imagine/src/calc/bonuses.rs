@@ -61,33 +61,6 @@ pub trait StatLabelSource {
     fn of(&self, id: &str) -> Option<String>;
 }
 
-/// `StatLabels.ElementIds`: the elements in the game's affinity order.
-pub const ELEMENT_IDS: [Option<&str>; 23] = [
-    None,
-    None,
-    Some("SLASH"),
-    Some("THRUST"),
-    Some("STRIKE"),
-    Some("LNGR"),
-    Some("PIERCE"),
-    Some("SPREAD"),
-    Some("FIRE"),
-    Some("ICE"),
-    Some("ELEC"),
-    Some("ALMIGHTY"),
-    Some("FORCE"),
-    Some("EXPEL"),
-    Some("CURSE"),
-    Some("HEAL"),
-    Some("SUPPORT"),
-    Some("MAGICFORCE"),
-    Some("NERVE"),
-    Some("MIND"),
-    Some("WORD"),
-    Some("SPECIAL"),
-    Some("SUICIDE"),
-];
-
 /// `StatLabels.Element(element)`: an element as the game names it, from its affinity's wording ("Blunt Affinity").
 fn element_name(labels: &dyn StatLabelSource, element: &str) -> Option<String> {
     let l = labels.of(&format!("BOOST_{element}"))?;
@@ -109,7 +82,7 @@ const ELEMENT_WORDS: &[(&str, &str)] = &[
 
 /// An element word ("Gun", "Handgun", "fire") as the game names it, or None when it is not an element.
 fn game_element(labels: &dyn StatLabelSource, word: &str) -> Option<String> {
-    for id in ELEMENT_IDS.iter().flatten() {
+    for id in crate::data::stat_labels::ELEMENT_IDS.iter().flatten() {
         if let Some(name) = element_name(labels, id) {
             if eq_ic(&name, word) {
                 return Some(name);

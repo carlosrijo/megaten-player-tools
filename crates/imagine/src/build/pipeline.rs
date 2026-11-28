@@ -396,11 +396,6 @@ impl Pipeline {
         &self.ctx.data
     }
 
-    /// The dashboard builder (the Simulator uses its `parts` and `bonus_rows`).
-    pub fn dash(&self) -> &Dashboard {
-        &self.dash
-    }
-
     /// The expertise builder (the Simulator uses its `rows` and `chain_ranks`).
     pub fn exp(&self) -> &Expertise {
         &self.exp
@@ -578,7 +573,8 @@ impl Pipeline {
     /// worked out by the page), as `comp_demons` gives it for the COMP demons. None for a type the tables don't have.
     pub fn planned_offers(&self, demons: &[DemonRecord]) -> Result<Vec<Option<DemonOffer>>> {
         let (assists, boost) = self.assists_now()?;
-        demons.iter().map(|d| self.dash.offer(d, assists.as_deref(), boost)).collect()
+        let mut calc = None;
+        demons.iter().map(|d| self.dash.offer(&mut calc, d, assists.as_deref(), boost)).collect()
     }
 
     fn list_demons(&self, name: Option<&str>, scan: bool, only_summoned_list: bool) -> Result<Vec<CompDemon>> {
@@ -625,6 +621,7 @@ impl Pipeline {
         // what each would give: with the assists and the Mitama boost last read (they belong to the character, not the demon)
         let (assists, boost) = self.assists_now()?;
         let race_levels = self.saved_race_levels()?;
+        let mut calc = None;
         let mut list: Vec<CompDemon> = Vec::new();
         for (k, s) in seen.iter().filter(|(k, s)| !only_summoned_list || (s.demon.summoned() && !k.ends_with(SAVED_KEY))) {
             let d = &s.demon;
@@ -644,7 +641,7 @@ impl Pipeline {
                 equipment: d.equipment.as_ref().is_some_and(|e| e.iter().any(|&x| x > 0)),
                 icon: icon.map(|p| format!("data:image/png;base64,{}", base64(&p))),
                 // nothing to work it out from when the game only lists the demon
-                offer: if d.loaded() { self.dash.offer(d, assists.as_deref(), boost)? } else { None },
+                offer: if d.loaded() { self.dash.offer(&mut calc, d, assists.as_deref(), boost)? } else { None },
                 unlock: self.unlock_of(devil, race_levels.as_ref())?,
                 loaded: d.loaded(),
                 summoned: !k.ends_with(SAVED_KEY) && d.summoned(),
@@ -807,20 +804,14 @@ impl Pipeline {
 
     /// Rebuild data\dash\*.json from the CSV and the saved files (no game needed).
     pub fn rebuild(&self, csv: &str) -> Result<Counts> {
-        let snaps = self.dash.build_snapshots(csv)?;
-        let gear = self.dash.build_gear(csv)?;
+        let table = CsvTable::load(csv)?;
+        let snaps = self.dash.build_snapshots(&table)?;
+        let (gear, gear_fx) = self.dash.build_gear(&table)?;
         // snaps.OrderBy(taken_at, Ordinal).Last(): the largest, the last of equals
-        let mut latest: Option<&json::Row> = None;
-        for s in &snaps {
-            let key = |r: &json::Row| r.get("taken_at").and_then(Value::as_str).unwrap_or("").to_string();
-            if latest.is_none_or(|l| key(s) >= key(l)) {
-                latest = Some(s);
-            }
-        }
-        let latest = latest.ok_or_else(|| anyhow::anyhow!("Sequence contains no elements"))?;
+        let latest = snaps.iter().max_by_key(|r| r.get("taken_at").and_then(Value::as_str).unwrap_or("")).ok_or_else(|| anyhow::anyhow!("Sequence contains no elements"))?;
         let latest = Value::Object(latest.clone());
         let exp_rows = self.exp.build(Some(&latest))?;
-        let bonuses = self.dash.build_bonuses(&exp_rows)?;
+        let bonuses = self.dash.build_bonuses(&exp_rows, &gear_fx)?;
         self.dash.build_unlocks()?;
         let summoned = self.list_demons(None, false, true)?;
         self.save_summoned(summoned.first())?;

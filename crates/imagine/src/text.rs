@@ -12,6 +12,9 @@ use std::cmp::Ordering;
 
 /// `string.Equals(a, b, StringComparison.OrdinalIgnoreCase)`.
 pub fn eq_ic(a: &str, b: &str) -> bool {
+    if a.is_ascii() && b.is_ascii() {
+        return a.eq_ignore_ascii_case(b);
+    }
     a.len() == b.len() && a.chars().zip(b.chars()).all(|(x, y)| x == y || x.to_uppercase().eq(y.to_uppercase()))
         || ic_key(a) == ic_key(b)
 }

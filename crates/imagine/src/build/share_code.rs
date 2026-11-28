@@ -24,6 +24,8 @@
 
 use crate::{Result, user_error};
 
+use super::demon_model::base64;
+
 pub const PREFIX: &str = "BABEL1-";
 /// What a player may paste (before spaces and line breaks are taken out); the longest real code is under 400.
 pub const MAX_INPUT_CHARS: usize = 2048;
@@ -193,14 +195,7 @@ fn crc16(bytes: &[u8]) -> u16 {
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 fn to_base64url(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 4 / 3 + 3);
-    for chunk in bytes.chunks(3) {
-        let n = u32::from(chunk[0]) << 16 | u32::from(*chunk.get(1).unwrap_or(&0)) << 8 | u32::from(*chunk.get(2).unwrap_or(&0));
-        for i in 0..=chunk.len() {
-            out.push(B64[(n >> (18 - 6 * i) & 63) as usize] as char);
-        }
-    }
-    out
+    base64(bytes).trim_end_matches('=').replace('+', "-").replace('/', "_")
 }
 
 /// `None`: a character that is not in the alphabet, or a length no whole number of bytes gives.

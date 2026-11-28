@@ -14,9 +14,6 @@
 //!
 //! The C# `Digitalize.Result` is [`DigitalizeResult`]; `character_hp_mp` takes its parts (`stats`, `effects`, `hp()`, `mp()`).
 
-// The checks keep the C# shape (nested ifs, index loops) so each line can be compared with the original.
-#![allow(clippy::collapsible_if, clippy::needless_range_loop, clippy::type_complexity, clippy::too_many_arguments, clippy::manual_range_contains)]
-
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
@@ -223,14 +220,10 @@ impl Digitalize {
         if d.mitama_type > 0 {
             for set in &sets {
                 let b = if mitama_boost { &set.bonus_ex } else { &set.bonus };
-                let mut i = 0;
-                while i + 1 < b.len() {
-                    if b[i] == -1 && b[i + 1] != 0 {
-                        for e in self.set_tokusei(b[i + 1], if mitama_boost { &set.ex_description } else { &set.description })? {
-                            res.effects.push(tag(e, "mitama set", &format!("{} Mitama set {}", d.name, set_name(set.id)), if mitama_set { None } else { Some("MITAMA_SET") }));
-                        }
+                for p in b.chunks_exact(2).filter(|p| p[0] == -1 && p[1] != 0) {
+                    for e in self.set_tokusei(p[1], if mitama_boost { &set.ex_description } else { &set.description })? {
+                        res.effects.push(tag(e, "mitama set", &format!("{} Mitama set {}", d.name, set_name(set.id)), if mitama_set { None } else { Some("MITAMA_SET") }));
                     }
-                    i += 2;
                 }
             }
         }
@@ -422,41 +415,27 @@ fn grow(s: &mut [i32], g: &[Vec<i32>], level: i32) {
 
 /// AdjustDemonBaseStats (base calculation: no demon force): rank r gives (r-1) boosts per rune.
 fn rebirth(s: &mut [i32], ranks: &[i32]) {
-    for i in 0..12usize.min(ranks.len()) {
-        let b = ranks[i] - 1;
-        if b <= 0 {
-            continue;
-        }
-        match i {
-            0 => s[CLSR] += 4 * b,
-            1 => s[14] += 4 * b,
-            2 => s[13] += 4 * b,
-            3 => s[SUPPORT] += 4 * b,
-            4 => {
-                s[CLSR] += 2 * b;
-                s[13] += 2 * b;
+    // per rune, in rank order: (stat, amount per rank above the first)
+    const RUNES: [&[(usize, i32)]; 12] = [
+        &[(CLSR, 4)],
+        &[(14, 4)],
+        &[(13, 4)],
+        &[(SUPPORT, 4)],
+        &[(CLSR, 2), (13, 2)],
+        &[(CLSR, 2), (14, 2)],
+        &[(13, 2), (14, 2)],
+        &[(20, 5)], // Ansuz: MDEF
+        &[(19, 5)], // Nauthiz: PDEF
+        &[],        // Ingwaz: magnetite cost reduction
+        &[(STR, 3), (STR + 1, 3), (STR + 2, 3), (STR + 3, 3), (STR + 4, 3), (LUCK, 3)],
+        &[(HP, 40), (MP, 10)],
+    ];
+    for (rune, &rank) in RUNES.iter().zip(ranks) {
+        let b = rank - 1;
+        if b > 0 {
+            for &(k, n) in *rune {
+                s[k] += n * b;
             }
-            5 => {
-                s[CLSR] += 2 * b;
-                s[14] += 2 * b;
-            }
-            6 => {
-                s[13] += 2 * b;
-                s[14] += 2 * b;
-            }
-            7 => s[20] += 5 * b, // Ansuz: MDEF
-            8 => s[19] += 5 * b, // Nauthiz: PDEF
-            9 => {}              // Ingwaz: magnetite cost reduction
-            10 => {
-                for k in STR..=LUCK {
-                    s[k] += 3 * b;
-                }
-            }
-            11 => {
-                s[HP] += 40 * b;
-                s[MP] += 10 * b;
-            }
-            _ => {}
         }
     }
 }
@@ -503,17 +482,12 @@ fn mitama_stats(s: &mut [i32], d: &DemonRecord, t: &DemonTables, mode: i32, incl
     }
     let mut add: Vec<(i32, i32)> = Vec::new();
     if let Some(u) = t.union_bonus.get(&((d.mitama_type - 1) * 16 + d.mitama_rank)) {
-        let mut i = 0;
-        while i + 1 < u.len() {
-            let bv = u[i + 1];
-            if bv != 0 {
-                let total = (1.25 * (bv as f64).powi(2) + bv as f64).ceil();
-                let v = fmt::round_away(d.level as f64 / 99.0 * total, 0) as i32;
-                if v != 0 {
-                    add.push((u[i], v));
-                }
+        for p in u.chunks_exact(2).filter(|p| p[1] != 0) {
+            let total = (1.25 * (p[1] as f64).powi(2) + p[1] as f64).ceil();
+            let v = fmt::round_away(d.level as f64 / 99.0 * total, 0) as i32;
+            if v != 0 {
+                add.push((p[0], v));
             }
-            i += 2;
         }
     }
     for (i, &b) in d.mitama_reunion.iter().enumerate() {
@@ -536,13 +510,7 @@ fn mitama_stats(s: &mut [i32], d: &DemonRecord, t: &DemonTables, mode: i32, incl
     if include_sets && mode == 2 {
         for set in mitama_sets_of(d, t, true) {
             let bonus = if boost { &set.bonus_ex } else { &set.bonus };
-            let mut i = 0;
-            while i + 1 < bonus.len() {
-                if bonus[i] >= 0 && bonus[i + 1] != 0 {
-                    sets.push((bonus[i], bonus[i + 1]));
-                }
-                i += 2;
-            }
+            sets.extend(bonus.chunks_exact(2).filter(|p| p[0] >= 0 && p[1] != 0).map(|p| (p[0], p[1])));
         }
     }
     let chosen = add.into_iter().filter(|a| (a.0 <= LUCK as i32) == (mode == 1)).chain(sets);

@@ -37,6 +37,14 @@ pub struct Store {
 const PROFILE_NOTE_TAIL: &str = ". alignment: for 'If Player is LAW/NEUTRAL/CHAOS' gear conditions; toggles: switch skills that are on; \
 quest_count / compendium_count (from the game once its Quest Completion Bonuses / Demonic Compendium window has been opened, else set by hand) and compendium_v2 (from the game's valuables, else by hand): for the quest and compendium bonuses.";
 
+/// Path getters of a [`Store`]: each joins the folder and file names after the colon onto the character's folder, one
+/// `join` per name (so a Windows path keeps its backslashes).
+macro_rules! paths {
+    ($($(#[$doc:meta])* $name:ident: $($part:literal),+;)*) => {
+        $($(#[$doc])* pub fn $name(&self) -> PathBuf { self.dir$(.join($part))+ })*
+    };
+}
+
 fn now_minute() -> String {
     chrono::Local::now().format("%Y-%m-%d %H:%M").to_string()
 }
@@ -46,48 +54,32 @@ impl Store {
         Store { dir: dir.into() }
     }
 
-    pub fn cache_dir(&self) -> PathBuf {
-        self.dir.join("cache")
-    }
-    pub fn dash_dir(&self) -> PathBuf {
-        self.dir.join("dash")
-    }
-    /// The builds this character published to Community Builds: their ids and the secrets that change them
-    /// (build::community). Not in the support bundle (it takes a fixed list of files).
-    pub fn community_path(&self) -> PathBuf {
-        self.dir.join("community.json")
-    }
-    /// The character's picture (the app's CharacterPicture writes it).
-    pub fn picture_path(&self) -> PathBuf {
-        self.dir.join("picture.png")
-    }
-    pub fn last_stats_path(&self) -> PathBuf {
-        self.cache_dir().join("last-stats.json")
-    }
-    pub fn tooltip_cache_path(&self) -> PathBuf {
-        self.cache_dir().join("tooltip-cache.json")
-    }
-    pub fn set_table_path(&self) -> PathBuf {
-        self.cache_dir().join("client-sets.json")
-    }
-    pub fn profile_path(&self) -> PathBuf {
-        self.cache_dir().join("profile.json")
-    }
-    /// The demon the character digitalizes with (Build\DigitalizeDemon.cs).
-    pub fn digitalize_path(&self) -> PathBuf {
-        self.cache_dir().join("digitalize.json")
-    }
-    /// That demon's icon for the page.
-    pub fn demon_picture_path(&self) -> PathBuf {
-        self.dash_dir().join("demon.png")
-    }
-    /// Every COMP demon seen in the game, for the digitalize demon picker (the game only loads them all while the COMP is open).
-    pub fn comp_demons_path(&self) -> PathBuf {
-        self.cache_dir().join("comp-demons.json")
-    }
-    /// The learned digitalize assists and the Mitama set boost as last read from the game, so the picker can switch demons without reading it.
-    pub fn digitalize_progress_path(&self) -> PathBuf {
-        self.cache_dir().join("digitalize-progress.json")
+    paths! {
+        cache_dir: "cache";
+        dash_dir: "dash";
+        /// The builds this character published to Community Builds: their ids and the secrets that change them
+        /// (build::community). Not in the support bundle (it takes a fixed list of files).
+        community_path: "community.json";
+        /// The character's picture (the app's CharacterPicture writes it).
+        picture_path: "picture.png";
+        last_stats_path: "cache", "last-stats.json";
+        tooltip_cache_path: "cache", "tooltip-cache.json";
+        set_table_path: "cache", "client-sets.json";
+        profile_path: "cache", "profile.json";
+        /// The demon the character digitalizes with (Build\DigitalizeDemon.cs).
+        digitalize_path: "cache", "digitalize.json";
+        /// That demon's icon for the page.
+        demon_picture_path: "dash", "demon.png";
+        /// Every COMP demon seen in the game, for the digitalize demon picker (the game only loads them all while the COMP is open).
+        comp_demons_path: "cache", "comp-demons.json";
+        /// The learned digitalize assists and the Mitama set boost as last read from the game, so the picker can switch demons without reading it.
+        digitalize_progress_path: "cache", "digitalize-progress.json";
+        /// The skill icons the page shows (Expertise, Digitalize and Bonuses), as PNG, named after the client's icon: dash\skill-icons\<icon>.png.
+        skill_icon_dir: "dash", "skill-icons";
+        /// The game client's folder as last seen running, so icons can be read from it when the game is closed.
+        client_dir_path: "cache", "client-dir.txt";
+        tooltips_path: "tooltips.txt";
+        expertise_ranks_path: "expertise-ranks.json";
     }
     /// The client's 32x32 icon of a demon type, as PNG (kept for when the game isn't running).
     pub fn demon_icon_path(&self, r#type: i32) -> PathBuf {
@@ -101,30 +93,12 @@ impl Store {
     pub fn ui_icon_path(&self, name: &str) -> PathBuf {
         self.cache_dir().join("ui-icons").join(format!("{name}.png"))
     }
-    /// The skill icons the page shows (Expertise, Digitalize and Bonuses), as PNG, named after the client's icon: dash\skill-icons\<icon>.png.
-    pub fn skill_icon_dir(&self) -> PathBuf {
-        self.dash_dir().join("skill-icons")
-    }
-    /// The game client's folder as last seen running, so icons can be read from it when the game is closed.
-    pub fn client_dir_path(&self) -> PathBuf {
-        self.cache_dir().join("client-dir.txt")
-    }
-    pub fn tooltips_path(&self) -> PathBuf {
-        self.dir.join("tooltips.txt")
-    }
-    pub fn expertise_ranks_path(&self) -> PathBuf {
-        self.dir.join("expertise-ranks.json")
-    }
 
     // ---------- Tooltip text per item id (seen while the Information window was open) ----------
 
     pub fn load_tooltip_cache(&self) -> Result<IndexMap<i32, CachedTip>> {
         let mut res = IndexMap::new();
-        let path = self.tooltip_cache_path();
-        if !path.exists() {
-            return Ok(res);
-        }
-        let root = json::load(&path)?;
+        let Some(root) = self.load_json(self.tooltip_cache_path())? else { return Ok(res) };
         for (k, v) in json::as_object(Some(&root))? {
             if let Some(id) = crate::fmt::parse_i32(k) {
                 if !v.is_null() {
@@ -147,17 +121,13 @@ impl Store {
 
     /// The client's equipment sets saved by the last read; `None` when there is no file.
     pub fn load_set_table(&self) -> Result<Option<Vec<SetRecord>>> {
-        let path = self.set_table_path();
-        if !path.exists() {
-            return Ok(None);
-        }
-        let root = json::load(&path)?;
+        let Some(root) = self.load_json(self.set_table_path())? else { return Ok(None) };
         Ok(Some(
             json::arr(Some(&root))
                 .map(|s| SetRecord {
                     id: json::int(s.at("id")),
                     pieces: json::arr(s.at("pieces")).map(|p| json::int(Some(p))).collect(),
-                    tokusei: json::arr(s.at("tok")).map(|p| json::int(Some(p))).filter(|&t| t != 0).collect(),
+                    tokusei: json::nonzero_ints(s.at("tok")),
                 })
                 .collect(),
         ))
@@ -171,11 +141,7 @@ impl Store {
     // ---------- Profile (alignment) and expertise classes, for tooltip requirements ----------
 
     pub fn alignment(&self) -> Result<String> {
-        let path = self.profile_path();
-        if !path.exists() {
-            return Ok("NEUTRAL".into());
-        }
-        let root = json::load(&path)?;
+        let Some(root) = self.load_json(self.profile_path())? else { return Ok("NEUTRAL".into()) };
         Ok(match json::str(root.at("alignment")) {
             Some(a) if !a.is_empty() => a.to_uppercase(),
             _ => "NEUTRAL".into(),
@@ -190,11 +156,7 @@ impl Store {
     /// The toggle (switch) skills that are switched on (skill ids), saved from the game's learned-skill map at each
     /// snapshot (or set by hand with `toggles`); expertise counts these toggles and Max HP/MP uses their percentages.
     pub fn active_toggles(&self) -> Result<Vec<i32>> {
-        let path = self.profile_path();
-        if !path.exists() {
-            return Ok(Vec::new());
-        }
-        let root = json::load(&path)?;
+        let Some(root) = self.load_json(self.profile_path())? else { return Ok(Vec::new()) };
         Ok(json::arr(root.at("toggles")).map(|n| json::int(Some(n))).filter(|&i| i > 0).collect())
     }
 
@@ -231,11 +193,7 @@ impl Store {
     /// "saved, <date time>" for a profile that predates the stamp (the time of its last save: the toggles are no newer
     /// than that, and may be older) or toggles set by hand. `None` when no toggles were ever saved.
     pub fn toggles_source(&self) -> Result<Option<String>> {
-        let path = self.profile_path();
-        if !path.exists() {
-            return Ok(None);
-        }
-        let root = json::load(&path)?;
+        let Some(root) = self.load_json(self.profile_path())? else { return Ok(None) };
         if let Some(s) = json::str(root.at("toggles_source")).filter(|s| !s.is_empty()) {
             return Ok(Some(s));
         }
@@ -257,11 +215,7 @@ impl Store {
     /// compendium bonuses (Calc\CharacterExtras). The quest count is saved from the game's completed-quest map when the game
     /// has loaded it (Expertise.Read, `extras`); the compendium ones are set by hand (`extras`). `None` = not known.
     pub fn counts(&self) -> Result<(Option<i32>, Option<i32>, Option<bool>)> {
-        let path = self.profile_path();
-        if !path.exists() {
-            return Ok((None, None, None));
-        }
-        let p = json::load(&path)?;
+        let Some(p) = self.load_json(self.profile_path())? else { return Ok((None, None, None)) };
         let i = |k: &str| json::num(p.at(k)).map(|d| d as i32);
         Ok((i("quest_count"), i("compendium_count"), p.at("compendium_v2").map(|v| json::truthy(Some(v)))))
     }
@@ -311,18 +265,14 @@ impl Store {
     }
 
     fn profile_string(&self, key: &str) -> Result<Option<String>> {
-        let path = self.profile_path();
-        if !path.exists() {
-            return Ok(None);
-        }
-        Ok(json::str(json::load(&path)?.at(key)))
+        Ok(self.load_json(self.profile_path())?.and_then(|root| json::str(root.at(key))))
     }
 
     /// Changes some profile keys and keeps the rest.
     fn update_profile(&self, set: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
         std::fs::create_dir_all(self.cache_dir())?;
         let path = self.profile_path();
-        let mut o = match if path.exists() { json::load(&path)? } else { Value::Null } {
+        let mut o = match self.load_json(&path)?.unwrap_or(Value::Null) {
             Value::Object(m) => m,
             _ => Map::new(),
         };
@@ -334,11 +284,7 @@ impl Store {
     /// Expertise class by expertise name (case-insensitive: the keys are `crate::text::ic_key(name)`, upper-cased).
     pub fn expertise_classes(&self) -> Result<IndexMap<String, i32>> {
         let mut res = IndexMap::new();
-        let path = self.expertise_ranks_path();
-        if !path.exists() {
-            return Ok(res);
-        }
-        let root = json::load(&path)?;
+        let Some(root) = self.load_json(self.expertise_ranks_path())? else { return Ok(res) };
         for r in json::arr(root.at("ranks")) {
             if let Some(n) = json::str(r.at("name")).filter(|n| !n.is_empty()) {
                 res.insert(crate::text::ic_key(&n), json::int(r.at("class")));
@@ -350,11 +296,7 @@ impl Store {
     /// Expertise rank by expertise id, as the server counts it for requirements: class * 10 + rank.
     pub fn expertise_ranks(&self) -> Result<IndexMap<i32, i32>> {
         let mut res = IndexMap::new();
-        let path = self.expertise_ranks_path();
-        if !path.exists() {
-            return Ok(res);
-        }
-        let root = json::load(&path)?;
+        let Some(root) = self.load_json(self.expertise_ranks_path())? else { return Ok(res) };
         for r in json::arr(root.at("ranks")) {
             if let Some(id) = json::num(r.at("id")) {
                 res.insert(id as i32, json::int(r.at("class")).wrapping_mul(10).wrapping_add(json::int(r.at("rank"))));

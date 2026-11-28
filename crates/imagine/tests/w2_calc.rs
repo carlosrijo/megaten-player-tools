@@ -48,9 +48,6 @@ fn counts_from_masks_and_quest_ids() {
     assert_eq!(extras::quest_bonus_count(None::<Vec<i32>>).unwrap(), None);
     assert_eq!(extras::quest_bonus_count(Some(0..200)).unwrap(), Some(81));
     assert_eq!(extras::quest_bonus_count(Some((0..100).map(|i| 1 + i * 3))).unwrap(), Some(40));
-    assert_eq!(extras::quest_bonus_count_from_mask(Some(&[0xFF; 128])).unwrap(), Some(367));
-    assert_eq!(extras::quest_bonus_count_from_mask(Some(&[0; 128])).unwrap(), Some(0));
-    assert_eq!(extras::quest_bonus_count_from_mask(None).unwrap(), None);
     assert_eq!(extras::compendium_count(Some(&[0xFF; 512])).unwrap(), Some(341));
     assert_eq!(extras::compendium_count(Some(&[0xFF; 100])).unwrap(), Some(222)); // a short mask: only the entries it covers
     assert_eq!(extras::compendium_count(Some(&[0; 512])).unwrap(), Some(0));
@@ -125,7 +122,7 @@ fn set_bonuses_and_appearance() {
         SetRecord { id: 278, pieces: vec![4274], tokusei: vec![60350] },
         SetRecord { id: 4, pieces: vec![6527, 6292], tokusei: vec![300093] },
     ];
-    let gear = GearEffects::new("NEUTRAL", &IndexMap::new(), data(), Some(table), None);
+    let gear = GearEffects::new("NEUTRAL", &IndexMap::new(), data(), Some(table.into()), None);
     let none: HashMap<i32, String> = HashMap::new();
     let r = gear.set_bonuses(&[6290, 6490, 4274, 6527], &none, &none).unwrap();
     let line = |s: &imagine::calc::gear_effects::SetReport| format!("{}|{}|{}|{}|{}|{}", s.set_id, s.pieces, s.worn, s.active, s.appearance, s.piece_ids.len());
@@ -251,9 +248,9 @@ fn summoned_partner_effects_reach_the_summoner() {
     let dir = std::env::temp_dir().join(format!("imagine-summoned-test-{}", std::process::id()));
     let ctx = Arc::new(imagine::context::Context::new(imagine::data::store::Store::new(&dir), Arc::clone(&d)));
     let dash = imagine::build::dashboard::Dashboard::new(ctx);
-    let parts = imagine::build::dashboard::Dashboard::summoner_parts_of(&fx);
+    let mut parts = imagine::build::dashboard::Dashboard::summoner_parts_of(&fx);
     assert!(parts.iter().all(|p| p.kind == "summoned" && p.from == "Alilat (summoned)"));
-    let rows = dash.bonus_rows(parts, None).unwrap();
+    let rows = dash.bonus_rows(&mut parts, None).unwrap();
     let row = rows.iter().find(|r| r.get("bonus").and_then(Value::as_str) == Some("LNG-R") && r.get("group").and_then(Value::as_str) == Some("Stats")).unwrap_or_else(|| panic!("a Long-Range row: {:?}", rows.iter().map(|r| format!("{}/{}", r["group"], r["bonus"])).collect::<Vec<_>>()));
     let num = |k: &str| row.get(k).and_then(Value::as_f64);
     assert_eq!((num("gear"), num("expertise"), num("demon"), num("summoned"), num("total"), num("total_digi")), (Some(0.0), Some(0.0), Some(0.0), Some(60.0), Some(60.0), Some(0.0)));
@@ -282,20 +279,17 @@ fn quest_and_compendium_bonuses() {
         return;
     }
     let d = data();
-    let fx = ItemEffects::new(Arc::clone(&d), "NEUTRAL", 95, IndexMap::new());
     let st = ProgressState { quest_bonus_count: Some(32), compendium_count: Some(61), has_compendium_v2: Some(true), ..Default::default() };
-    let r = extras::compute(&d, Some(&fx), Some(&st), false).unwrap();
-    let rep = extras::report_state(&st, &d, &fx, false).unwrap();
-    assert!(rep.starts_with("clan: (none), level ? (0 clan skills learned: )\r\nquest bonus count: 32; compendium entries: 61\r\n"));
+    let r = extras::compute(&d, Some(&st)).unwrap();
     assert!(r.iter().any(|e| e.source == "quest") && r.iter().any(|e| e.source == "compendium" && e.target == "partner"));
     // the counts must be known, and the compendium needs v2
-    let unknown = extras::compute(&d, None, Some(&ProgressState::default()), false).unwrap();
+    let unknown = extras::compute(&d, Some(&ProgressState::default())).unwrap();
     assert_eq!(
         unknown.iter().map(|e| e.label.as_str()).collect::<Vec<_>>(),
         vec!["Quest bonus not counted: the completed-quest count isn't known", "Compendium bonus not counted: the compendium entry count isn't known"]
     );
     let no_v2 = ProgressState { quest_bonus_count: Some(0), compendium_count: Some(5), has_compendium_v2: Some(false), ..Default::default() };
-    assert!(extras::compute(&d, None, Some(&no_v2), false).unwrap().iter().any(|e| e.label == "No compendium bonus: Demonic Compendium v2 not owned"));
+    assert!(extras::compute(&d, Some(&no_v2)).unwrap().iter().any(|e| e.label == "No compendium bonus: Demonic Compendium v2 not owned"));
 }
 
 /// T19 ("the quest passive 10% LB chance is not shown in Overview but counted in Quest Bonus"): the Overview sums the
@@ -328,8 +322,8 @@ fn overview_and_bonuses_agree_on_the_quest_bonus() {
     assert_eq!(overview("crit"), 90.0);
 
     // what the Bonuses page shows as the expertise share of the same rows
-    let parts = Dashboard::parts(&GearResult::default(), &IndexMap::new(), None, &rows);
-    let bonuses = Dashboard::new(ctx).bonus_rows(parts, None).unwrap();
+    let mut parts = Dashboard::parts(&GearResult::default(), &IndexMap::new(), None, &rows);
+    let bonuses = Dashboard::new(ctx).bonus_rows(&mut parts, None).unwrap();
     let mut checked = 0;
     for (label, key) in COMBAT_KEYS {
         let name = label.trim_end_matches(" %");
