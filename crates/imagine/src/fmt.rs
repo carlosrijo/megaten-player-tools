@@ -81,23 +81,24 @@ fn shortest(neg: bool, sci: &str, sci_from: i32) -> String {
         s.push_str(&format!("{:02}", exp.abs()));
         return s;
     }
-    push_plain(&mut s, &digits, scale, 0);
+    push_plain(&mut s, &digits, scale);
     s
 }
 
-/// Writes digits (value 0.d1d2... × 10^scale) as plain decimal text: at least `min_int` integer digits (at least one),
-/// and all the fraction digits present (the caller has already cut/rounded them).
-fn push_plain(s: &mut String, digits: &[u8], scale: i32, min_int: usize) {
-    let int_len = scale.max(0) as usize;
-    let mut int_part = String::new();
-    for i in 0..int_len {
-        int_part.push((b'0' + digits.get(i).copied().unwrap_or(0)) as char);
-    }
-    let min_int = min_int.max(1);
+/// The integer digits of digits (value 0.d1d2... × 10^scale), padded with zeros to at least `min_int`.
+fn int_digits(digits: &[u8], scale: i32, min_int: usize) -> String {
+    let mut int_part: String = (0..scale.max(0) as usize).map(|i| (b'0' + digits.get(i).copied().unwrap_or(0)) as char).collect();
     while int_part.len() < min_int {
         int_part.insert(0, '0');
     }
-    s.push_str(&int_part);
+    int_part
+}
+
+/// Writes digits as plain decimal text: at least one integer digit, and all the fraction digits present (the caller has
+/// already cut/rounded them).
+fn push_plain(s: &mut String, digits: &[u8], scale: i32) {
+    let int_len = scale.max(0) as usize;
+    s.push_str(&int_digits(digits, scale, 1));
     let frac: String = if scale >= digits.len() as i32 {
         String::new()
     } else {
@@ -173,15 +174,7 @@ pub fn custom(x: f64, pattern: &str) -> String {
         s.push('-');
     }
     // integer part
-    let int_len = scale.max(0) as usize;
-    let mut int_part = String::new();
-    for i in 0..int_len {
-        int_part.push((b'0' + digits.get(i).copied().unwrap_or(0)) as char);
-    }
-    while int_part.len() < min_int {
-        int_part.insert(0, '0');
-    }
-    s.push_str(&int_part);
+    s.push_str(&int_digits(&digits, scale, min_int));
     // fraction: every digit up to dec_max, then trailing zeros trimmed down to dec_zero
     let mut frac = String::new();
     for p in 0..dec_max as i32 {
@@ -251,16 +244,14 @@ pub fn parse_f64(s: &str) -> Option<f64> {
     if t.is_empty() {
         return None;
     }
-    let lower = t.to_ascii_lowercase();
-    match lower.as_str() {
-        "nan" | "+nan" | "-nan" => return Some(f64::NAN),
-        "infinity" | "+infinity" | "∞" | "+∞" => return Some(f64::INFINITY),
-        "-infinity" | "-∞" => return Some(f64::NEG_INFINITY),
-        _ => {}
-    }
     // Rust also reads "inf"/"nan" spellings .NET doesn't; anything with letters other than an exponent is rejected
-    if lower.chars().any(|c| c.is_ascii_alphabetic() && c != 'e') {
-        return None;
+    if t.contains('∞') || t.chars().any(|c| c.is_ascii_alphabetic() && !matches!(c, 'e' | 'E')) {
+        return match t.to_ascii_lowercase().as_str() {
+            "nan" | "+nan" | "-nan" => Some(f64::NAN),
+            "infinity" | "+infinity" | "∞" | "+∞" => Some(f64::INFINITY),
+            "-infinity" | "-∞" => Some(f64::NEG_INFINITY),
+            _ => None,
+        };
     }
     t.parse::<f64>().ok()
 }
