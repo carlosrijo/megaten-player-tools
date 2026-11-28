@@ -33,3 +33,13 @@ CREATE TABLE IF NOT EXISTS reports (
   PRIMARY KEY (build, who)
 );
 CREATE INDEX IF NOT EXISTS reports_who ON reports (who, at);
+
+-- Open in browser (src/share.js): each upload, new or an update, per address and day (rows older than a day are
+-- deleted); kind 'c' = a new share, 'u' = an update. Keeps the account's KV writes and storage for everyone.
+CREATE TABLE IF NOT EXISTS share_writes (
+  who  TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS share_writes_who ON share_writes (who, at);
+CREATE INDEX IF NOT EXISTS share_writes_at ON share_writes (at);

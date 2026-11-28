@@ -50,6 +50,7 @@
     share: '<path d="M12 15V4M8 7.5l4-4 4 4"/><path d="M5 12.5v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6"/>',
     download: '<path d="M12 4v11M8 11.5l4 4 4-4"/><path d="M5 15v3.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V15"/>',
     flag: '<path d="M5.5 21V4"/><path d="M5.5 4.5h11.5l-2.2 4.2 2.2 4.3H5.5"/>',
+    globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5s1.2-6.1 3.6-8.5z"/>',
     key: '<circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8L20 3M16.5 6.5l2.5 2.5M14 9l2 2"/>',
     // shown / hidden (the quest panel); panel.js has the same two
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -85,6 +86,62 @@
     get(k) { try { const v = localStorage.getItem('babel-' + k); return v !== null ? v : localStorage.getItem('nm-' + k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem('babel-' + k, v); } catch (e) { /* preferences only */ } },
   };
+  // ---------- Open in browser (crates\imagine-tracker\src\web_share.rs, gallery-worker\src\share.js) ----------
+  // BABEL's export of the character pages is gzipped and locked here with AES-256-GCM: 1 (format), a 12-byte IV, then
+  // the locked bytes. The key is the character's own (BABEL keeps it), so the same link keeps working. It only travels
+  // after the # of the website's address (never sent to a server) and stays in that browser.
+  const SHARE_ID = /^[A-Za-z0-9]{10}$/, SHARE_KEY = /^[A-Za-z0-9_-]{43}$/;
+  const SHARE = {
+    toB64u(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+    fromB64u(t) { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(s, (c) => c.charCodeAt(0)); },
+    importKey(text, use) { return crypto.subtle.importKey('raw', SHARE.fromB64u(text), { name: 'AES-GCM' }, false, [use]); },
+    /** { bytes, key }: `data` locked with `keyText` (a new key when there is none yet). */
+    async lock(data, keyText) {
+      const key = keyText && SHARE_KEY.test(keyText) ? keyText : SHARE.toB64u(crypto.getRandomValues(new Uint8Array(32)));
+      const zipped = await new Response(new Blob([JSON.stringify(data)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await SHARE.importKey(key, 'encrypt'), zipped));
+      const bytes = new Uint8Array(1 + 12 + sealed.length);
+      bytes[0] = 1; bytes.set(iv, 1); bytes.set(sealed, 13);
+      return { bytes, key };
+    },
+    /** The data inside, when it is a character from BABEL. Unzipping stops at UNZIP_MAX (a small file must not become
+     *  gigabytes), and the shape is checked before the pages see it. */
+    async unlock(bytes, keyText) {
+      if (bytes.length < 29 || bytes[0] !== 1) throw new Error('not a character from BABEL');
+      const open = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(1, 13) }, await SHARE.importKey(keyText, 'decrypt'), bytes.subarray(13));
+      const reader = new Blob([open]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+      const parts = [];
+      let n = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        n += value.length;
+        if (n > SHARE.UNZIP_MAX) { await reader.cancel(); throw new Error('too big'); }
+        parts.push(value);
+      }
+      const d = JSON.parse(await new Blob(parts).text());
+      const arr = (k) => Array.isArray(d && d[k]);
+      if (!d || typeof d !== 'object' || !['snapshots', 'gear', 'expertise', 'bonuses'].every(arr) || !d.snapshots.length
+        || !d.meta || typeof d.meta !== 'object' || typeof d.meta.character !== 'string') throw new Error('not a character from BABEL');
+      // pictures only as BABEL sends them (inside, as PNG)
+      for (const k of ['picture', 'demonPicture']) if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(String(d.meta[k] || ''))) d.meta[k] = null;
+      return d;
+    },
+    UNZIP_MAX: 20 * 1024 * 1024,
+    /** The link this browser keeps ({ id, key }), or null. */
+    saved() { try { const s = JSON.parse(store.get('share') || 'null'); return s && SHARE_ID.test(s.id) && SHARE_KEY.test(s.key) ? s : null; } catch (e) { return null; } },
+    save(s) { store.set('share', JSON.stringify({ id: s.id, key: s.key })); },
+    forget() { try { localStorage.removeItem('babel-share'); } catch (e) { /* nothing saved */ } },
+    /** The link this visit came with (#share=<id>.<key>), or null. Only kept once it has opened and shown fine. */
+    incoming: null,
+  };
+  // The website opened with a link: #share=<id>.<key>. Taken out of the address bar at once; kept in this browser
+  // only after it opened fine (the web host's load).
+  if (WEB) {
+    const m = /^#share=([A-Za-z0-9]{10})\.([A-Za-z0-9_-]{43})$/.exec(location.hash);
+    if (m) { SHARE.incoming = { id: m[1], key: m[2] }; history.replaceState(null, '', location.pathname + location.search); }
+  }
   // Feature flags: features still being tried out are off unless the run turns them on by name, ?features=a,b
   // (the app: BABEL.exe --query features=a,b). Nothing is saved: the next plain start has them off again.
   //   assistant-picker   Settings > Assistant gets a demon picker: any demon from the game's files stands in the corner
@@ -137,10 +194,54 @@
     if (WEB) {
       const settings = { theme: store.get('theme') || 'system' };
       const none = { snapshots: [], gear: [], expertise: [], bonuses: [], ranks: null, digitalize: null, icons: {}, unlocks: [], summoned: null, meta: {} };
-      let demo = null;   // demo.json, once fetched
+      let demo = null;   // what the character pages show, once fetched: the player's own (Open in browser) or the demo
+      // the player's own character, sent from BABEL: { gone } when it isn't there any more (30 days without an upload).
+      // The browser preview (on this PC) keeps its pretend uploads in this browser instead (ids starting "Preview").
+      const shared = async (s) => {
+        let bytes;
+        if (/^Preview/.test(s.id) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+          const t = store.get('preview-share-' + s.id);
+          if (!t) return { gone: true };
+          bytes = SHARE.fromB64u(t);
+        } else {
+          // a local copy of the website (on this PC) may read from a Worker on this PC: ?shares=http://127.0.0.1:<port>
+          const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(Q.get('shares') || '');
+          const r = await fetch(`${local ? Q.get('shares') : GALLERY_URL}/shares/${s.id}`, { cache: 'no-store' });
+          if (r.status === 404) return { gone: true };
+          if (!r.ok) throw new Error(`the website answered ${r.status}`);
+          bytes = new Uint8Array(await r.arrayBuffer());
+        }
+        const d = await SHARE.unlock(bytes, s.key);
+        // the skill icons are the website's own copies (the demo's)
+        d.meta = { ...(d.meta || {}), shared: true, demo: false, skillIcons: 'demo/skill-icons/' };
+        return d;
+      };
+      const demoData = () => fetch('demo/demo.json').then((r) => (r.ok ? r.json() : none)).catch(() => none);
       const answers = {
         state: () => ({ active: null, scanned: true, clients: [], characters: [] }),
-        load: () => (demo = demo || fetch('demo/demo.json').then((r) => (r.ok ? r.json() : none)).catch(() => none)),
+        load: () => (demo = demo || (async () => {
+          // the link this visit came with, or the one kept here. A link for another character than the kept one is
+          // only shown when the person says so; a link is only kept once it opened and checked out fine.
+          const kept = SHARE.saved(), inc = SHARE.incoming;
+          let use = kept;
+          if (inc && !(kept && kept.id === inc.id && kept.key === inc.key)) {
+            if (!kept || kept.id === inc.id || window.confirm('This link opens a different character from the one saved on this browser. Show it, and keep it here instead of yours?')) use = inc;
+          }
+          let problem = null;
+          if (use) {
+            try {
+              const d = await shared(use);
+              if (!d.gone) { if (use === inc) SHARE.save(inc); return d; }
+              problem = 'gone';
+            } catch (e) { problem = 'failed'; }
+            // a new link that didn't open: the one kept here, as before
+            if (use === inc && kept) {
+              try { const d = await shared(kept); if (!d.gone) return d; } catch (e) { /* the demo, with the note */ }
+            }
+          }
+          const d = await demoData();
+          return problem ? { ...d, meta: { ...(d.meta || {}), shareProblem: problem } } : d;
+        })()),
         // the demo character's demon list as last seen (its partner card and demon picker); reading the game needs BABEL
         compDemons: async (a) => { if (a && a.cached) return ((await answers.load()).comp || []).map((d) => ({ ...d, inGame: false })); throw Object.assign(new Error('This needs BABEL, the desktop app, on your PC.'), { kind: 'user' }); },
         status: () => ({ gameRunning: false, busy: false, clientsChanged: false }),
@@ -220,6 +321,23 @@
           const savedAt = pf && /^Updated (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(String(pf.note || ''));
           const togglesSource = !pf ? null : pf.toggles_source || (pf.toggles && savedAt ? 'saved, ' + savedAt[1] : null);
           return { snapshots, gear, expertise, bonuses, ranks, digitalize, icons, unlocks, summoned, meta: { togglesSource, character: fake.active, alignment: (fake.align && fake.align[fake.active]) || 'NEUTRAL', alignmentKnown: fake.active === 'Rubito' || !!(fake.align && fake.align[fake.active]), csv: settings.csv, dataDir: settings.dataDir, gameRunning: fake.clients.length > 0, picture: fakePic[fake.active] || null, autoPicture: fakeAuto[fake.active] !== false, demonPicture: empty ? null : '../../data/dash/demon.png', skillIcons: empty ? null : '../../data/dash/skill-icons/' } };
+        }
+        // Open in browser: the export is the page data with no paths; "sending" keeps it in this browser (the website
+        // mode reads it back, ids "Preview...") and opens the website mode in a new tab, as BABEL opens the website
+        if (cmd === 'webExport') {
+          const d = await this.call('load');
+          const { csv, dataDir, ...meta } = d.meta;
+          return { data: { ...d, unlocks: [], comp: await this.call('compDemons', { cached: true }), meta: { ...meta, gameRunning: false, sent: new Date().toISOString() } }, key: store.get('preview-share-key') };
+        }
+        if (cmd === 'webShare') {
+          await wait(500);
+          const id = store.get('preview-share-key') === args.key && store.get('preview-share-id') || 'Preview' + String(Math.floor(Math.random() * 900) + 100);
+          store.set('preview-share-' + id, args.data);
+          store.set('preview-share-id', id);
+          store.set('preview-share-key', args.key);
+          const url = `index.html?web=1&ticket=${encodeURIComponent(Q.get('ticket') || '')}#share=${id}.${args.key}`;
+          window.open(url, '_blank');
+          return { url };
         }
         if (cmd === 'snapshot') {
           await wait(1400);
@@ -1783,10 +1901,12 @@
     // a row of its own above everything: the Player / Demon user switch on the left (over your picture), Export build
     // on the right (over the demon's picture)
     page.append(h('div', { class: 'over-top' }, viewSwitch(), h('div', { class: 'over-top-actions' },
-      S.meta.character ? h('button', { type: 'button', class: 'btn btn-primary btn-sm', 'data-tip': 'A code of what you wear and your expertise ranks, for another player to import into their Build Planner',
-        onclick: (ev) => exportCurrentBuild(ev.currentTarget) }, icon('share'), 'Export build') : null,
+      S.meta.character && !WEB ? h('button', { type: 'button', class: 'btn btn-sm', 'data-tip': 'See your character pages on the BABEL website, on any device. Only you get the link; the website can’t read what it keeps for you. Click again after a snapshot to bring it up to date.',
+        onclick: (ev) => openInBrowser(ev.currentTarget) }, icon('globe'), 'Open in browser') : null,
       S.meta.character && !WEB ? h('button', { type: 'button', class: 'btn btn-sm', 'data-tip': 'Put your build, or one of your demons, in Community Builds on the BABEL website for everyone to see',
-        onclick: () => openPublish(demonUser() ? 'demon' : 'player') }, icon('podium'), 'Publish build') : null)));
+        onclick: () => openPublish(demonUser() ? 'demon' : 'player') }, icon('podium'), 'Publish build') : null,
+      S.meta.character ? h('button', { type: 'button', class: 'btn btn-primary btn-sm', 'data-tip': 'A code of what you wear and your expertise ranks, for another player to import into their Build Planner',
+        onclick: (ev) => exportCurrentBuild(ev.currentTarget) }, icon('share'), 'Export build') : null)));
     // A demon user's head: the partner card sits beside you and takes most of the row; of your own stats only the
     // ones that matter then are kept (HP, MP and VIT: the user's list).
     const du = demonUser();
@@ -5589,6 +5709,19 @@
     copy.focus();
   }
   /** Overview's "Export build": the shown character's build as last read (what "New build" starts from), shared as a code. */
+  /** Open in browser: BABEL makes the export, it is locked here, BABEL sends it and opens the website with the link. */
+  async function openInBrowser(btn) {
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
+    try {
+      const r = await host.call('webExport');
+      const { bytes, key } = await SHARE.lock(r.data, r.key);
+      const a = await host.call('webShare', { data: SHARE.toB64u(bytes), key });
+      if (a && a.offline) toast('warn', 'Couldn’t reach the website', 'Check the internet connection, then try again.');
+      else toast('ok', 'Opened in your browser', 'Bookmark it: the link stays the same. Click Open in browser again after a snapshot to bring it up to date.', 10000);
+    } catch (e) { toast('err', 'Couldn’t open it in the browser', String((e && e.message) || e)); }
+    finally { if (btn) btn.disabled = false; }
+  }
   async function exportCurrentBuild(btn) {
     const me = simActive();
     if (!me || (btn && btn.disabled)) return;
@@ -10656,14 +10789,26 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
   };
   // (above the page, not in it: a wide table widens the page's grid, and the banner would grow past the window with it)
   function withDemoNote(page) {
-    const note = h('div', { class: 'web-demo-wrap' }, h('div', { class: 'web-demo' },
+    const box = document.createDocumentFragment();
+    // the player's own character (Open in browser): a slim line instead of the banner
+    if (S.meta.shared) {
+      const forget = () => { SHARE.forget(); location.reload(); };
+      box.append(h('div', { class: 'web-demo-wrap' }, h('div', { class: 'web-own' }, icon('globe'),
+        h('p', null, h('b', { text: `${S.meta.character || 'Your character'}, sent from BABEL` }), S.meta.sent ? ` ${when(S.meta.sent)}. ` : '. ',
+          'To bring it up to date, click Open in browser in BABEL again.'),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', 'data-tip': 'Show the demo character again on this browser. Opening the link from BABEL brings yours back.', onclick: forget }, 'Forget on this browser'))), page);
+      return box;
+    }
+    const problem = S.meta.shareProblem === 'gone' ? 'Your character from BABEL isn’t here any more (30 days without an update). Click Open in browser in BABEL to send it again.'
+      : S.meta.shareProblem === 'failed' ? 'Your character from BABEL couldn’t be opened just now. Reload the page to try again.' : null;
+    const forgetBtn = SHARE.saved() ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { SHARE.forget(); location.reload(); } }, 'Forget on this browser') : null;
+    const note = h('div', { class: 'web-demo-wrap' }, problem ? h('div', { class: 'notice notice-warn web-own-problem' }, icon('alert'), h('div', { text: problem }), forgetBtn) : null, h('div', { class: 'web-demo' },
       h('img', { class: 'web-demo-logo', src: 'icon.png', alt: '', width: 52, height: 52 }),
       h('div', { class: 'web-demo-text' },
         h('h2', { class: 'web-demo-title', text: DEMO_WHY[S.page] || 'See your own character' }),
         h('p', { text: `BABEL reads your character from the running game: stats, gear, bonuses, expertise and demons. This page shows ${S.meta.character || 'a player'}’s, as a demo.` })),
       h('div', { class: 'web-demo-cta' },
         h('a', { class: 'btn btn-primary web-demo-btn', href: RELEASES_URL, target: '_blank', rel: 'noopener' }, icon('download'), 'Download BABEL'))));
-    const box = document.createDocumentFragment();
     box.append(note, page);
     return box;
   }
@@ -10672,7 +10817,14 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
     const main = $('#main'), top = main.scrollTop;
     hideTip();
     const demo = WEB && !isTool(S.page) && S.v && S.v.latest;
-    main.replaceChildren(demo ? withDemoNote(RENDER[S.page]())
+    // a character sent from BABEL that the page can't draw: say so (the slim line keeps its Forget button)
+    const ownPage = () => {
+      try { return RENDER[S.page](); } catch (e) {
+        if (!S.meta.shared) throw e;
+        return h('div', { class: 'page' }, h('div', { class: 'notice notice-warn' }, icon('alert'), h('div', { text: 'This page can’t show the character that was sent. Send it again from BABEL, or forget it on this browser.' })));
+      }
+    };
+    main.replaceChildren(demo ? withDemoNote(ownPage())
       : WEB && (!isTool(S.page) || DESKTOP_TOOLS.has(S.page)) ? needsBabel()
       : isTool(S.page) || (S.v && S.v.latest) ? RENDER[S.page]() : firstRun());
     main.scrollTop = top;
@@ -12608,7 +12760,9 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
     try { S.state = await host.call('state'); } catch (e) { /* empty state */ }
     try { await reload(); }
     catch (e) {
-      $('#main').replaceChildren(h('div', { class: 'page' }, h('div', { class: 'notice notice-warn' }, icon('alert'), h('div', null, h('b', { text: 'Couldn\u2019t load the saved data. ' }), String(e && e.message || e)))));
+      $('#main').replaceChildren(h('div', { class: 'page' }, h('div', { class: 'notice notice-warn' }, icon('alert'), h('div', null, h('b', { text: 'Couldn\u2019t load the saved data. ' }), String(e && e.message || e)),
+        // the website: a character sent from BABEL that broke the page can be let go of here
+        WEB && SHARE.saved() ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { SHARE.forget(); location.reload(); } }, 'Forget on this browser') : null)));
     }
     window.__babel = { S, takeSnapshot, assistant: A, host };   // for checking the page from DevTools (and for scripted runs: tours)
     cbFromLink();   // a Community Builds link (#build=<id>): that build

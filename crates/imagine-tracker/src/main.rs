@@ -24,6 +24,7 @@ mod tour;
 mod support;
 mod ui;
 mod update;
+mod web_share;
 mod winutil;
 
 use std::sync::atomic::Ordering;
