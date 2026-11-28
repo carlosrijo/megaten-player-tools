@@ -469,6 +469,31 @@ impl MainForm {
                 Ok(crate::gallery::call(&method, &path, body, secret.as_deref())?.to_string())
             }
 
+            // ---- Open in browser (web_share.rs): the page locks the export, BABEL sends it and opens the website ----
+            "webExport" => {
+                // { data: the character pages' data with no paths and the pictures inside, key: this character's key or null }
+                let e = self.require_active("No character is selected yet.")?;
+                self.guarded(|| self.web_export(&e))
+            }
+
+            "webShare" => {
+                // { data: the locked bytes (base64), key }: send, save, open the website -> { url } or { offline: true }
+                let e = self.require_active("No character is selected yet.")?;
+                if self.no_writes() {
+                    return Err(user_error("Not sending to the website during a capture run."));
+                }
+                use base64::Engine;
+                let data = jsonx::str(args.get("data")).unwrap_or_default();
+                let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(data.as_bytes()).map_err(|_| user_error("That data didn't come out right."))?;
+                let key = jsonx::str(args.get("key")).unwrap_or_default();
+                let r = crate::web_share::send(&self.char_dir(&e), &bytes, &key)?;
+                // the address is made in web_share.rs from checked parts, never taken from the page
+                if let Some(u) = r["url"].as_str() {
+                    winutil::explorer(&format!("\"{u}\""));
+                }
+                Ok(r.to_string())
+            }
+
             "useDemon" => {
                 let e = self.require_active("No character is selected yet.")?;
                 if self.no_writes() {
@@ -1093,6 +1118,40 @@ impl MainForm {
             "csvExists": e.is_some() && Path::new(&csv).is_file(),
         })
         .to_string()
+    }
+
+    /// Open in browser: what `load` answers, made fit to leave this PC. No paths (the spreadsheet, the data folder), the
+    /// pictures inside as data: addresses (the skill icons are the website's own copies), the demon list as last seen
+    /// (the partner card), no Digitalize unlock list (big, mostly pictures). `sent`: when this was made.
+    fn web_export(&self, e: &CharacterEntry) -> Result<String> {
+        use base64::Engine;
+        let dir = self.char_dir(e);
+        let mut v: Value = serde_json::from_str(&self.load_data()?)?;
+        let png = |p: PathBuf| {
+            std::fs::read(p)
+                .ok()
+                .filter(|b| b.len() < 512 * 1024)
+                .map(|b| format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(b)))
+        };
+        if let Some(m) = v["meta"].as_object_mut() {
+            m.remove("csv");
+            m.remove("dataDir");
+            m.insert("gameRunning".into(), json!(false));
+            m.insert("picture".into(), json!(png(dir.join(pic::PICTURE_FILE))));
+            m.insert("demonPicture".into(), json!(png(dir.join("dash").join("demon.png"))));
+            m.insert("skillIcons".into(), Value::Null);
+            m.insert("sent".into(), json!(chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false)));
+        }
+        v["unlocks"] = json!([]);
+        v["comp"] = self.backend.comp_demons(e.name(), &dir, false).unwrap_or_else(|_| json!([]));
+        let text = v.to_string();
+        let lower = text.to_ascii_lowercase();
+        // a Windows path in JSON: C:\\Users\\..., ...\\AppData\\...
+        if lower.contains(":\\\\users\\\\") || lower.contains("\\\\appdata\\\\") {
+            return Err(anyhow::anyhow!("a path of this PC is in the page data"));
+        }
+        let key = crate::web_share::saved(&dir).map(|s| s.key);
+        Ok(json!({ "data": v, "key": key }).to_string())
     }
 
     /// Everything the page shows for the selected character: the four data files the reader builds, the expertise ranks, and a little context.

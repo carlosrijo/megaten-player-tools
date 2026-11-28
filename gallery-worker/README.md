@@ -43,3 +43,10 @@ Send `Authorization: Bearer <ADMIN_KEY>` with these:
 - `GET /admin/reports`: reported builds, the hidden ones first.
 - `POST /admin/builds/<id>` with `{ "hidden": false }`: show a build again. The reports so far count as seen.
 - `DELETE /admin/builds/<id>`: remove a build.
+
+## Open in browser
+
+BABEL's "Open in browser" sends one character's page data here, locked (AES-256-GCM) in BABEL with a key only the
+player's link holds; `src/share.js` keeps the locked bytes in Workers KV (binding `SHARES`) for 30 days after the last
+upload. Setting it up: `npx wrangler kv namespace create SHARES`, put the printed id in `wrangler.toml`
+(`[[kv_namespaces]]`, see `wrangler.example.toml`), then `npx wrangler deploy`. Until then `/shares` answers 503.

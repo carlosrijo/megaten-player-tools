@@ -9,6 +9,7 @@
 //   GET    /builds?ids=<id>,<id>,...  (up to 100)                     -> { ok, builds: [ { id, kind, created, updated, build } ] }   (the cards of one page)
 //   GET    /builds/<id>                                           -> { ok, id, kind, created, updated, build }
 //   POST   /builds/<id>/report  { reason }                        -> { ok }   (from the website or BABEL)
+// Open in browser (one character's page data, locked in BABEL): POST/PUT/DELETE/GET /shares[/<id>], see share.js
 // The developer (Authorization: Bearer <ADMIN_KEY>, a Worker secret):
 //   GET    /admin/reports                                         -> { ok, builds: [ ...summary, hidden, reports: { reason: count } ] }
 //   POST   /admin/builds/<id>  { hidden: true|false }             -> { ok }
@@ -20,6 +21,7 @@
 // address counts by its first half (the /64 one connection is given), so one connection is one person (addressOf).
 
 import { check, facets } from './build.js';
+import { shares } from './share.js';
 
 export const MAX_REQUEST = 40 * 1024;
 export const MAX_BUILDS = 5000;            // visible builds of each kind; past it new ones wait for room
@@ -46,7 +48,7 @@ function siteOrigin(origin, env) {
   return siteOrigins(env).some((s) => origin === s || (origin.endsWith('.' + new URL(s).host) && origin.startsWith('https://')));
 }
 
-function reply(status, data, headers = {}) {
+export function reply(status, data, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', ...headers },
@@ -96,7 +98,7 @@ async function route(request, env, origin) {
   if (path === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain' } });
 
   // reading: a generous limit per address (the free plan's requests and rows are for everyone)
-  if (m === 'GET' && (path === '/builds' || path.startsWith('/builds/')) && (await limited(request, env, env.READS))) {
+  if (m === 'GET' && (path === '/builds' || path.startsWith('/builds/') || path.startsWith('/shares/')) && (await limited(request, env, env.READS))) {
     return reply(429, { ok: false, error: 'That was a lot at once. Wait a minute, then try again.' });
   }
   // a browser page may not publish (BABEL sends with no Origin; pages on this PC for tests); changing or deleting
@@ -122,6 +124,8 @@ async function route(request, env, origin) {
     if (m === 'DELETE') return remove(request, env, id);
     return reply(405, { ok: false, error: 'Use GET, PUT or DELETE.' });
   }
+  // Open in browser (share.js): BABEL sends a character, locked; the website reads it back
+  if (path === '/shares' || path.startsWith('/shares/')) return shares(request, env, path, !origin);
   if (path.startsWith('/admin/')) return admin(request, env, path);
   return reply(404, { ok: false, error: 'Not found.' });
 }
@@ -195,7 +199,7 @@ async function readBuild(request) {
 }
 
 // `binding`: a Workers rate limiting binding (wrangler.toml): PER_IP for changes and reports, READS for reading
-async function limited(request, env, binding = env.PER_IP) {
+export async function limited(request, env, binding = env.PER_IP) {
   if (!binding) return false;
   const { success } = await binding.limit({ key: addressOf(request) });
   return !success;
@@ -357,18 +361,20 @@ export function newId() {
   return id;
 }
 
-function newSecret() {
+export function newSecret() {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-async function sha256(text) {
+export async function sha256(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 // Who is sending, for the limits and reports: an IPv4 address as it is, an IPv6 address by its first four groups (the
 // /64 one connection is given, which holds a great many addresses).
-export function addressOf(request) {
+// `wide`: an IPv6 address by its first 56 bits instead (Open in browser's caps, share.js): many home connections are
+// given a /56, which holds 256 /64s.
+export function addressOf(request, wide = false) {
   const ip = String(request.headers.get('CF-Connecting-IP') || '').trim().toLowerCase();
   if (!ip) return 'unknown';
   if (!ip.includes(':')) return ip;
@@ -378,10 +384,12 @@ export function addressOf(request) {
   const a = head ? head.split(':') : [];
   const b = tail === undefined ? [] : tail ? tail.split(':') : [];
   const groups = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
-  return groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':') + '::/64';
+  const four = groups.slice(0, 4).map((g) => parseInt(g, 16) || 0);
+  if (wide) four[3] &= 0xff00;
+  return four.map((g) => g.toString(16)).join(':') + (wide ? '::/56' : '::/64');
 }
 
 // the address, never stored as it is: a keyed hash, the same for one address all day long
-async function addressHash(request, env) {
-  return (await sha256(`${env.IP_SALT || ''}|${addressOf(request)}`)).slice(0, 32);
+export async function addressHash(request, env, wide = false) {
+  return (await sha256(`${env.IP_SALT || ''}|${addressOf(request, wide)}`)).slice(0, 32);
 }

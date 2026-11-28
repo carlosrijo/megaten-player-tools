@@ -18,7 +18,7 @@ const URL: &str = "https://babel-gallery.babel-feedback.workers.dev";
 const MAX_SEND: usize = 64 * 1024;
 const MAX_ANSWER: usize = 64 * 1024;
 
-fn base() -> &'static str {
+pub(crate) fn base() -> &'static str {
     option_env!("BABEL_GALLERY_URL").filter(|s| !s.is_empty()).unwrap_or(URL)
 }
 

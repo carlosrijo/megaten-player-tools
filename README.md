@@ -112,6 +112,13 @@ tests and admin calls (the admin key is in `.secrets\gallery-admin-key.txt`). It
 kept in the main checkout only, like the feedback Worker's. The browser preview of the app never publishes: a stand-in
 gallery in the page answers (`?gallery=live` sends to the real one).
 
+Open in browser (Overview) uses the same Worker: `gallery-worker\src\share.js` keeps each character's locked upload in
+Workers KV (binding `SHARES`, 30 days after the last upload; daily caps per connection and for everyone, counted in D1).
+The page locks it (AES-256-GCM, `SHARE` in app.js) with the character's key, which BABEL keeps with the id and write
+secret in `<character folder>\web-share.json` (`crates\imagine-tracker\src\web_share.rs`); the key only travels after
+the `#` of the website's address. Test builds: `BABEL_GALLERY_URL` and `BABEL_SITE_URL` at build time; a local copy of
+the website reads a local Worker with `?shares=http://127.0.0.1:<port>`.
+
 ## Desktop app
 
 The program is written in Rust (`crates\`, a Cargo workspace). It needs Rust (rustup, stable, `x86_64-pc-windows-msvc`)
@@ -686,6 +693,10 @@ game or your saved data. It starts from your character as last read (take a snap
   into a path or a command, and importing only ever adds a build. The format is in
   `crates\imagine\src\build\share_code.rs`. The page also has a Content-Security-Policy (index.html): it runs only its
   own script files and loads nothing from the internet.
+- **Open in browser** (Overview): your character pages on the BABEL website, on any device. BABEL sends them locked
+  with a key that only your link holds (after the `#`, never sent to a server), so the website keeps data it can't
+  read. No paths or spreadsheet go out. The same link keeps working; click again after a snapshot to update it. Kept
+  30 days after the last update; **Forget on this browser** on the website lets go of it there.
 - **Community Builds** (beta): **Publish build** beside Export build on Overview puts your build, or one of your
   demons', in the gallery the BABEL website shows. The dialog lists what goes out (and the exact text sent): only
   numbers (level, stats, the worn pieces with their crystals, fusions and mods, expertise points, the switch skills

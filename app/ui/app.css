@@ -2696,6 +2696,14 @@ html.web [data-desktop] { display: none !important; }
 .web-demo-text p { margin: 0; color: var(--text-2); font-size: 14px; max-width: 70ch; }
 .web-demo-cta { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .web-demo-btn { height: 46px; padding: 0 24px; font-size: 16px; gap: 8px; }
+/* the player's own character on the website (Open in browser): one slim line instead of the banner */
+.web-own { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.web-own > .icon { flex: none; color: var(--accent); }
+.web-own p { flex: 1; margin: 0; color: var(--text-2); font-size: 13.5px; }
+.web-own p b { color: var(--text); }
+.web-own .btn { flex: none; }
+.web-own-problem { margin-bottom: 12px; }
 /* the demon dialog's remove button (a demon no longer in the COMP), at the end of its row's head */
 .sim-ddel { margin-left: auto; gap: 4px; }
 /* the Overview's Mitama section (a demon user's Mitama-fused partner, app.js partnerMitama): the Demon Planner's

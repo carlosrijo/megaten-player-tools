@@ -29,3 +29,9 @@ simple = { limit = 10, period = 60 }
 name = "READS"
 namespace_id = "1003"
 simple = { limit = 120, period = 60 }
+
+# Open in browser (src/share.js): each character BABEL sends, locked, under "s:<id>"; Cloudflare deletes it 30 days
+# after the last upload. Made with: npx wrangler kv namespace create SHARES (it prints the id)
+[[kv_namespaces]]
+binding = "SHARES"
+id = "00000000000000000000000000000000"
