@@ -133,23 +133,23 @@ pub(crate) fn title(s: &str) -> String {
     to_title_case(&s.to_lowercase().replace('_', " "))
 }
 
-/// `Join(a, b)`: two notes with "; " between, skipping an empty one.
-/// "A", "A or B", "A, B or C".
-fn or_list(names: &[String]) -> String {
+/// "A", "A or B", "A, B or C" (`word` "or"; likewise "and").
+pub fn word_list(names: &[String], word: &str) -> String {
     match names.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} or {last}", rest.join(", ")),
+        Some((last, rest)) if !rest.is_empty() => format!("{} {word} {last}", rest.join(", ")),
         Some((last, _)) => last.clone(),
         None => String::new(),
     }
 }
 
-/// "A", "A and B", "A, B and C".
-pub fn and_list(names: &[String]) -> String {
-    match names.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
-        Some((last, _)) => last.clone(),
-        None => String::new(),
-    }
+/// The texts in first-seen order, each once.
+fn uniq(texts: impl Iterator<Item = String>) -> Vec<String> {
+    texts.fold(Vec::new(), |mut v, n| {
+        if !v.contains(&n) {
+            v.push(n);
+        }
+        v
+    })
 }
 
 /// What a tokusei's linked skill conditions ([`stat_labels::linked_condition`]: "tokusei N applies") depend on: each N is named by
@@ -204,13 +204,13 @@ impl ActiveNeeds {
         let mut parts: Vec<String> = Vec::new();
         let off: Vec<String> = self.switches.iter().filter(|s| on(s.0) == Some(false)).map(|s| s.1.clone()).collect();
         if !off.is_empty() {
-            parts.push(format!("only while {} {} on, and {} off now: not counted", and_list(&off), if off.len() == 1 { "is" } else { "are" }, if off.len() == 1 { "it is" } else { "they are" }));
+            parts.push(format!("only while {} {} on, and {} off now: not counted", word_list(&off, "and"), if off.len() == 1 { "is" } else { "are" }, if off.len() == 1 { "it is" } else { "they are" }));
         } else if !self.switches.is_empty() {
             let names: Vec<String> = self.switches.iter().map(|s| s.1.clone()).collect();
-            parts.push(format!("while {} {} on", and_list(&names), if names.len() == 1 { "is" } else { "are" }));
+            parts.push(format!("while {} {} on", word_list(&names, "and"), if names.len() == 1 { "is" } else { "are" }));
         }
         if !self.skills.is_empty() {
-            parts.push(format!("with {}", and_list(&self.skills)));
+            parts.push(format!("with {}", word_list(&self.skills, "and")));
         }
         if self.unknown {
             parts.push(stat_labels::linked_condition().and_then(|t| stat_labels::sealed_skill_condition(t, 0)).unwrap_or_else(|| "while another effect is active".to_string()));
@@ -251,11 +251,6 @@ impl ItemEffects {
     pub fn with_stats(mut self, stats: IndexMap<String, f64>) -> ItemEffects {
         self.stats = stats;
         self
-    }
-
-    /// The game data this calculator reads.
-    pub fn data(&self) -> &Arc<GameData> {
-        &self.data
     }
 
     /// The item's effects. tooltip (optional): the effects read from its tooltip; a part whose server data is missing
@@ -611,49 +606,29 @@ impl ItemEffects {
             .collect();
         // Named skills (EXPLICIT_SKILL, one or several in an option group: any of them) by the game's names
         let skill_names = self.data.skill_names()?;
-        let named: Vec<String> = d
-            .skill_conditions
-            .iter()
-            .filter(|s| s.0.as_deref() == Some("EXPLICIT_SKILL"))
-            .filter_map(|s| skill_names.get(&s.1).cloned().flatten())
-            .fold(Vec::new(), |mut v, n| {
-                if !v.contains(&n) {
-                    v.push(n);
-                }
-                v
-            });
+        let named = uniq(d.skill_conditions.iter().filter(|s| s.0.as_deref() == Some("EXPLICIT_SKILL")).filter_map(|s| skill_names.get(&s.1).cloned().flatten()));
         let explicit = d.skill_conditions.iter().any(|s| s.0.as_deref() == Some("EXPLICIT_SKILL"));
         let mut other_skill: Vec<String> = Vec::new();
         if explicit {
             other_skill.push(match named.len() {
                 0 => "certain skills only".to_string(),
-                1..=4 => format!("only with {}", or_list(&named)),
+                1..=4 => format!("only with {}", word_list(&named, "or")),
                 n => format!("only with {}, {} and {} more skills", named[0], named[1], n - 2),
             });
         }
         // The target demon's race or kind (SkillManager.cpp: DEMON_RACE / DEMON_TYPE), several = any of them
-        let races: Vec<String> = d.skill_conditions.iter().filter(|s| s.0.as_deref() == Some("DEMON_RACE")).map(|s| self.race_text(s.1)).fold(Vec::new(), |mut v, n| {
-            if !v.contains(&n) {
-                v.push(n);
-            }
-            v
-        });
+        let races = uniq(d.skill_conditions.iter().filter(|s| s.0.as_deref() == Some("DEMON_RACE")).map(|s| self.race_text(s.1)));
         if !races.is_empty() {
-            other_skill.push(format!("vs {} demons", or_list(&races)));
+            other_skill.push(format!("vs {} demons", word_list(&races, "or")));
         }
-        let demon_names: Vec<String> = d
-            .skill_conditions
-            .iter()
-            .filter(|s| s.0.as_deref() == Some("DEMON_TYPE"))
-            .map(|s| self.data.demons().ok().and_then(|t| t.devils.get(&s.1).map(|v| v.name.clone())).unwrap_or_else(|| "a certain demon".into()))
-            .fold(Vec::new(), |mut v, n| {
-                if !v.contains(&n) {
-                    v.push(n);
-                }
-                v
-            });
+        let demon_names = uniq(
+            d.skill_conditions
+                .iter()
+                .filter(|s| s.0.as_deref() == Some("DEMON_TYPE"))
+                .map(|s| self.data.demons().ok().and_then(|t| t.devils.get(&s.1).map(|v| v.name.clone())).unwrap_or_else(|| "a certain demon".into())),
+        );
         if !demon_names.is_empty() {
-            other_skill.push(format!("vs {}", or_list(&demon_names)));
+            other_skill.push(format!("vs {}", word_list(&demon_names, "or")));
         }
         // A linked condition ("while tokusei N applies"): worded by the skill that lists it, a switch as "while Radiant Hands is on".
         // Gear can't tell whether the switch is on (the Expertise rows can), so the effect stays situational.
@@ -690,7 +665,7 @@ impl ItemEffects {
                 // the target demon's title (DEMON_TITLE: DevilData basic.title), named by the demons that carry it
                 Some("DEMON_TITLE") if demon_title_names(s.1).is_some() => {
                     let names = demon_title_names(s.1).unwrap_or_default();
-                    if names.len() > 4 { format!("vs {}, {}, {} and {} more", names[0], names[1], names[2], names.len() - 3) } else { format!("vs {}", or_list(&names)) }
+                    if names.len() > 4 { format!("vs {}, {}, {} and {} more", names[0], names[1], names[2], names.len() - 3) } else { format!("vs {}", word_list(&names, "or")) }
                 }
                 Some("DEMON_TITLE") => "vs certain demons (no demon in the game data has that title)".to_string(),
                 // SkillManager.cpp SKILL_CLASS: 1 magic (spell and support), 2 physical (close and long range), 3 the rest
@@ -1206,7 +1181,7 @@ mod active_needs_tests {
         assert!(unknown.undecided() && !unknown.is_empty());
         assert!(!unknown.wording(|_| None).is_empty());
         assert!(ActiveNeeds::default().is_empty());
-        assert_eq!(and_list(&["A".to_string(), "B".to_string(), "C".to_string()]), "A, B and C");
+        assert_eq!(word_list(&["A".to_string(), "B".to_string(), "C".to_string()], "and"), "A, B and C");
     }
 
     /// The conditions are resolved through the skills that list the tokusei (public tables): Radiant Hands' 2100039 is a switch.

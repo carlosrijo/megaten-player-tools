@@ -11,7 +11,7 @@
 #![allow(clippy::collapsible_if, clippy::needless_range_loop, clippy::type_complexity, clippy::too_many_arguments, clippy::manual_range_contains)]
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::sync::atomic::{AtomicI32, Ordering};
 
 use indexmap::IndexMap;
@@ -49,38 +49,25 @@ pub struct SetReport {
 /// the enclosures' 紫微垣 / 太微垣 / 天市垣, which the stones' names translate) go by that name; the others by their
 /// crystals, without the "Soul Stone: " every stone's name starts with ("Mercury + Venus + Earth").
 pub fn fusion_set_name(set_id: i32, crystals: &[String]) -> String {
-    let named = match set_id {
-        29 => Some("12 Zodiac Signs"),
-        30 => Some("13 Zodiac Signs"), // the 12 and the Serpent Holder
-        31 => Some("Great Winter Triangle"),
-        32 => Some("Winter Diamond"),
-        33 => Some("Summer Triangle"),
-        34 => Some("Spring Diamond"),
-        35 => Some("Great Square of Pegasus"),
-        49 => Some("Purple Forbidden Enclosure"),
-        50 => Some("Supreme Palace Enclosure"),
-        51 => Some("Heavenly Market Enclosure"),
-        52 => Some("Lunar Calendar"),
-        _ => None,
-    };
-    // (a set id the table gives another set one day keeps the name only while its first stone still matches)
+    // (set id, name, a word of its first stone: a set id the table gives another set one day keeps the name only while
+    // its first stone still matches)
+    const NAMED: [(i32, &str, &str); 11] = [
+        (29, "12 Zodiac Signs", "The Ram"),
+        (30, "13 Zodiac Signs", "The Ram"), // the 12 and the Serpent Holder
+        (31, "Great Winter Triangle", "Sirius"),
+        (32, "Winter Diamond", "Pollux"),
+        (33, "Summer Triangle", "Deneb"),
+        (34, "Spring Diamond", "Arcturus"),
+        (35, "Great Square of Pegasus", "Markab"),
+        (49, "Purple Forbidden Enclosure", "Purple"),
+        (50, "Supreme Palace Enclosure", "Supreme Palace"),
+        (51, "Heavenly Market Enclosure", "Heavenly Mkt"),
+        (52, "Lunar Calendar", "Mutsuki"),
+    ];
     let first = crystals.first().map(String::as_str).unwrap_or("");
-    let fits = match set_id {
-        29 | 30 => first.contains("The Ram"),
-        31 => first.contains("Sirius"),
-        32 => first.contains("Pollux"),
-        33 => first.contains("Deneb"),
-        34 => first.contains("Arcturus"),
-        35 => first.contains("Markab"),
-        49 => first.contains("Purple"),
-        50 => first.contains("Supreme Palace"),
-        51 => first.contains("Heavenly Mkt"),
-        52 => first.contains("Mutsuki"),
-        _ => false,
-    };
-    match named {
-        Some(n) if fits => n.to_string(),
-        _ => crystals.iter().map(|c| c.strip_prefix("Soul Stone: ").unwrap_or(c)).collect::<Vec<_>>().join(" + "),
+    match NAMED.iter().find(|n| n.0 == set_id && first.contains(n.2)) {
+        Some(n) => n.1.to_string(),
+        None => crystals.iter().map(|c| c.strip_prefix("Soul Stone: ").unwrap_or(c)).collect::<Vec<_>>().join(" + "),
     }
 }
 
@@ -184,15 +171,11 @@ impl GearEffects {
         let mut seen: HashSet<String> = HashSet::new();
         let Some(set_table) = &self.set_table else { return Ok(report) };
         let join_ids = |v: &[i32]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
-        for s in set_table {
+        let fx = self.item_fx();
+        // only the sets one of the worn pieces is in (worn holds ids > 0 only)
+        for s in set_table.iter().filter(|s| s.pieces.iter().any(|p| worn.contains(p))) {
             let need: Vec<i32> = s.pieces.iter().copied().filter(|&p| p != 0).collect();
-            if need.is_empty() {
-                continue;
-            }
             let have: Vec<i32> = need.iter().copied().filter(|p| worn.contains(p)).collect();
-            if have.is_empty() {
-                continue;
-            }
             if need.len() == 1 {
                 let iid = need[0];
                 let item_name = match base_by_id.get(&iid) {
@@ -210,7 +193,7 @@ impl GearEffects {
                     ..Default::default()
                 };
                 for &t in &s.tokusei {
-                    r1.effects.extend(self.tokusei_effects(t, &item_name, "appearance")?);
+                    r1.effects.extend(fx.tokusei(t, "appearance", &item_name)?);
                 }
                 report.push(r1);
                 continue;
@@ -241,7 +224,7 @@ impl GearEffects {
                 ..Default::default()
             };
             for &t in &s.tokusei {
-                r.effects.extend(self.tokusei_effects(t, &label, "set")?);
+                r.effects.extend(fx.tokusei(t, "set", &label)?);
             }
             report.push(r);
         }
@@ -256,10 +239,9 @@ impl GearEffects {
         }
         if ti.soul.is_some() {
             // the last " of " (a look-ahead): .NET pattern `\s+of\s+(?!.*\sof\s)[^()]+$`
-            if let Ok(re) = fancy_regex::Regex::new(r"(?i)\s+of\s+(?!.*\sof\s)[^()]+$") {
-                if let Ok(Some(m)) = re.find(&plain) {
-                    plain.replace_range(m.range(), "");
-                }
+            static LAST_OF: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new(r"(?i)\s+of\s+(?!.*\sof\s)[^()]+$").expect("pattern"));
+            if let Ok(Some(m)) = LAST_OF.find(&plain) {
+                plain.replace_range(m.range(), "");
             }
         }
         plain
@@ -296,6 +278,7 @@ impl GearEffects {
     /// Fusion sets touched by the worn enchants: active only when every enchant in the set is worn.
     pub fn fusion_sets(&self, worn: &HashSet<i32>) -> Result<Vec<SetReport>> {
         let mut res = Vec::new();
+        let fx = self.item_fx();
         for s in self.data.enchant_sets()? {
             let have = s.effects.iter().filter(|e| worn.contains(e)).count();
             if have == 0 {
@@ -319,11 +302,11 @@ impl GearEffects {
                 ..Default::default()
             };
             for &t in &s.tokusei {
-                r.effects.extend(self.tokusei_effects(t, &label, "fusion set")?);
+                r.effects.extend(fx.tokusei(t, "fusion set", &label)?);
             }
             for (typ, toks) in &s.conditions {
                 for &t in toks {
-                    for mut e in self.tokusei_effects(t, &label, "fusion set")? {
+                    for mut e in fx.tokusei(t, "fusion set", &label)? {
                         // Type 0 conditions are plain extra effects; others need something the reader can't check.
                         if *typ != 0 && e.cond != "unparsed" {
                             e.cond = "situational".into();
@@ -356,7 +339,9 @@ impl GearEffects {
         tip_ok: Option<&dyn Fn(i32, &str) -> bool>,
     ) -> Result<GearResult> {
         self.level.store(level, Ordering::Relaxed);
-        let mut res = GearResult { items: tooltips.iter().filter(|t| !t.is_empty()).map(|t| TooltipParser::info(t)).collect(), ..Default::default() };
+        // every tooltip read once: the items list, and each worn slot's (None for an empty tooltip)
+        let parsed: Vec<Option<TooltipInfo>> = tooltips.iter().map(|t| (!t.is_empty()).then(|| TooltipParser::info(t))).collect();
+        let mut res = GearResult { items: parsed.iter().flatten().cloned().collect(), ..Default::default() };
         if let (Some(ids), Some(_), Some(details)) = (ids, &self.set_table, details) {
             let (tarot_v, soul_v): (Vec<i32>, Vec<i32>);
             let (tarot, soul) = if tarot.is_none() || soul.is_none() {
@@ -370,10 +355,7 @@ impl GearEffects {
             let mut base_by_id = HashMap::new();
             let mut infos: Vec<Option<TooltipInfo>> = vec![None; ids.len()];
             for k in 0..ids.len() {
-                if ids[k] <= 0 || k >= tooltips.len() || tooltips[k].is_empty() {
-                    continue;
-                }
-                let ti = TooltipParser::info(&tooltips[k]);
+                let Some(ti) = parsed.get(k).cloned().flatten().filter(|_| ids[k] > 0) else { continue };
                 name_by_id.insert(ids[k], Self::plain_name(&ti));
                 base_by_id.insert(ids[k], ti.base_name.clone());
                 infos[k] = Some(ti);
@@ -431,11 +413,8 @@ impl GearEffects {
             let mut name_by_id = HashMap::new();
             let mut base_by_id = HashMap::new();
             for k in 0..ids.len().min(tooltips.len()) {
-                if ids[k] <= 0 || tooltips[k].is_empty() {
-                    continue;
-                }
-                let ti = TooltipParser::info(&tooltips[k]);
-                name_by_id.insert(ids[k], Self::plain_name(&ti));
+                let Some(ti) = parsed[k].as_ref().filter(|_| ids[k] > 0) else { continue };
+                name_by_id.insert(ids[k], Self::plain_name(ti));
                 base_by_id.insert(ids[k], ti.base_name.clone());
             }
             res.sets = self.set_bonuses(ids, &name_by_id, &base_by_id)?;
