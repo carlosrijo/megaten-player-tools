@@ -13,7 +13,7 @@ use std::sync::{LazyLock, OnceLock};
 use indexmap::IndexMap;
 use regex::Regex;
 
-use super::game_data::{GameData, TokValue, reference_file, reference_file_on_disk};
+use super::game_data::{GameData, TokValue, Tsv, reference_file_on_disk, reference_tsv};
 use crate::Result;
 
 const FILE: &str = "stat-labels-game.tsv";
@@ -24,15 +24,9 @@ fn labels() -> &'static HashMap<String, String> {
     LABELS.get_or_init(|| {
         let mut d = HashMap::new();
         // C# would throw on an unreadable file; here the table stays empty
-        if let Some(lines) = reference_file(FILE).and_then(|f| f.lines().ok()) {
-            for line in &lines {
-                if line.is_empty() || line.starts_with('#') {
-                    continue;
-                }
-                let r: Vec<&str> = line.split('\t').collect();
-                if r.len() > 1 && !r[1].is_empty() {
-                    d.insert(r[0].to_string(), r[1].to_string());
-                }
+        for r in reference_tsv(FILE).unwrap_or_default().rows() {
+            if r.len() > 1 && !r[1].is_empty() {
+                d.insert(r[0].to_string(), r[1].to_string());
             }
         }
         d
@@ -241,14 +235,10 @@ fn same(a: f64, b: f64) -> bool {
 pub fn generate(data: &GameData) -> Result<(usize, std::path::PathBuf)> {
     let text_path = reference_file_on_disk("tokusei-client-text.tsv")
         .ok_or_else(|| anyhow::Error::new(std::io::Error::new(std::io::ErrorKind::NotFound, "reference\\tokusei-client-text.tsv not found")))?;
-    let text = super::json::read_all_text(&text_path)?;
+    let text = Tsv(Some(super::json::read_all_text(&text_path)?));
     // stat -> label -> (count, example tokusei)
     let mut votes: IndexMap<String, IndexMap<String, (i32, i32)>> = IndexMap::new();
-    for line in super::json::lines(&text) {
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let r: Vec<&str> = line.split('\t').collect();
+    for r in text.rows() {
         if r.len() < 3 {
             continue;
         }

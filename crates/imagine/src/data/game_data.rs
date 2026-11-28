@@ -16,7 +16,6 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
-use fancy_regex::Regex as FancyRegex;
 use indexmap::IndexMap;
 use regex::Regex;
 use rust_embed::RustEmbed;
@@ -126,9 +125,8 @@ pub fn reference_file_on_disk(name: &str) -> Option<PathBuf> {
 /// game update that renames or translates it wins. Pages show such a name greyed out, with the game's own in its tooltip.
 pub fn name_translations(file: &str) -> Result<HashMap<i32, (String, String)>> {
     let mut res = HashMap::new();
-    for line in reference_lines(file)?.unwrap_or_default() {
-        let r: Vec<&str> = line.split('\t').collect();
-        if line.starts_with('#') || r.len() < 3 {
+    for r in reference_tsv(file)?.rows() {
+        if r.len() < 3 {
             continue;
         }
         if let Some(id) = crate::fmt::parse_i32(r[0]) {
@@ -173,9 +171,8 @@ pub fn desc_translations() -> &'static HashMap<String, String> {
     static T: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
         let unescape = |s: &str| s.replace("\\n", "\n").replace("\\\\", "\\");
         let mut res = HashMap::new();
-        for line in reference_lines("desc-en.tsv").ok().flatten().unwrap_or_default() {
-            let p: Vec<&str> = line.split('\t').collect();
-            if line.starts_with('#') || p.len() < 2 || p[1].trim().is_empty() {
+        for p in reference_tsv("desc-en.tsv").unwrap_or_default().rows() {
+            if p.len() < 2 || p[1].trim().is_empty() {
                 continue;
             }
             res.insert(desc_key(&unescape(p[0])), unescape(p[1]).trim().to_string());
@@ -212,9 +209,8 @@ fn text_fragments() -> &'static Vec<(String, String)> {
                 m.entry(ja.trim().to_string()).or_insert_with(|| en.clone());
             }
         }
-        for line in reference_lines("text-en.tsv").ok().flatten().unwrap_or_default() {
-            let p: Vec<&str> = line.split('\t').collect();
-            if !line.starts_with('#') && p.len() >= 2 && !p[0].is_empty() && !p[1].trim().is_empty() {
+        for p in reference_tsv("text-en.tsv").unwrap_or_default().rows() {
+            if p.len() >= 2 && !p[0].is_empty() && !p[1].trim().is_empty() {
                 m.insert(p[0].to_string(), p[1].trim().to_string()); // the terms win over an item of the same name
             }
         }
@@ -303,14 +299,38 @@ pub fn reference_lines(name: &str) -> Result<Option<Vec<String>>> {
     }
 }
 
-/// A reference\ table as rows: its lines split on tabs, leaving out empty lines and `#` comments. None: no such file.
-pub fn reference_rows(name: &str) -> Result<Option<Vec<Vec<String>>>> {
-    Ok(reference_lines(name)?.map(|lines| lines.iter().filter(|l| !l.is_empty() && !l.starts_with('#')).map(|l| l.split('\t').map(str::to_string).collect()).collect()))
+/// A reference\ table's text, or nothing when the file is missing ([`Tsv::default`]).
+#[derive(Default)]
+pub struct Tsv(pub(super) Option<String>);
+
+impl Tsv {
+    /// The table's data lines split on tabs, leaving out empty lines and `#` comments.
+    pub fn rows(&self) -> impl Iterator<Item = Vec<&str>> {
+        json::lines(self.0.as_deref().unwrap_or("")).into_iter().filter(|l| !l.is_empty() && !l.starts_with('#')).map(|l| l.split('\t').collect())
+    }
 }
 
-/// The client's decoded enchant table (reference\enchants-game.tsv), found next to the program or up from it.
-pub fn game_enchant_table() -> Option<ReferenceFile> {
-    reference_file("enchants-game.tsv")
+/// The reference\ table `name`; no rows when the file is missing.
+pub fn reference_tsv(name: &str) -> Result<Tsv> {
+    Ok(Tsv(reference_file(name).map(|f| f.read_to_string()).transpose()?))
+}
+
+/// A reference\ table as rows: its lines split on tabs, leaving out empty lines and `#` comments. None: no such file.
+pub fn reference_rows(name: &str) -> Result<Option<Vec<Vec<String>>>> {
+    let t = reference_tsv(name)?;
+    Ok(t.0.is_some().then(|| t.rows().map(|r| r.into_iter().map(str::to_string).collect()).collect()))
+}
+
+/// The id -> name table of a reference file (id and name in the first two columns, an empty name left out); `show` makes
+/// the text kept of each name.
+fn id_names(file: &str, show: impl Fn(i32, &str) -> String) -> HashMap<i32, String> {
+    let mut m = HashMap::new();
+    for r in reference_tsv(file).unwrap_or_default().rows() {
+        if let (Some(id), Some(name)) = (crate::fmt::parse_i32(r[0]), r.get(1).filter(|n| !n.trim().is_empty())) {
+            m.insert(id, show(id, name));
+        }
+    }
+    m
 }
 
 /// The game's name for an item class (reference\item-classes.tsv, the client's CIconData_ItemClass): 23 "Martial-Arts",
@@ -319,22 +339,7 @@ pub fn game_enchant_table() -> Option<ReferenceFile> {
 /// sub-category equals the condition's Value). `None` when the client has no name for it.
 pub fn item_class_name(id: i32) -> Option<&'static str> {
     static NAMES: OnceLock<HashMap<i32, String>> = OnceLock::new();
-    NAMES
-        .get_or_init(|| {
-            let mut m = HashMap::new();
-            for line in reference_lines("item-classes.tsv").ok().flatten().unwrap_or_default() {
-                if line.is_empty() || line.starts_with('#') {
-                    continue;
-                }
-                let r: Vec<&str> = line.split('\t').collect();
-                if let (Some(id), Some(name)) = (r.first().and_then(|s| crate::fmt::parse_i32(s)), r.get(1).filter(|n| !n.trim().is_empty())) {
-                    m.insert(id, name.trim().to_string());
-                }
-            }
-            m
-        })
-        .get(&id)
-        .map(String::as_str)
+    NAMES.get_or_init(|| id_names("item-classes.tsv", |_, name| name.trim().to_string())).get(&id).map(String::as_str)
 }
 
 /// The game's name for a status effect (reference\status-names.tsv, the client's CStatusData): 10 "Stun", 32 "Instant
@@ -344,18 +349,8 @@ pub fn status_name(id: i32) -> Option<&'static str> {
     static NAMES: OnceLock<HashMap<i32, String>> = OnceLock::new();
     NAMES
         .get_or_init(|| {
-            let mut m = HashMap::new();
-            for line in reference_lines("status-names.tsv").ok().flatten().unwrap_or_default() {
-                if line.is_empty() || line.starts_with('#') {
-                    continue;
-                }
-                let r: Vec<&str> = line.split('\t').collect();
-                if let (Some(id), Some(name)) = (r.first().and_then(|s| crate::fmt::parse_i32(s)), r.get(1).filter(|n| !n.trim().is_empty())) {
-                    // BABEL's English where the client names the status only in Japanese (status-names-en.tsv: 至福 Bliss)
-                    m.insert(id, translated_name(status_translations(), id, name).unwrap_or_else(|| name.trim().to_string()));
-                }
-            }
-            m
+            // BABEL's English where the client names the status only in Japanese (status-names-en.tsv: 至福 Bliss)
+            id_names("status-names.tsv", |id, name| translated_name(status_translations(), id, name).unwrap_or_else(|| name.trim().to_string()))
         })
         .get(&id)
         .map(String::as_str)
@@ -398,7 +393,7 @@ pub(crate) fn col<'a>(r: &[&'a str], i: usize) -> Result<&'a str> {
 }
 
 /// `{n:D8}`.
-fn d8(n: i32) -> String {
+pub(crate) fn d8(n: i32) -> String {
     if n < 0 { format!("-{:08}", -(n as i64)) } else { format!("{n:08}") }
 }
 
@@ -472,13 +467,11 @@ pub struct ExpertiseDef {
     pub chain: Vec<(i32, i32, f64)>,
 }
 
-/// One crystal: its enchant id (what the game stores on the item) and names as shown in tooltips.
+/// One crystal: its enchant id (what the game stores on the item) and the name of its crystal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Enchant {
     pub id: i32,
     pub crystal: Option<String>,
-    pub tarot_name: Option<String>,
-    pub soul_name: Option<String>,
 }
 
 /// A fusion ("enchant") set: active when every enchant id in Effects is on a worn item, as tarot or soul
@@ -607,13 +600,6 @@ pub struct TokuseiOwner {
     pub switch: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RawTokusei {
-    pub target: Option<String>,
-    pub aspects: Vec<(String, i32)>,
-    pub digitalized: bool,
-}
-
 struct ItemsData {
     items: IndexMap<i32, Value>,
     subcats_game: HashMap<i32, i32>,
@@ -655,11 +641,6 @@ static ASPECT_KEYS: [&str; 9] = [
     "EFFECT_POWER",
     "DAMAGE_DEALT",
 ];
-
-/// `GearEffects.IsPctCorrect` (the list lives in the calc module, as in C#).
-fn is_pct_correct(id: &str) -> bool {
-    crate::calc::gear_effects::is_pct_correct(id)
-}
 
 static RE_ENCHANT_COND: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(-?\d+):(-?\d+)?,?(-?\d+)?,?>([\d,]*)$").unwrap());
 static RE_CRYSTAL_END: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s*crystal$").unwrap());
@@ -722,7 +703,6 @@ fn loads_without_website_folder() {
         assert!(d.devil_icon_file(1).is_ok());
         assert!(d.devil_alignment(1).is_ok());
         assert!(d.tokusei_full(1).is_ok());
-        assert!(d.raw_tokusei_xml(1).is_ok());
         if reference_file("items-game.tsv").is_some() {
             assert!(!d.items().unwrap().is_empty(), "the client's item table fills the list");
         }
@@ -767,18 +747,16 @@ static RE_CLIENT_TOK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:(partner|party|summoner):)?([A-Z_]+)(?:\[action=([A-Z]+)\])?=([+-]?\d+(?:\.\d+)?)(%?)$").unwrap());
 static RE_RAW_TYPES: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"(?i)<member name="Type">([A-Z_]+)</member>\s*<member name="Value">(-?\d+)</member>"#).unwrap());
-static RE_TARGET_TYPE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?i)<member name="TargetType">([A-Z_]+)</member>"#).unwrap());
-static RE_DIGITALIZED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)DIGITALIZED").unwrap());
-static RE_WS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
 
 /// Reference data from the local server/website repos.
+#[derive(Default)]
 pub struct GameData {
     /// data\config.json "websiteContent"
     pub content: Option<String>,
     /// data\config.json "tokuseiXml"
     pub tokusei_xml_dir: Option<String>,
-    /// Use the sealed data ([`super::pack`]); off for what is committed (the repo's gear-db.json)
-    sealed_data: bool,
+    /// Leave out the sealed data ([`super::pack`]), for what is committed (the repo's gear-db.json)
+    no_sealed: bool,
 
     trait_text: OnceLock<HashMap<i32, String>>,
     constants: OnceLock<HashMap<String, String>>,
@@ -811,15 +789,8 @@ pub struct GameData {
     client_tok_text: OnceLock<HashMap<i32, String>>,
     client_tok: OnceLock<HashMap<i32, Arc<TokuseiDef>>>,
     defs: Mutex<Defs>,
-    raw: Mutex<HashMap<i32, Option<Arc<RawTokusei>>>>,
     raw_types: Mutex<HashMap<i32, Option<String>>>,
     xml_files: Mutex<HashMap<String, Option<Arc<String>>>>,
-}
-
-impl Default for GameData {
-    fn default() -> Self {
-        GameData::new()
-    }
 }
 
 impl GameData {
@@ -831,45 +802,7 @@ impl GameData {
 
     /// A GameData reading the website content and tokusei XML from these folders.
     pub fn with_paths(content: Option<String>, tokusei_xml_dir: Option<String>) -> GameData {
-        GameData {
-            content,
-            tokusei_xml_dir,
-            sealed_data: true,
-            trait_text: OnceLock::new(),
-            constants: OnceLock::new(),
-            items: OnceLock::new(),
-            tokusei: OnceLock::new(),
-            expertises: OnceLock::new(),
-            rank_skills: OnceLock::new(),
-            passives: OnceLock::new(),
-            tokusei_owner: OnceLock::new(),
-            exp_client: OnceLock::new(),
-            rank_client: OnceLock::new(),
-            skill_text: OnceLock::new(),
-            tokusei_text: OnceLock::new(),
-            skill_icons: OnceLock::new(),
-            skill_names: OnceLock::new(),
-            skill_translations: OnceLock::new(),
-            enchants: OnceLock::new(),
-            enchant_by_crystal: OnceLock::new(),
-            enchant_sets: OnceLock::new(),
-            fusion_icon_items: OnceLock::new(),
-            subcats: OnceLock::new(),
-            sitem: OnceLock::new(),
-            mods: OnceLock::new(),
-            weapon_mods: OnceLock::new(),
-            enchant_sides: OnceLock::new(),
-            devil_icon_files: OnceLock::new(),
-            devil_icons: OnceLock::new(),
-            devil_lnc: OnceLock::new(),
-            demons: OnceLock::new(),
-            client_tok_text: OnceLock::new(),
-            client_tok: OnceLock::new(),
-            defs: Mutex::new(Defs::default()),
-            raw: Mutex::new(HashMap::new()),
-            raw_types: Mutex::new(HashMap::new()),
-            xml_files: Mutex::new(HashMap::new()),
-        }
+        GameData { content, tokusei_xml_dir, ..Default::default() }
     }
 
     /// The website content folder, when one is set and exists. The portable release has none (no server repo beside
@@ -897,7 +830,7 @@ impl GameData {
 
     /// The same data without the sealed data: what is committed (the repo's app\ui\gear-db.json).
     pub fn without_sealed_data(mut self) -> GameData {
-        self.sealed_data = false;
+        self.no_sealed = true;
         self
     }
 
@@ -906,7 +839,7 @@ impl GameData {
     /// from the sealed data (`None` without it, or for [`Self::without_sealed_data`]).
     pub fn tokusei_xml_text(&self, file: &str) -> Result<Option<String>> {
         if file == SEALED_TOKUSEI {
-            return Ok(if self.sealed_data { super::pack::entry(super::pack::TOKUSEI).map(|b| String::from_utf8_lossy(b).into_owned()) } else { None });
+            return Ok(if self.no_sealed { None } else { super::pack::entry(super::pack::TOKUSEI).map(|b| String::from_utf8_lossy(b).into_owned()) });
         }
         if let Some(dir) = self.tokusei_xml_dir.as_deref().map(Path::new).filter(|d| d.is_dir()) {
             let p = dir.join(file);
@@ -915,16 +848,6 @@ impl GameData {
             }
         }
         Ok(bundled_text(&format!("tokusei/{file}")))
-    }
-
-    /// `GameData.ReferenceFile` (also available as the free function [`reference_file`]).
-    pub fn reference_file(name: &str) -> Option<ReferenceFile> {
-        reference_file(name)
-    }
-
-    /// `GameData.GameEnchantTable`.
-    pub fn game_enchant_table() -> Option<ReferenceFile> {
-        game_enchant_table()
     }
 
     /// MITAMA_SET_BOOST (constants.xml): the skill that upgrades Mitama set bonuses; 0 when unknown.
@@ -937,16 +860,10 @@ impl GameData {
     pub fn trait_description(&self, id: i32) -> Result<Option<String>> {
         let t = once(&self.trait_text, || {
             let mut m = HashMap::new();
-            if let Some(lines) = reference_lines("traits-unresolved.tsv")? {
-                for line in &lines {
-                    if line.is_empty() || line.starts_with('#') {
-                        continue;
-                    }
-                    let r: Vec<&str> = line.split('\t').collect();
-                    if r.len() > 4 && r[2] == "no-data" {
-                        if let Some(tid) = crate::fmt::parse_i32(r[0]) {
-                            m.insert(tid, RE_WS.replace_all(&r[4].replace("\\n", " "), " ").trim().to_string());
-                        }
+            for r in reference_tsv("traits-unresolved.tsv")?.rows() {
+                if r.len() > 4 && r[2] == "no-data" {
+                    if let Some(tid) = crate::fmt::parse_i32(r[0]) {
+                        m.insert(tid, RE_SPACES.replace_all(&r[4].replace("\\n", " "), " ").trim().to_string());
                     }
                 }
             }
@@ -995,14 +912,7 @@ impl GameData {
             let mut subcats_game = HashMap::new();
             let mut fuse_game = HashMap::new();
             let mut mod_slots_game = HashMap::new();
-            let Some(lines) = reference_lines("items-game.tsv")? else {
-                return Ok(ItemsData { items, subcats_game, fuse_game, mod_slots_game });
-            };
-            for line in &lines {
-                if line.starts_with('#') {
-                    continue;
-                }
-                let p: Vec<&str> = line.split('\t').collect();
+            for p in reference_tsv("items-game.tsv")?.rows() {
                 if p.len() < 7 {
                     continue;
                 }
@@ -1084,20 +994,14 @@ impl GameData {
     pub fn weapon_mods(&self) -> Result<&IndexMap<i32, WeaponMod>> {
         once(&self.weapon_mods, || {
             let mut res = IndexMap::new();
-            if let Some(lines) = reference_lines("mods-weapon.tsv")? {
-                for line in &lines {
-                    if line.starts_with('#') {
-                        continue;
-                    }
-                    let p: Vec<&str> = line.split('\t').collect();
-                    if p.len() < 5 {
-                        continue;
-                    }
-                    let Some(id) = crate::fmt::parse_i32(p[0]) else { continue };
-                    let n = |i: usize| p.get(i).and_then(|s| crate::fmt::parse_i32(s.trim())).unwrap_or(0);
-                    let slots = p.get(6).map(|s| split_nonempty(s, ',').into_iter().filter_map(crate::fmt::parse_i32).collect()).unwrap_or_default();
-                    res.insert(id, WeaponMod { id, kind: n(1), level: n(2), tokusei: n(3), name: p[4].trim().to_string(), slots });
+            for p in reference_tsv("mods-weapon.tsv")?.rows() {
+                if p.len() < 5 {
+                    continue;
                 }
+                let Some(id) = crate::fmt::parse_i32(p[0]) else { continue };
+                let n = |i: usize| p.get(i).and_then(|s| crate::fmt::parse_i32(s.trim())).unwrap_or(0);
+                let slots = p.get(6).map(|s| split_nonempty(s, ',').into_iter().filter_map(crate::fmt::parse_i32).collect()).unwrap_or_default();
+                res.insert(id, WeaponMod { id, kind: n(1), level: n(2), tokusei: n(3), name: p[4].trim().to_string(), slots });
             }
             Ok(res)
         })
@@ -1143,27 +1047,21 @@ impl GameData {
     pub fn passives(&self) -> Result<&Map<String, Value>> {
         once(&self.passives, || {
             let mut res = Map::new();
-            if let Some(lines) = reference_lines("skills-game.tsv")? {
-                for line in &lines {
-                    if line.is_empty() || line.starts_with('#') {
-                        continue;
+            for r in reference_tsv("skills-game.tsv")?.rows() {
+                let mut ct = Vec::new();
+                for e in split_nonempty(if r.len() > 2 { r[2] } else { "" }, ';') {
+                    let p: Vec<&str> = e.split(':').collect();
+                    if p.len() == 3 {
+                        ct.push(json!({ "id": p[0], "type": int_parse(p[1])?, "value": double_parse(p[2])? }));
                     }
-                    let r: Vec<&str> = line.split('\t').collect();
-                    let mut ct = Vec::new();
-                    for e in split_nonempty(if r.len() > 2 { r[2] } else { "" }, ';') {
-                        let p: Vec<&str> = e.split(':').collect();
-                        if p.len() == 3 {
-                            ct.push(json!({ "id": p[0], "type": int_parse(p[1])?, "value": double_parse(p[2])? }));
-                        }
-                    }
-                    let mut tok = Vec::new();
-                    for t in split_nonempty(if r.len() > 3 { r[3] } else { "" }, ',') {
-                        tok.push(json!(int_parse(t)?));
-                    }
-                    let id = int_parse(col(&r, 0)?)?;
-                    let main = int_parse(col(&r, 1)?)?;
-                    res.insert(r[0].to_string(), json!({ "id": id, "mainCategory": main, "correctTbl": ct, "tokuseiIds": tok, "source": "server" }));
                 }
+                let mut tok = Vec::new();
+                for t in split_nonempty(if r.len() > 3 { r[3] } else { "" }, ',') {
+                    tok.push(json!(int_parse(t)?));
+                }
+                let id = int_parse(col(&r, 0)?)?;
+                let main = int_parse(col(&r, 1)?)?;
+                res.insert(r[0].to_string(), json!({ "id": id, "mainCategory": main, "correctTbl": ct, "tokuseiIds": tok, "source": "server" }));
             }
             let root = self.load_content_json(&["armory", "passive-skills.json"], json!({ "skills": {} }))?;
             for (k, v) in json::as_object(root.at("skills"))? {
@@ -1227,12 +1125,7 @@ impl GameData {
     pub fn expertises_client(&self) -> Result<&IndexMap<i32, ExpertiseDef>> {
         once(&self.exp_client, || {
             let mut res = IndexMap::new();
-            let Some(lines) = reference_lines("expertise-imagine.tsv")? else { return Ok(res) };
-            for line in &lines {
-                if line.is_empty() || line.starts_with('#') {
-                    continue;
-                }
-                let r: Vec<&str> = line.split('\t').collect();
+            for r in reference_tsv("expertise-imagine.tsv")?.rows() {
                 let mut chain = Vec::new();
                 for c in split_nonempty(if r.len() > 5 { r[5] } else { "" }, ';') {
                     let p: Vec<&str> = c.split(':').collect();
@@ -1273,14 +1166,7 @@ impl GameData {
             let mut by_id: IndexMap<i32, Vec<(i32, Vec<i32>)>> = IndexMap::new();
             let mut client_skill_names: IndexMap<i32, String> = IndexMap::new();
             let mut picks: HashMap<(i32, i32), i32> = HashMap::new();
-            let Some(lines) = reference_lines("expertise-rank-skills.tsv")? else {
-                return Ok(RankData { by_id, client_skill_names, picks });
-            };
-            for line in &lines {
-                if line.is_empty() || line.starts_with('#') {
-                    continue;
-                }
-                let r: Vec<&str> = line.split('\t').collect();
+            for r in reference_tsv("expertise-rank-skills.tsv")?.rows() {
                 let ids = split_nonempty(col(&r, 3)?, ',').into_iter().map(int_parse).collect::<Result<Vec<i32>>>()?;
                 let rank = int_parse(col(&r, 1)?)?.wrapping_mul(10).wrapping_add(int_parse(col(&r, 2)?)?);
                 let eid = int_parse(col(&r, 0)?)?;
@@ -1313,14 +1199,11 @@ impl GameData {
     fn skill_text_game(&self, skill_id: i32) -> Result<Option<String>> {
         let t = once(&self.skill_text, || {
             let mut res = HashMap::new();
-            if let Some(lines) = reference_lines("skill-text.tsv")? {
-                for line in &lines {
-                    let r: Vec<&str> = line.split('\t').collect();
-                    if r.len() >= 3 {
-                        if let Some(id) = crate::fmt::parse_i32(r[0]) {
-                            if !r[2].trim().is_empty() {
-                                res.insert(id, r[2].replace("\\n", "\n").trim().to_string());
-                            }
+            for r in reference_tsv("skill-text.tsv")?.rows() {
+                if r.len() >= 3 {
+                    if let Some(id) = crate::fmt::parse_i32(r[0]) {
+                        if !r[2].trim().is_empty() {
+                            res.insert(id, r[2].replace("\\n", "\n").trim().to_string());
                         }
                     }
                 }
@@ -1335,14 +1218,11 @@ impl GameData {
     pub fn tokusei_text(&self, tokusei_id: i32) -> Result<Option<String>> {
         let t = once(&self.tokusei_text, || {
             let mut res = HashMap::new();
-            if let Some(lines) = reference_lines("tokusei-client-text.tsv")? {
-                for line in &lines {
-                    let r: Vec<&str> = line.split('\t').collect();
-                    if r.len() >= 3 {
-                        if let Some(id) = crate::fmt::parse_i32(r[0]) {
-                            if !r[2].trim().is_empty() {
-                                res.insert(id, r[2].replace("\\n", "\n").trim_end().to_string());
-                            }
+            for r in reference_tsv("tokusei-client-text.tsv")?.rows() {
+                if r.len() >= 3 {
+                    if let Some(id) = crate::fmt::parse_i32(r[0]) {
+                        if !r[2].trim().is_empty() {
+                            res.insert(id, r[2].replace("\\n", "\n").trim_end().to_string());
                         }
                     }
                 }
@@ -1366,21 +1246,18 @@ impl GameData {
                     res.insert(id, json::str(s.at("iconAsset")));
                 }
             }
-            if let Some(lines) = reference_lines("skill-icons.tsv")? {
-                for line in &lines {
-                    let r: Vec<&str> = line.split('\t').collect();
-                    if r.len() >= 3 {
-                        if let Some(id) = crate::fmt::parse_i32(r[0]) {
-                            res.insert(id, Some(r[2].to_string()));
-                        }
+            for r in reference_tsv("skill-icons.tsv")?.rows() {
+                if r.len() >= 3 {
+                    if let Some(id) = crate::fmt::parse_i32(r[0]) {
+                        res.insert(id, Some(r[2].to_string()));
                     }
                 }
             }
             Ok(res)
         })?;
-        let a = icons.get(&skill_id).cloned().flatten();
         // it becomes a file name: letters, digits, "_" and "-" (Infernal Hail's is icon_ice-hurricane2)
-        Ok(a.filter(|a| !a.is_empty() && is_file_name_like(a, &['_', '-']) && !a.starts_with('-')))
+        let a = icons.get(&skill_id).and_then(|a| a.as_deref());
+        Ok(a.filter(|a| !a.is_empty() && is_file_name_like(a, &['_', '-']) && !a.starts_with('-')).map(str::to_string))
     }
 
     /// Skill names as the game shows them: the client's CSkillData name (reference\skill-text.tsv, and the expertise
@@ -1399,16 +1276,14 @@ impl GameData {
                 res.insert(*id, Some(n.clone())); // the client's own name wins (the game shows it; the website's can differ)
             }
             // the client's English names win over the website's
-            if let Some(lines) = reference_lines("skill-text.tsv")? {
-                for line in &lines {
-                    let r: Vec<&str> = line.split('\t').collect();
-                    if r.len() >= 2 {
-                        if let Some(id) = crate::fmt::parse_i32(r[0]) {
-                            // a line break in the name ("Incense of Magic and Experience\n(Demons)", written as \n) is a space
-                            let n = RE_SPACES.replace_all(&r[1].replace("\\n", " "), " ").trim().to_string();
-                            if is_english_game_name(&n) {
-                                res.insert(id, Some(n));
-                            }
+            let client = reference_tsv("skill-text.tsv")?;
+            for r in client.rows() {
+                if r.len() >= 2 {
+                    if let Some(id) = crate::fmt::parse_i32(r[0]) {
+                        // a line break in the name ("Incense of Magic and Experience\n(Demons)", written as \n) is a space
+                        let n = RE_SPACES.replace_all(&r[1].replace("\\n", " "), " ").trim().to_string();
+                        if is_english_game_name(&n) {
+                            res.insert(id, Some(n));
                         }
                     }
                 }
@@ -1432,14 +1307,11 @@ impl GameData {
                 }
             }
             // the rest from the client's CSkillData (reference\skill-text.tsv): IMAGINE-only skills like Infernal Hail
-            if let Some(lines) = reference_lines("skill-text.tsv")? {
-                for line in &lines {
-                    let r: Vec<&str> = line.split('\t').collect();
-                    if r.len() >= 2 {
-                        if let Some(id) = crate::fmt::parse_i32(r[0]) {
-                            if !r[1].trim().is_empty() {
-                                res.entry(id).or_insert_with(|| Some(r[1].trim().to_string()));
-                            }
+            for r in client.rows() {
+                if r.len() >= 2 {
+                    if let Some(id) = crate::fmt::parse_i32(r[0]) {
+                        if !r[1].trim().is_empty() {
+                            res.entry(id).or_insert_with(|| Some(r[1].trim().to_string()));
                         }
                     }
                 }
@@ -1455,16 +1327,14 @@ impl GameData {
     pub fn skill_translations(&self) -> Result<&HashMap<i32, (String, String)>> {
         once(&self.skill_translations, || {
             let mut client: HashMap<i32, String> = HashMap::new();
-            for line in reference_lines("skill-text.tsv")?.unwrap_or_default() {
-                let r: Vec<&str> = line.split('\t').collect();
+            for r in reference_tsv("skill-text.tsv")?.rows() {
                 if let (Some(id), Some(n)) = (crate::fmt::parse_i32(r[0]), r.get(1)) {
                     client.insert(id, n.trim().to_string());
                 }
             }
             let mut res = HashMap::new();
-            for line in reference_lines("skill-names-en.tsv")?.unwrap_or_default() {
-                let r: Vec<&str> = line.split('\t').collect();
-                if line.starts_with('#') || r.len() < 3 {
+            for r in reference_tsv("skill-names-en.tsv")?.rows() {
+                if r.len() < 3 {
                     continue;
                 }
                 if let Some(id) = crate::fmt::parse_i32(r[0]) {
@@ -1498,8 +1368,6 @@ impl GameData {
                 let e = Enchant {
                     id: json::int(v.at("id")),
                     crystal: json::str(v.at("sourceName")),
-                    tarot_name: json::str(v.at("tarot").at("name")),
-                    soul_name: json::str(v.at("soul").at("name")),
                 };
                 res.entry(e.id).or_insert(e);
             }
@@ -1633,11 +1501,6 @@ impl GameData {
 
     // ---------- Item instances: what the server applies for one worn item (CharacterState.cpp) ----------
 
-    /// Every tarot (`true`) and soul side the data has, by enchant id.
-    pub fn enchant_sides(&self) -> Result<&IndexMap<(i32, bool), EnchantSide>> {
-        self.load_enchant_sides()
-    }
-
     /// An item's full correct table (stats and characteristics): what its id gives as a "basic effect". `None` for an unknown item.
     pub fn item_correct(&self, id: i32) -> Result<Option<Vec<Correct>>> {
         let Some(n) = self.items()?.get(&id) else { return Ok(None) };
@@ -1678,13 +1541,10 @@ impl GameData {
         // reference\sitem-game.tsv (the client's current SItemData) is complete: an item not in it has no special effect.
         // Without that file, the website's (older) copy.
         let src = once(&self.sitem, || {
-            if let Some(lines) = reference_lines("sitem-game.tsv")? {
+            let tsv = reference_tsv("sitem-game.tsv")?;
+            if tsv.0.is_some() {
                 let mut m = HashMap::new();
-                for line in &lines {
-                    if line.starts_with('#') {
-                        continue;
-                    }
-                    let p: Vec<&str> = line.split('\t').collect();
+                for p in tsv.rows() {
                     if p.len() >= 2 {
                         if let Some(sid) = crate::fmt::parse_i32(p[0]) {
                             m.insert(
@@ -1735,14 +1595,11 @@ impl GameData {
     pub fn devil_icon_file(&self, r#type: i32) -> Result<Option<(String, String)>> {
         let files = once(&self.devil_icon_files, || {
             let mut res = HashMap::new();
-            if let Some(lines) = reference_lines("devil-icons.tsv")? {
-                for line in &lines {
-                    let r: Vec<&str> = line.split('\t').collect();
-                    if r.len() >= 3 {
-                        if let Some(id) = crate::fmt::parse_i32(r[0]) {
-                            if r[2] == "tga" || r[2] == "tga2" {
-                                res.insert(id, (r[1].to_string(), r[2].to_string()));
-                            }
+            for r in reference_tsv("devil-icons.tsv")?.rows() {
+                if r.len() >= 3 {
+                    if let Some(id) = crate::fmt::parse_i32(r[0]) {
+                        if r[2] == "tga" || r[2] == "tga2" {
+                            res.insert(id, (r[1].to_string(), r[2].to_string()));
                         }
                     }
                 }
@@ -1808,42 +1665,40 @@ impl GameData {
     /// The tarot (`tarot` = true) or soul side of an enchant id, or `None`. From the client's own enchant table when
     /// available (reference\enchants-game.tsv), otherwise the website's enchants.json.
     pub fn enchant_effect(&self, id: i32, tarot: bool) -> Result<Option<&EnchantSide>> {
-        Ok(self.load_enchant_sides()?.get(&(id, tarot)))
+        Ok(self.enchant_sides()?.get(&(id, tarot)))
     }
 
-    fn load_enchant_sides(&self) -> Result<&IndexMap<(i32, bool), EnchantSide>> {
+    /// Every tarot (`true`) and soul side the data has, by enchant id.
+    pub fn enchant_sides(&self) -> Result<&IndexMap<(i32, bool), EnchantSide>> {
         once(&self.enchant_sides, || {
             let mut sides: IndexMap<(i32, bool), EnchantSide> = IndexMap::new();
-            if let Some(tsv) = game_enchant_table() {
-                for line in &tsv.lines()? {
-                    let f: Vec<&str> = line.split('\t').collect();
-                    if f.len() < 9 {
-                        continue;
-                    }
-                    let Some(eid) = crate::fmt::parse_i32(f[0]) else { continue };
-                    if f[3] != "tarot" && f[3] != "soul" {
-                        continue;
-                    }
-                    let toks = split_nonempty(f[7], ',').into_iter().map(int_parse).collect::<Result<Vec<i32>>>()?.into_iter().filter(|&x| x != 0).collect();
-                    let mut conds = Vec::new();
-                    for c in split_nonempty(f[8], ';') {
-                        let Some(m) = RE_ENCHANT_COND.captures(c) else { continue };
-                        let g = |i: usize| m.get(i).map(|x| int_parse(x.as_str())).transpose();
-                        let tk = split_nonempty(&m[4], ',').into_iter().map(int_parse).collect::<Result<Vec<i32>>>()?.into_iter().filter(|&x| x != 0).collect();
-                        conds.push((int_parse(&m[1])?, g(2)?.unwrap_or(0), g(3)?.unwrap_or(0), tk));
-                    }
-                    sides.insert(
-                        (eid, f[3] == "tarot"),
-                        EnchantSide {
-                            name: Some(f[4].trim().to_string()),
-                            tokusei: toks,
-                            conditions: conds,
-                            mask: crate::fmt::parse_i32(f[6]).unwrap_or(0),
-                            crystal_item: crate::fmt::parse_i32(f[2]).unwrap_or(0),
-                            text: f.get(9).map(|s| s.to_string()).unwrap_or_default(),
-                        },
-                    );
+            for f in reference_tsv("enchants-game.tsv")?.rows() {
+                if f.len() < 9 {
+                    continue;
                 }
+                let Some(eid) = crate::fmt::parse_i32(f[0]) else { continue };
+                if f[3] != "tarot" && f[3] != "soul" {
+                    continue;
+                }
+                let toks = split_nonempty(f[7], ',').into_iter().map(int_parse).collect::<Result<Vec<i32>>>()?.into_iter().filter(|&x| x != 0).collect();
+                let mut conds = Vec::new();
+                for c in split_nonempty(f[8], ';') {
+                    let Some(m) = RE_ENCHANT_COND.captures(c) else { continue };
+                    let g = |i: usize| m.get(i).map(|x| int_parse(x.as_str())).transpose();
+                    let tk = split_nonempty(&m[4], ',').into_iter().map(int_parse).collect::<Result<Vec<i32>>>()?.into_iter().filter(|&x| x != 0).collect();
+                    conds.push((int_parse(&m[1])?, g(2)?.unwrap_or(0), g(3)?.unwrap_or(0), tk));
+                }
+                sides.insert(
+                    (eid, f[3] == "tarot"),
+                    EnchantSide {
+                        name: Some(f[4].trim().to_string()),
+                        tokusei: toks,
+                        conditions: conds,
+                        mask: crate::fmt::parse_i32(f[6]).unwrap_or(0),
+                        crystal_item: crate::fmt::parse_i32(f[2]).unwrap_or(0),
+                        text: f.get(9).map(|s| s.to_string()).unwrap_or_default(),
+                    },
+                );
             }
             let root = self.load_content_json(&["wiki", "enchants.json"], json!({ "enchants": {} }))?;
             for (_, v) in json::as_object(root.at("enchants"))? {
@@ -1889,17 +1744,11 @@ impl GameData {
     pub fn client_tokusei_text(&self, id: i32) -> Result<Option<String>> {
         let t = once(&self.client_tok_text, || {
             let mut m = HashMap::new();
-            if let Some(lines) = reference_lines("tokusei-missing.tsv")? {
-                for line in &lines {
-                    if line.is_empty() || line.starts_with('#') {
-                        continue;
-                    }
-                    let r: Vec<&str> = line.split('\t').collect();
-                    if r.len() > 3 {
-                        if let Some(tid) = crate::fmt::parse_i32(r[0]) {
-                            if !r[3].is_empty() {
-                                m.insert(tid, r[3].to_string());
-                            }
+            for r in reference_tsv("tokusei-missing.tsv")?.rows() {
+                if r.len() > 3 {
+                    if let Some(tid) = crate::fmt::parse_i32(r[0]) {
+                        if !r[3].is_empty() {
+                            m.insert(tid, r[3].to_string());
                         }
                     }
                 }
@@ -1915,12 +1764,7 @@ impl GameData {
     pub fn client_tokusei(&self, id: i32) -> Result<Option<Arc<TokuseiDef>>> {
         let t = once(&self.client_tok, || {
             let mut m: HashMap<i32, Arc<TokuseiDef>> = HashMap::new();
-            let Some(lines) = reference_lines("tokusei-missing.tsv")? else { return Ok(m) };
-            for line in &lines {
-                if line.is_empty() || line.starts_with('#') {
-                    continue;
-                }
-                let r: Vec<&str> = line.split('\t').collect();
+            for r in reference_tsv("tokusei-missing.tsv")?.rows() {
                 if r.len() < 9 {
                     continue;
                 }
@@ -2046,35 +1890,6 @@ impl GameData {
         Ok([self.xml_file(SEALED_TOKUSEI.to_string())?, self.xml_file(self.tokusei_file(id))?].into_iter().flatten().collect())
     }
 
-    /// A tokusei straight from the server XML (for ids the website file leaves out).
-    pub fn raw_tokusei_xml(&self, id: i32) -> Result<Option<Arc<RawTokusei>>> {
-        if let Some(r) = lock(&self.raw).get(&id) {
-            return Ok(r.clone());
-        }
-        let mut r = None;
-        let re = FancyRegex::new(&format!(r#"(?is)<member name="ID">{id}</member>(.*?)(?=<object name="Tokusei">|\z)"#))?;
-        for x in self.xml_for(id)? {
-            if r.is_some() {
-                break;
-            }
-            if let Some(m) = re.captures(x.as_str())? {
-                let body = &m[1];
-                let tt = RE_TARGET_TYPE.captures(body);
-                let mut asp = Vec::new();
-                for a in RE_RAW_TYPES.captures_iter(body) {
-                    asp.push((a[1].to_string(), int_parse(&a[2])?));
-                }
-                r = Some(Arc::new(RawTokusei {
-                    target: tt.map(|t| t[1].to_string()),
-                    aspects: asp,
-                    digitalized: RE_DIGITALIZED.is_match(body),
-                }));
-            }
-        }
-        lock(&self.raw).insert(id, r.clone());
-        Ok(r)
-    }
-
     /// "TYPE=value, ..." for one tokusei object in the server XML (expertise passives the website leaves out).
     pub fn raw_tokusei_types(&self, id: i32) -> Result<Option<String>> {
         if let Some(s) = lock(&self.raw_types).get(&id) {
@@ -2151,7 +1966,7 @@ fn parse_client_tokusei(id: i32, parsed: &str) -> Option<TokuseiDef> {
             aspects.push(TokValue::new(Some(key), 0, v, "NONE", 0));
         } else {
             // A % on a stat-like value is the percent type; affinities and rates are already percentages
-            let already_pct = key.starts_with("BOOST_") || key.starts_with("RES_") || key.starts_with("RATE_") || is_pct_correct(key);
+            let already_pct = key.starts_with("BOOST_") || key.starts_with("RES_") || key.starts_with("RATE_") || crate::calc::gear_effects::is_pct_correct(key);
             correct.push(TokValue::new(Some(key), if pct && !already_pct { 1 } else { 0 }, v, "NONE", 0));
         }
     }

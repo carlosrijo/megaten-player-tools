@@ -14,7 +14,7 @@ use imagine::Result;
 use imagine::build::csv::CsvTable;
 use imagine::data::characters::{CharacterEntry, Characters};
 use imagine::data::config;
-use imagine::data::game_data::{self, GameData, TokValue, reference_file};
+use imagine::data::game_data::{GameData, TokValue, reference_file};
 use imagine::data::json::{self, At, Escape, Row};
 use imagine::data::stat_labels;
 use imagine::data::store::{CachedTip, Store};
@@ -427,7 +427,7 @@ fn game_misc(d: &mut Dumper, gd: &GameData) -> Result<()> {
             l!(d, "trait", id, gd.trait_description(id)?);
         }
     }
-    l!(d, "enchantTable", game_data::game_enchant_table().and_then(|f| f.disk_path().map(|p| d.pp(p))));
+    l!(d, "enchantTable", reference_file("enchants-game.tsv").and_then(|f| f.disk_path().map(|p| d.pp(p))));
     l!(d, "refFile", reference_file("devils-game.tsv").and_then(|f| f.disk_path().map(|p| d.pp(p))), reference_file("nope.tsv").and_then(|f| f.disk_path().map(|p| d.pp(p))));
     let tok = gd.tokusei()?.as_object().unwrap();
     l!(d, "tokusei-count", tok.len());
@@ -492,7 +492,7 @@ fn game_enchants(d: &mut Dumper, gd: &GameData) -> Result<()> {
     l!(d, "enchants", en.len());
     for (id, e) in en {
         let ids = gd.enchant_ids_by_crystal(e.crystal.as_deref().unwrap_or(""))?;
-        l!(d, "enchant", *id, e.id, e.crystal, e.tarot_name, e.soul_name, GameData::crystal_key(e.crystal.as_deref()), gd.enchant_name(*id)?, join_i(&ids), gd.is_crystal(e.crystal.as_deref().unwrap_or(""))?);
+        l!(d, "enchant", *id, e.id, e.crystal, GameData::crystal_key(e.crystal.as_deref()), gd.enchant_name(*id)?, join_i(&ids), gd.is_crystal(e.crystal.as_deref().unwrap_or(""))?);
     }
     l!(d, "enchantName-missing", gd.enchant_name(-5)?, gd.enchant_name(99999)?);
     for s in gd.enchant_sets()? {
@@ -627,9 +627,7 @@ fn game_tokusei(d: &mut Dumper, gd: &GameData) -> Result<()> {
             continue;
         }
         seen.push(id);
-        let r = gd.raw_tokusei_xml(id)?;
-        let asp = r.as_ref().map(|r| r.aspects.iter().map(|a| format!("{}={}", a.0, a.1)).collect::<Vec<_>>().join(";"));
-        l!(d, "raw", id, r.as_ref().and_then(|r| r.target.clone()), asp, r.as_ref().map(|r| r.digitalized), gd.raw_tokusei_types(id)?);
+        l!(d, "raw", id, gd.raw_tokusei_types(id)?);
     }
     Ok(())
 }

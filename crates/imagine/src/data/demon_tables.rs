@@ -9,7 +9,7 @@ use std::sync::Mutex;
 
 use indexmap::{IndexMap, IndexSet};
 
-use super::game_data::{col, reference_lines};
+use super::game_data::{col, reference_tsv};
 use crate::Result;
 
 /// One demon type (MiDevilData). `correct`: its 126 base CorrectTbl values (STR=0 ... CHANT_TIME=125).
@@ -89,6 +89,7 @@ pub struct RaceLevel {
     pub extend_skills: Vec<i32>,
 }
 
+#[derive(Default)]
 pub struct DemonTables {
     pub devils: IndexMap<i32, Devil>,
     /// Growth type -> 4 stages (A-D) of STR, MAG, VIT, INT, SPD, LUCK per boost level.
@@ -151,20 +152,6 @@ fn ints(s: &str) -> Vec<i32> {
     if s.is_empty() { Vec::new() } else { s.split(',').map(i).collect() }
 }
 
-/// `Rows(file)`: the data lines of a reference file split on tabs (none when the file is missing).
-fn rows(file: &str) -> Result<Vec<Vec<String>>> {
-    Ok(reference_lines(file)?
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| l.split('\t').map(str::to_string).collect())
-        .collect())
-}
-
-fn refs(r: &[String]) -> Vec<&str> {
-    r.iter().map(String::as_str).collect()
-}
-
 /// "11:4,109:4" -> [(11, 4), (109, 4)] (race:level pairs; a malformed part is left out).
 fn race_levels_of(s: &str) -> Vec<(i32, i32)> {
     s.split(',').filter_map(|p| p.split_once(':')).map(|(r, l)| (i(r), i(l))).filter(|(r, _)| *r > 0).collect()
@@ -177,26 +164,8 @@ impl DemonTables {
 
     /// `new DemonTables()`: reads the reference tables.
     pub fn new() -> Result<DemonTables> {
-        let mut t = DemonTables {
-            devils: IndexMap::new(),
-            growth: IndexMap::new(),
-            growth_names: IndexMap::new(),
-            growth_names_ja: IndexMap::new(),
-            reunion_bonus: IndexMap::new(),
-            mitama_sets: Vec::new(),
-            union_bonus: IndexMap::new(),
-            assists: IndexMap::new(),
-            skills: IndexMap::new(),
-            levels: IndexMap::new(),
-            force_stack_tokusei: IndexMap::new(),
-            force_stack_item: IndexMap::new(),
-            equipment_skill: IndexMap::new(),
-            unlocks: IndexMap::new(),
-            specials: IndexMap::new(),
-            race_names: Mutex::new(HashMap::new()),
-        };
-        for r in rows("devils-game.tsv")? {
-            let r = refs(&r);
+        let mut t = DemonTables::default();
+        for r in reference_tsv("devils-game.tsv")?.rows() {
             let id = i(col(&r, 0)?);
             t.devils.insert(
                 id,
@@ -215,8 +184,7 @@ impl DemonTables {
             );
         }
         let growth_en = super::game_data::name_translations("growth-names-en.tsv")?;
-        for r in rows("devil-growth.tsv")? {
-            let r = refs(&r);
+        for r in reference_tsv("devil-growth.tsv")?.rows() {
             let id = i(col(&r, 0)?);
             t.growth.insert(id, r.iter().skip(2).take(4).map(|s| ints(s)).collect());
             let name = col(&r, 1)?.to_string();
@@ -231,12 +199,10 @@ impl DemonTables {
                 }
             }
         }
-        for r in rows("mitama-reunion-bonus.tsv")? {
-            let r = refs(&r);
+        for r in reference_tsv("mitama-reunion-bonus.tsv")?.rows() {
             t.reunion_bonus.insert(i(col(&r, 0)?), (i(col(&r, 1)?), i(col(&r, 2)?)));
         }
-        for r in rows("mitama-set-bonus.tsv")? {
-            let r = refs(&r);
+        for r in reference_tsv("mitama-set-bonus.tsv")?.rows() {
             t.mitama_sets.push(MitamaSet {
                 id: i(col(&r, 0)?),
                 requirements: ints(col(&r, 1)?),
@@ -246,31 +212,25 @@ impl DemonTables {
                 ex_description: col(&r, 5)?.to_string(),
             });
         }
-        for r in rows("mitama-union-bonus.tsv")? {
-            let r = refs(&r);
+        for r in reference_tsv("mitama-union-bonus.tsv")?.rows() {
             t.union_bonus.insert(i(col(&r, 0)?), ints(col(&r, 1)?));
         }
-        for r in rows("guardian-assist.tsv")? {
-            let r = refs(&r);
+        for r in reference_tsv("guardian-assist.tsv")?.rows() {
             let id = i(col(&r, 0)?);
             let text = r.get(4).map(|s| s.to_string()).unwrap_or_default();
             t.assists.insert(id, Assist { id, race_id: i(col(&r, 1)?), r#type: col(&r, 2)?.to_string(), value: i(col(&r, 3)?), text });
         }
-        for r in rows("guardian-unlock.tsv")? {
-            let r = refs(&r);
+        for r in reference_tsv("guardian-unlock.tsv")?.rows() {
             t.unlocks.insert(i(col(&r, 0)?), race_levels_of(r.get(1).copied().unwrap_or("")));
         }
-        for r in rows("guardian-special.tsv")? {
-            let r = refs(&r);
+        for r in reference_tsv("guardian-special.tsv")?.rows() {
             t.specials.insert(i(col(&r, 0)?), race_levels_of(r.get(1).copied().unwrap_or("")));
         }
-        for r in rows("skills-digitize.tsv")? {
-            let r = refs(&r);
+        for r in reference_tsv("skills-digitize.tsv")?.rows() {
             t.skills.insert(i(col(&r, 0)?), (i(col(&r, 1)?), col(&r, 2)? == "1"));
         }
         let mut levels: Vec<GuardianLevel> = Vec::new();
-        for r in rows("guardian-levels.tsv")? {
-            let r = refs(&r);
+        for r in reference_tsv("guardian-levels.tsv")?.rows() {
             levels.push(GuardianLevel {
                 race_id: i(col(&r, 0)?),
                 level: i(col(&r, 1)?),
@@ -287,13 +247,11 @@ impl DemonTables {
         for v in t.levels.values_mut() {
             v.sort_by_key(|l| l.level);
         }
-        for r in rows("devil-boost-extra.tsv")? {
-            let r = refs(&r);
+        for r in reference_tsv("devil-boost-extra.tsv")?.rows() {
             t.force_stack_tokusei.insert(i(col(&r, 0)?), if r.len() > 3 { ints(r[3]) } else { Vec::new() });
             t.force_stack_item.insert(i(col(&r, 0)?), i(col(&r, 1)?));
         }
-        for r in rows("devil-equipment-items.tsv")? {
-            let r = refs(&r);
+        for r in reference_tsv("devil-equipment-items.tsv")?.rows() {
             t.equipment_skill.insert(i(col(&r, 0)?), i(col(&r, 1)?));
         }
         Ok(t)
