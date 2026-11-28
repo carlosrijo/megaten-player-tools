@@ -1189,11 +1189,10 @@ impl GameData {
                 if let Some(n) = r.get(5).and_then(|c| crate::fmt::parse_i32(c.trim())).filter(|n| *n > 0 && (*n as usize) < ids.len()) {
                     picks.insert((eid, rank), n);
                 }
-                by_id.entry(eid).or_default().push((rank, ids.clone()));
-                let names: Vec<&str> = if r.len() > 4 { r[4].split(" | ").collect() } else { Vec::new() };
-                for i in 0..ids.len().min(names.len()) {
-                    client_skill_names.entry(ids[i]).or_insert_with(|| names[i].trim().to_string());
+                for (id, name) in ids.iter().zip(r.get(4).into_iter().flat_map(|c| c.split(" | "))) {
+                    client_skill_names.entry(*id).or_insert_with(|| name.trim().to_string());
                 }
+                by_id.entry(eid).or_default().push((rank, ids));
             }
             Ok(RankData { by_id, client_skill_names, picks })
         })
