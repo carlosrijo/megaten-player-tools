@@ -158,8 +158,6 @@ struct Base {
     /// `texts` as the item names they give (None where there is no text): see `Stage`.
     plain: Vec<Option<String>>,
     catalog: Mutex<HashMap<i32, String>>,
-    /// The expertise rows of a build, by the stats and ranks they were made with (`Simulator::expertise_rows`).
-    rows: Mutex<HashMap<String, Arc<Vec<Row>>>>,
 }
 
 impl Base {
@@ -190,7 +188,6 @@ impl Base {
             resid: [0; 12],
             plain: Vec::new(),
             catalog: Mutex::new(HashMap::new()),
-            rows: Mutex::new(HashMap::new()),
         }
     }
 
@@ -743,26 +740,10 @@ impl Simulator {
         Ok(Stage { gear, demon, ranks, entries, short_name, names, partner })
     }
 
-    /// The expertise rows of the ranks and stats of a build, kept by what they were made from (the same for a base until
-    /// its files change; the simulator makes a new base then). Only the last few are kept.
-    fn expertise_rows(&self, b: &Base, entries: &[Value], stats: &[i32; 12]) -> Result<Arc<Vec<Row>>> {
-        let key = format!("{stats:?}{}", serde_json::to_string(entries)?);
-        if let Some(hit) = lock(&b.rows).get(&key) {
-            return Ok(Arc::clone(hit));
-        }
-        let snap: Row = STAT_KEYS.iter().zip(stats).map(|(k, v)| ((*k).to_string(), json!(v))).collect();
-        let rows = Arc::new(self.exp.rows(Some(&Value::Object(snap)), entries, false)?);
-        let mut memo = lock(&b.rows);
-        if memo.len() >= 64 {
-            memo.clear();
-        }
-        memo.insert(key, Arc::clone(&rows));
-        Ok(rows)
-    }
-
     /// Every bonus line of a build, with the given stats behind stat-scaled effects (totals, the reading's order).
     fn parts(&self, b: &Base, c: &Stage, stats: &[i32; 12]) -> Result<Vec<Part>> {
-        let expertise_rows = self.expertise_rows(b, &c.entries, stats)?;
+        let snap: Row = STAT_KEYS.iter().zip(stats).map(|(k, v)| ((*k).to_string(), json!(v))).collect();
+        let expertise_rows = self.exp.rows(Some(&Value::Object(snap)), &c.entries, false)?;
         let mut parts = Dashboard::parts(&c.gear, &c.short_name, c.demon.as_ref(), &expertise_rows);
         // What the build's VIT, INT and SPD take off cooldown and incantation time (as in bonuses.json)
         if !b.blank {

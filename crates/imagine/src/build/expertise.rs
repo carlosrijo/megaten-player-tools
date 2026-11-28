@@ -3,7 +3,7 @@
 //! Expertise ranks from the client's expertise tree (regular ids 0-37), chain expertises computed with the game's chain
 //! formula (expertises.json), and the passive skills they unlock with what each adds.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
@@ -97,7 +97,11 @@ fn aspect_to_col(id: &str) -> Option<&'static str> {
 /// as `ItemEffects::scaled`): (value, how it was made, countable). CORRECT_TABLE multiplies by one of the character's
 /// final stats (MultiplierValue = its CorrectTbl index) and CORRECT_TABLE_DIVIDE divides by it, cut to a whole number;
 /// a multiplier the page can't work out (level, the partner's Mitama rank...) gives the base number, not countable.
-fn scale_value(v: &crate::data::game_data::TokValue, stats: &HashMap<i32, f64>) -> (f64, String, bool) {
+fn scale_value(v: &crate::data::game_data::TokValue, c: &SkillCtx) -> (f64, String, bool) {
+    let stats = &c.stat_by_tbl;
+    if matches!(v.mult.as_str(), "CORRECT_TABLE" | "CORRECT_TABLE_DIVIDE") {
+        c.used_stats.set(true);
+    }
     let base = if v.precision > 0 { v.value / 10f64.powi(v.precision) } else { v.value };
     // the ten stats the page has (from the last snapshot); another table (Max HP, Max MP, defence...) is named, not used
     let known = stats.get(&v.mult_value).copied();
@@ -484,11 +488,16 @@ pub struct Expertise {
     ctx: Arc<Context>,
     /// [`Expertise::stale_of`], by skill id.
     stale: Mutex<HashMap<i32, Arc<Vec<(i32, String, f64)>>>>,
+    /// [`Expertise::add_skill`]: the rows made so far (see `SkillRow`), by what they were made from.
+    skills: Mutex<HashMap<String, Arc<SkillRow>>>,
 }
+
+/// A skill's row (none for a skill that adds no stats) and what it asked of its switch skills (`SkillCtx::enables`).
+type SkillRow = (Option<Row>, Vec<(i32, String)>);
 
 impl Expertise {
     pub fn new(ctx: Arc<Context>) -> Expertise {
-        Expertise { ctx, stale: Mutex::new(HashMap::new()) }
+        Expertise { ctx, stale: Mutex::new(HashMap::new()), skills: Mutex::new(HashMap::new()) }
     }
 
     fn store(&self) -> &Store {
@@ -821,7 +830,11 @@ impl Expertise {
             (15, s("support")),
         ]);
         let active_toggles: HashSet<i32> = store.active_toggles()?.into_iter().collect(); // toggle skills the person marked as on
-        let sctx = SkillCtx { stat_by_tbl, active_toggles, icons, enables: RefCell::new(Vec::new()) };
+        let mut toggles: Vec<i32> = active_toggles.iter().copied().collect();
+        toggles.sort_unstable();
+        let mut stats: Vec<(i32, u64)> = stat_by_tbl.iter().map(|(k, v)| (*k, v.to_bits())).collect();
+        stats.sort_unstable();
+        let sctx = SkillCtx { stat_by_tbl, active_toggles, icons, enables: RefCell::new(Vec::new()), toggles_key: format!("{toggles:?}"), stats_key: format!("{stats:?}"), used_stats: Cell::new(false) };
 
         // (no ranks file: a simulator base with no character behind it, which has learned nothing)
         let saved: Option<Value> = if store.expertise_ranks_path().exists() { Some(json::load(store.expertise_ranks_path())?) } else { None };
@@ -981,10 +994,40 @@ impl Expertise {
         Ok(stale)
     }
 
-    /// One passive skill as a row: what it adds (combat columns, effect text, structured effects).
+    /// One passive skill as a row: what it adds (combat columns, effect text, structured effects). What a skill gives is the
+    /// same every time but for the stats a scaled effect uses (and the switches that are on), so a row is kept by what it
+    /// was made from, and by the stats only when it used them. Rows that make pictures are not kept (making one writes a file).
     fn add_skill(&self, c: &SkillCtx, rows: &mut Vec<Row>, sid: i32, row_id: &str, group_name: Option<&str>, rank_text: &str) -> Result<()> {
+        let from = format!("{sid}|{row_id}|{group_name:?}|{rank_text}|{}", c.toggles_key);
+        let from_stats = format!("{from}|{}", c.stats_key);
+        let kept = if c.icons {
+            None
+        } else {
+            let memo = self.skills.lock().expect("skill rows");
+            memo.get(&from).or_else(|| memo.get(&from_stats)).cloned()
+        };
+        if let Some(hit) = kept {
+            rows.extend(hit.0.clone());
+            c.enables.borrow_mut().extend(hit.1.iter().cloned());
+            return Ok(());
+        }
+        c.used_stats.set(false);
+        let before = c.enables.borrow().len();
+        let row = self.skill_row(c, sid, row_id, group_name, rank_text)?;
+        if !c.icons {
+            let mut memo = self.skills.lock().expect("skill rows");
+            if memo.len() >= 8192 {
+                memo.clear();
+            }
+            memo.insert(if c.used_stats.get() { from_stats } else { from }, Arc::new((row.clone(), c.enables.borrow()[before..].to_vec())));
+        }
+        rows.extend(row);
+        Ok(())
+    }
+
+    fn skill_row(&self, c: &SkillCtx, sid: i32, row_id: &str, group_name: Option<&str>, rank_text: &str) -> Result<Option<Row>> {
         let data = self.data();
-        let Some(p) = data.passives()?.get(&sid.to_string()).filter(|v| !v.is_null()) else { return Ok(()) }; // active skills add no stats
+        let Some(p) = data.passives()?.get(&sid.to_string()).filter(|v| !v.is_null()) else { return Ok(None) }; // active skills add no stats
         let skill_name = data.skill_names()?.get(&sid).cloned().flatten();
         let mut o = obj(json!({
             "row": row_id, "expertise": group_name, "rank": rank_text, "skill": skill_name.clone().unwrap_or_else(|| format!("Skill {sid}")), "skill_id": sid,
@@ -1072,6 +1115,7 @@ impl Expertise {
                             _ => tbl,
                         };
                         factor = v / 10f64.powf(prec as f64);
+                        c.used_stats.set(true);
                         v = fmt::round(factor * c.stat_by_tbl.get(&tbl).copied().unwrap_or(0.0), 2);
                     }
                     if typ.as_deref() == Some("SKILL_ADD") {
@@ -1158,7 +1202,7 @@ impl Expertise {
                             if is_stale(t, cc.id.as_deref(), cc.value) {
                                 continue;
                             }
-                            let (v, how, countable) = scale_value(cc, &c.stat_by_tbl);
+                            let (v, how, countable) = scale_value(cc, c);
                             let cid = cc.id.as_deref().unwrap_or("");
                             let typ = if cc.r#type >= 100 { cc.r#type - 100 } else { cc.r#type };
                             if cid.starts_with("NRA_") && !(3..=5).contains(&typ) {
@@ -1199,7 +1243,7 @@ impl Expertise {
                             if is_stale(t, a.id.as_deref(), a.value) {
                                 continue;
                             }
-                            let (v, how, countable) = scale_value(a, &c.stat_by_tbl);
+                            let (v, how, countable) = scale_value(a, c);
                             let aid = a.id.as_deref().unwrap_or("");
                             const ACT: [&str; 12] = ["Attack", "Spin", "Rush", "Shot", "Rapid", "Guard", "Counter", "Dodge", "Talk", "Intimidate", "Taunt", "Support"];
                             let nice = match aid {
@@ -1457,8 +1501,7 @@ impl Expertise {
         o.insert("toggle_on".into(), json!(is_switch && !toggle));
         o.insert("fx".into(), Value::Array(if toggle { Vec::new() } else { sfx.into_iter().map(Value::Object).collect() }));
         o.insert("counted".into(), json!(!toggle));
-        rows.push(o);
-        Ok(())
+        Ok(Some(o))
     }
 }
 
@@ -1467,6 +1510,11 @@ struct SkillCtx {
     stat_by_tbl: HashMap<i32, f64>,
     active_toggles: HashSet<i32>,
     icons: bool,
+    /// The switches that are on and the stats, as text: what a kept row of a skill (`Expertise::add_skill`) depends on.
+    toggles_key: String,
+    stats_key: String,
+    /// Whether the skill being made used the stats (an effect that scales with one).
+    used_stats: Cell<bool>,
     /// Effects of other skills that need a switch skill on (switch skill id, the line for the switch's own row): filled by
     /// `add_skill`, read when the rows are done (the switch's row says what depends on it).
     enables: RefCell<Vec<(i32, String)>>,
