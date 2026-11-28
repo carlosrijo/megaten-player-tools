@@ -3,7 +3,7 @@
 //! character and for builds with no base, written to one folder so two versions of the engine can be compared byte
 //! for byte. Each character runs on a fresh copy of its folder (nothing of the source is written).
 //!
-//!   engine_golden <data folder> <out folder> [--decoded <smt-decoded\server folder>] [--repeat N] [--full]
+//!   engine_golden <data folder> <out folder> [--decoded <smt-decoded\server folder>] [--repeat N] [--full] [--only <name>|_blank]
 //!
 //! <out>\manifest.tsv: every output's SHA-256 and length (compare two runs' manifests); --full also writes the outputs
 //! themselves to <out>\outputs\. <out>\timings.json: how long each phase took (the fastest of --repeat runs in this
@@ -185,7 +185,7 @@ fn planner(o: &mut Out, tag: &str, who: &str, pipe: &Pipeline, init_args: Option
     }
 }
 
-fn run(data_dir: &Path, out: &mut Out, decoded: Option<&str>) -> R<()> {
+fn run(data_dir: &Path, out: &mut Out, decoded: Option<&str>, only: Option<&str>) -> R<()> {
     let tmp = std::env::temp_dir().join(format!("engine-golden-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     let chars: Value = serde_json::from_str(std::fs::read_to_string(data_dir.join("characters.json"))?.trim_start_matches('\u{feff}'))?;
@@ -205,6 +205,9 @@ fn run(data_dir: &Path, out: &mut Out, decoded: Option<&str>) -> R<()> {
         if rubito_dir.is_none() {
             rubito_dir = Some(dir.clone());
         }
+        if only.is_some_and(|o| o != name) {
+            continue;
+        }
         let pipe = Pipeline::new(dir.clone(), Some(Arc::clone(&data)), None, None);
 
         // the character pages: dash\*.json from the spreadsheet and the saved files
@@ -223,7 +226,7 @@ fn run(data_dir: &Path, out: &mut Out, decoded: Option<&str>) -> R<()> {
     }
 
     // builds with no base: the set table from the first character's saved snapshot
-    if let Some(rd) = rubito_dir {
+    if let Some(rd) = rubito_dir.filter(|_| only.is_none_or(|o| o == "_blank")) {
         let sets_store = Store::new(&rd);
         let blank_sets: BlankSets = Box::new(move || if sets_store.set_table_path().exists() { sets_store.load_set_table() } else { Ok(None) });
         let blank = Pipeline::new(rd.join("characters").join("_blank"), Some(Arc::clone(&data)), Some(blank_sets), Some(Store::new(&rd)));
@@ -234,7 +237,7 @@ fn run(data_dir: &Path, out: &mut Out, decoded: Option<&str>) -> R<()> {
         }
     }
 
-    if let Some(dec) = decoded {
+    if let Some(dec) = decoded.filter(|_| only.is_none()) {
         for (tag, d) in [("gear-db-public", Arc::new(GameData::new().without_sealed_data())), ("gear-db-sealed", Arc::new(GameData::new()))] {
             let f = tmp.join(format!("{tag}.json"));
             out.time("gear db", || imagine::build::gear_db::build(d, dec, None, &f.to_string_lossy(), None, None, None))?;
@@ -260,7 +263,7 @@ fn main() -> R<()> {
         // every run starts from nothing (a new process would too): game data is read again
         let mut o = Out { dir: (i == 0).then(|| out_dir.clone()), full: args.iter().any(|a| a == "--full"), manifest: BTreeMap::new(), times: BTreeMap::new() };
         let t = Instant::now();
-        run(Path::new(data), &mut o, opt("decoded").as_deref())?;
+        run(Path::new(data), &mut o, opt("decoded").as_deref(), opt("only").as_deref())?;
         o.times.insert("total".into(), t.elapsed().as_secs_f64() * 1000.0);
         if i == 0 {
             std::fs::create_dir_all(&out_dir)?;
