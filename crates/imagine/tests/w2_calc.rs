@@ -248,9 +248,9 @@ fn summoned_partner_effects_reach_the_summoner() {
     let dir = std::env::temp_dir().join(format!("imagine-summoned-test-{}", std::process::id()));
     let ctx = Arc::new(imagine::context::Context::new(imagine::data::store::Store::new(&dir), Arc::clone(&d)));
     let dash = imagine::build::dashboard::Dashboard::new(ctx);
-    let parts = imagine::build::dashboard::Dashboard::summoner_parts_of(&fx);
+    let mut parts = imagine::build::dashboard::Dashboard::summoner_parts_of(&fx);
     assert!(parts.iter().all(|p| p.kind == "summoned" && p.from == "Alilat (summoned)"));
-    let rows = dash.bonus_rows(parts, None).unwrap();
+    let rows = dash.bonus_rows(&mut parts, None).unwrap();
     let row = rows.iter().find(|r| r.get("bonus").and_then(Value::as_str) == Some("LNG-R") && r.get("group").and_then(Value::as_str) == Some("Stats")).unwrap_or_else(|| panic!("a Long-Range row: {:?}", rows.iter().map(|r| format!("{}/{}", r["group"], r["bonus"])).collect::<Vec<_>>()));
     let num = |k: &str| row.get(k).and_then(Value::as_f64);
     assert_eq!((num("gear"), num("expertise"), num("demon"), num("summoned"), num("total"), num("total_digi")), (Some(0.0), Some(0.0), Some(0.0), Some(60.0), Some(60.0), Some(0.0)));
@@ -322,8 +322,8 @@ fn overview_and_bonuses_agree_on_the_quest_bonus() {
     assert_eq!(overview("crit"), 90.0);
 
     // what the Bonuses page shows as the expertise share of the same rows
-    let parts = Dashboard::parts(&GearResult::default(), &IndexMap::new(), None, &rows);
-    let bonuses = Dashboard::new(ctx).bonus_rows(parts, None).unwrap();
+    let mut parts = Dashboard::parts(&GearResult::default(), &IndexMap::new(), None, &rows);
+    let bonuses = Dashboard::new(ctx).bonus_rows(&mut parts, None).unwrap();
     let mut checked = 0;
     for (label, key) in COMBAT_KEYS {
         let name = label.trim_end_matches(" %");

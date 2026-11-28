@@ -16,7 +16,7 @@ use indexmap::IndexMap;
 use serde_json::{Value, json};
 
 use crate::Result;
-use crate::calc::digitalize::{DigitalizeResult, correct_id};
+use crate::calc::digitalize::{Digitalize, DigitalizeResult, correct_id};
 use crate::calc::item_effects::NEEDS_STATS_NOTE;
 use crate::context::Context;
 use crate::data::game_data::GameData;
@@ -50,17 +50,6 @@ pub struct DigitalizeSave {
 
 // ---------- the JSON of a DemonRecord ----------
 
-fn ints(v: &[i32]) -> Value {
-    Value::Array(v.iter().map(|&i| json!(i)).collect())
-}
-
-fn opt_ints(v: &Option<Vec<i32>>) -> Value {
-    match v {
-        Some(v) => ints(v),
-        None => Value::Null,
-    }
-}
-
 /// The record as `JsonSerializer.Serialize` wrote it (members in declaration order, then `Summoned` and `Loaded`).
 pub fn demon_to_value(d: &DemonRecord) -> Value {
     json!({
@@ -74,20 +63,20 @@ pub fn demon_to_value(d: &DemonRecord) -> Value {
         "MaxHp": d.max_hp,
         "Mp": d.mp,
         "MaxMp": d.max_mp,
-        "LiveValue": ints(&d.live_value),
-        "LiveBonus": ints(&d.live_bonus),
+        "LiveValue": json!(d.live_value),
+        "LiveBonus": json!(d.live_bonus),
         "GrowthType": d.growth_type,
-        "Reunion": ints(&d.reunion),
+        "Reunion": json!(d.reunion),
         "MitamaType": d.mitama_type,
         "MitamaRank": d.mitama_rank,
         "MitamaReunion": base64(&d.mitama_reunion),
-        "MitamaSetsShown": Value::Array(d.mitama_sets_shown.iter().map(|&b| Value::Bool(b)).collect()),
-        "Skills": ints(&d.skills),
-        "Acquired": ints(&d.acquired),
+        "MitamaSetsShown": d.mitama_sets_shown,
+        "Skills": json!(d.skills),
+        "Acquired": json!(d.acquired),
         "SoulPoints": d.soul_points,
-        "ForceValues": opt_ints(&d.force_values),
-        "ForceStack": opt_ints(&d.force_stack),
-        "Equipment": opt_ints(&d.equipment),
+        "ForceValues": d.force_values,
+        "ForceStack": d.force_stack,
+        "Equipment": d.equipment,
         "Summoned": d.summoned(),
         "Loaded": d.loaded(),
     })
@@ -231,7 +220,7 @@ impl DigitalizeSave {
             "TakenAt": self.taken_at,
             "DigitalizedWhenTaken": self.digitalized_when_taken,
             "Demon": self.demon.as_ref().map(demon_to_value),
-            "Assists": opt_ints(&self.assists),
+            "Assists": self.assists,
             "MitamaBoost": self.mitama_boost,
         })
     }
@@ -334,7 +323,7 @@ impl DigitalizeSave {
         };
         let run = || -> std::io::Result<()> {
             std::fs::create_dir_all(store.cache_dir())?;
-            let v = json!({ "At": iso_s(now), "Assists": ints(&progress.assists), "MitamaBoost": boost });
+            let v = json!({ "At": iso_s(now), "Assists": progress.assists, "MitamaBoost": boost });
             std::fs::write(store.digitalize_progress_path(), compact(&v))
         };
         let _ = run(); // catch (IOException or UnauthorizedAccessException) { }
@@ -351,13 +340,18 @@ impl DigitalizeSave {
         if !v.is_object() {
             return None;
         }
-        Some(SeenProgress { at: json::str(v.at("At")), assists: opt_int_list(v.at("Assists")), mitama_boost: json::truthy(v.at("MitamaBoost")) })
+        Some(SeenProgress { assists: opt_int_list(v.at("Assists")), mitama_boost: json::truthy(v.at("MitamaBoost")) })
     }
 
     /// `Compute(ctx, level)`: what digitalizing with this demon gives.
     pub fn compute(&self, ctx: &Context, level: i32) -> Result<DigitalizeResult> {
+        self.compute_with(&ctx.digitalize(level)?, ctx, level)
+    }
+
+    /// [`Self::compute`] with the calculator made by the caller (the same for every demon of a list).
+    pub fn compute_with(&self, calc: &Digitalize, ctx: &Context, level: i32) -> Result<DigitalizeResult> {
         let demon = self.demon.as_ref().ok_or_else(|| anyhow::anyhow!("Value cannot be null. (Parameter 'd')"))?;
-        let res = ctx.digitalize(level)?.compute(demon, self.assists.as_deref(), self.mitama_boost)?;
+        let res = calc.compute(demon, self.assists.as_deref(), self.mitama_boost)?;
         // An effect that scales with a stat ("Strength +100 ÷ Luck"): worked out again with the character's stats while
         // digitalized: the last reading's own stats (saved when not digitalized) plus what the demon adds.
         if !res.effects.iter().any(|e| e.cond_note.contains(NEEDS_STATS_NOTE)) {
@@ -411,10 +405,9 @@ impl DigitalizeSave {
     }
 }
 
-/// The learned assists and the Mitama set boost as last read (C# `SeenProgress(At, Assists, MitamaBoost)`).
+/// The learned assists and the Mitama set boost as last read (C# `SeenProgress(At, Assists, MitamaBoost)`; the time is only in the file).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SeenProgress {
-    pub at: Option<String>,
     pub assists: Option<Vec<i32>>,
     pub mitama_boost: bool,
 }

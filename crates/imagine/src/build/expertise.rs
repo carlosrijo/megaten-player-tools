@@ -3,9 +3,9 @@
 //! Expertise ranks from the client's expertise tree (regular ids 0-37), chain expertises computed with the game's chain
 //! formula (expertises.json), and the passive skills they unlock with what each adds.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, LazyLock, RwLock};
+use std::sync::{Arc, LazyLock, Mutex, RwLock};
 
 use indexmap::IndexMap;
 use regex::Regex;
@@ -26,6 +26,7 @@ use crate::game::{client_reader, demon_reader, server};
 use crate::memory::{self, GameMemory};
 use crate::user_error;
 
+use super::dashboard::obj;
 use super::{item_icons, skill_description};
 
 /// The columns every expertise row carries, in order (the page's combat stats).
@@ -96,7 +97,11 @@ fn aspect_to_col(id: &str) -> Option<&'static str> {
 /// as `ItemEffects::scaled`): (value, how it was made, countable). CORRECT_TABLE multiplies by one of the character's
 /// final stats (MultiplierValue = its CorrectTbl index) and CORRECT_TABLE_DIVIDE divides by it, cut to a whole number;
 /// a multiplier the page can't work out (level, the partner's Mitama rank...) gives the base number, not countable.
-fn scale_value(v: &crate::data::game_data::TokValue, stats: &HashMap<i32, f64>) -> (f64, String, bool) {
+fn scale_value(v: &crate::data::game_data::TokValue, c: &SkillCtx) -> (f64, String, bool) {
+    let stats = &c.stat_by_tbl;
+    if matches!(v.mult.as_str(), "CORRECT_TABLE" | "CORRECT_TABLE_DIVIDE") {
+        c.used_stats.set(true);
+    }
     let base = if v.precision > 0 { v.value / 10f64.powi(v.precision) } else { v.value };
     // the ten stats the page has (from the last snapshot); another table (Max HP, Max MP, defence...) is named, not used
     let known = stats.get(&v.mult_value).copied();
@@ -141,14 +146,6 @@ impl Sums {
         if let Some(i) = COLS.iter().position(|c| *c == col) {
             self.0[i] += v;
         }
-    }
-}
-
-/// `new Row { ... }` from a `json!` object (the members keep their order).
-fn obj(v: Value) -> Row {
-    match v {
-        Value::Object(m) => m,
-        _ => Row::new(),
     }
 }
 
@@ -474,11 +471,6 @@ fn parse_description(text: &str, already: &[Row], switch_of: &dyn Fn(&str) -> Op
     if effects.is_empty() { None } else { Some((effects, rest)) }
 }
 
-/// The server's tokusei-less passive ids: see `Expertise.Cols`. (Kept as a function so the Simulator can ask the same.)
-pub fn cols() -> &'static [&'static str] {
-    &COLS
-}
-
 /// What one reached expertise rank gives (see `Expertise::granted`).
 struct Grant {
     /// class x 10 + rank
@@ -494,11 +486,18 @@ struct Grant {
 /// C# `Expertise(store, data)`: it holds the context the store and the data come from.
 pub struct Expertise {
     ctx: Arc<Context>,
+    /// [`Expertise::stale_of`], by skill id.
+    stale: Mutex<HashMap<i32, Arc<Vec<(i32, String, f64)>>>>,
+    /// [`Expertise::add_skill`]: the rows made so far (see `SkillRow`), by what they were made from.
+    skills: Mutex<HashMap<String, Arc<SkillRow>>>,
 }
+
+/// A skill's row (none for a skill that adds no stats) and what it asked of its switch skills (`SkillCtx::enables`).
+type SkillRow = (Option<Row>, Vec<(i32, String)>);
 
 impl Expertise {
     pub fn new(ctx: Arc<Context>) -> Expertise {
-        Expertise { ctx }
+        Expertise { ctx, stale: Mutex::new(HashMap::new()), skills: Mutex::new(HashMap::new()) }
     }
 
     fn store(&self) -> &Store {
@@ -520,7 +519,6 @@ impl Expertise {
             return Err(user_error("Couldn't find the expertise data in the client's memory (is the character logged in?)."));
         }
 
-        let defs = data.expertises_client()?; // IMAGINE's own names and chain formulas (client data); the website's as fallback
         let mut ranks: Vec<Row> = Vec::new();
         let mut ids: Vec<i32> = pts.keys().copied().collect();
         ids.sort();
@@ -532,7 +530,6 @@ impl Expertise {
             ranks.push(obj(json!({ "id": id, "name": name_of(data, id)?, "class": ri / 10, "rank": ri % 10, "points": pts[&id], "source": "memory" })));
         }
         ranks.extend(Expertise::chain_ranks(data, &pts)?);
-        let _ = defs;
 
         // Digitalization Levels (DemonReader.ReadProgress); kept from the last read when they can't be read now
         let prog = demon_reader::read_progress(&mem);
@@ -763,26 +760,17 @@ impl Expertise {
         let skill_names = data.skill_names()?;
         if let Some(Value::Array(entries)) = doc.get_mut("ranks") {
             for e in entries.iter_mut() {
-                if e.is_null() {
+                let Some(o) = e.as_object_mut() else { continue };
+                if o.get("id").is_none_or(Value::is_null) {
                     continue;
                 }
                 // every entry: the highest class the game lets it reach (client ExpertClassData maxClass; 0 = not known),
                 // for the Expertise page's summary (Class <max> Rank 0 = maxed)
-                if let Some(eo) = e.as_object_mut() {
-                    if eo.get("id").is_some_and(|v| !v.is_null()) {
-                        if let Some(def) = data.expertises_client()?.get(&json::int(eo.get("id"))) {
-                            if def.max_class > 0 && json::int(eo.get("max_class")) != def.max_class {
-                                eo.insert("max_class".into(), json!(def.max_class));
-                                changed = true;
-                            }
-                        }
+                if let Some(def) = data.expertises_client()?.get(&json::int(o.get("id"))) {
+                    if def.max_class > 0 && json::int(o.get("max_class")) != def.max_class {
+                        o.insert("max_class".into(), json!(def.max_class));
+                        changed = true;
                     }
-                } else {
-                    continue;
-                }
-                let Some(o) = e.as_object_mut() else { continue };
-                if o.get("id").is_none_or(Value::is_null) {
-                    continue;
                 }
                 let rank_idx = json::int(o.get("class")).wrapping_mul(10).wrapping_add(json::int(o.get("rank")));
                 let mut list: Vec<Value> = Vec::new();
@@ -842,7 +830,11 @@ impl Expertise {
             (15, s("support")),
         ]);
         let active_toggles: HashSet<i32> = store.active_toggles()?.into_iter().collect(); // toggle skills the person marked as on
-        let sctx = SkillCtx { stat_by_tbl, active_toggles, icons, enables: RefCell::new(Vec::new()) };
+        let mut toggles: Vec<i32> = active_toggles.iter().copied().collect();
+        toggles.sort_unstable();
+        let mut stats: Vec<(i32, u64)> = stat_by_tbl.iter().map(|(k, v)| (*k, v.to_bits())).collect();
+        stats.sort_unstable();
+        let sctx = SkillCtx { stat_by_tbl, active_toggles, icons, enables: RefCell::new(Vec::new()), toggles_key: format!("{toggles:?}"), stats_key: format!("{stats:?}"), used_stats: Cell::new(false) };
 
         // (no ranks file: a simulator base with no character behind it, which has learned nothing)
         let saved: Option<Value> = if store.expertise_ranks_path().exists() { Some(json::load(store.expertise_ranks_path())?) } else { None };
@@ -855,15 +847,11 @@ impl Expertise {
             let rank_idx = cls * 10 + rank;
             let name = json::str(e.at("name"));
             if json::truthy(e.at("unknown")) || e.at("id").is_none() {
-                let mut o = obj(json!({
+                rows.push(zeroed(obj(json!({
                     "row": format!("exp-unknown-{}", rx::rep(name.as_deref().unwrap_or(""), "[^A-Za-z0-9]+", "-").to_lowercase()),
                     "expertise": name, "rank": format!("Class {cls} Rank {rank}"), "skill": "",
                     "effects": "This IMAGINE expertise isn't in the server files I have, so its passives aren't counted.", "counted": false,
-                }));
-                for c in COLS {
-                    o.insert(c.into(), json!(0));
-                }
-                rows.push(o);
+                }))));
                 continue;
             }
             let id = json::int(e.at("id"));
@@ -879,7 +867,7 @@ impl Expertise {
                     if g.options.iter().any(|s| passives.get(&s.to_string()).is_some_and(|p| !p.is_null())) {
                         let names = data.skill_names()?;
                         let list: Vec<String> = g.options.iter().map(|s| names.get(s).cloned().flatten().unwrap_or_else(|| "a skill the game data has no name for".to_string())).collect();
-                        let mut o = obj(json!({
+                        rows.push(zeroed(obj(json!({
                             "row": format!("exp-{id}-pick-{}", g.rank), "expertise": name, "rank": rank_text, "skill": "",
                             "effects": if g.unknown_pick {
                                 format!("Learn one of: {}. Which one you learned isn't known yet, so none of them is counted. Take a snapshot with the game running.", list.join(", "))
@@ -887,11 +875,7 @@ impl Expertise {
                                 format!("Nothing learned here yet. Learn one of: {}. Only the one you learn counts.", list.join(", "))
                             },
                             "counted": false,
-                        }));
-                        for c in COLS {
-                            o.insert(c.into(), json!(0));
-                        }
-                        rows.push(o);
+                        }))));
                     }
                 }
             }
@@ -949,10 +933,8 @@ impl Expertise {
                     if e.pct { "%" } else { "" },
                     if note.is_empty() { String::new() } else { format!(" ({note})") }
                 ));
-                sfx.push(obj(json!({
-                    "label": e.label, "value": v, "pct": e.pct, "target": if e.target == "partner" { "partner" } else { "self" },
-                    "cond": if e.cond == "situational" { "situational" } else { "always" }, "note": if e.cond == "situational" { note } else { "" },
-                })));
+                let sit = e.cond == "situational";
+                sfx.push(fx_row(&e.label, v, e.pct, if e.target == "partner" { "partner" } else { "self" }, if sit { "situational" } else { "always" }, Some(if sit { note } else { "" })));
             }
             // the combat columns the Overview sums (see `extra_sums`): they were all 0 here, so the Overview left the
             // quest bonus's Limit break chance/power and Critical out while the Bonuses page counted them
@@ -992,10 +974,60 @@ impl Expertise {
         Ok(rows)
     }
 
-    /// One passive skill as a row: what it adds (combat columns, effect text, structured effects).
+    /// The tokusei effects of a skill its description contradicts, as (tokusei id, stat id, value). A skill's are always the
+    /// same (its tokusei and its text are game data), and finding them reads the text again for each tokusei: kept.
+    fn stale_of(&self, sid: i32, p: &Value, description: Option<&str>) -> Result<Arc<Vec<(i32, String, f64)>>> {
+        if let Some(hit) = self.stale.lock().expect("stale list").get(&sid) {
+            return Ok(Arc::clone(hit));
+        }
+        let mut stale = Vec::new();
+        if let Some(text) = description {
+            for tn in json::arr(p.at("tokuseiIds")) {
+                let t = json::int(Some(tn));
+                if let Some(def) = if t == 0 { None } else { self.data().tokusei_full(t)? } {
+                    stale.extend(skill_description::stale_effects(&def, text).into_iter().map(|s| (t, s.id, s.value)));
+                }
+            }
+        }
+        let stale = Arc::new(stale);
+        self.stale.lock().expect("stale list").insert(sid, Arc::clone(&stale));
+        Ok(stale)
+    }
+
+    /// One passive skill as a row: what it adds (combat columns, effect text, structured effects). What a skill gives is the
+    /// same every time but for the stats a scaled effect uses (and the switches that are on), so a row is kept by what it
+    /// was made from, and by the stats only when it used them. Rows that make pictures are not kept (making one writes a file).
     fn add_skill(&self, c: &SkillCtx, rows: &mut Vec<Row>, sid: i32, row_id: &str, group_name: Option<&str>, rank_text: &str) -> Result<()> {
+        let from = format!("{sid}|{row_id}|{group_name:?}|{rank_text}|{}", c.toggles_key);
+        let from_stats = format!("{from}|{}", c.stats_key);
+        let kept = if c.icons {
+            None
+        } else {
+            let memo = self.skills.lock().expect("skill rows");
+            memo.get(&from).or_else(|| memo.get(&from_stats)).cloned()
+        };
+        if let Some(hit) = kept {
+            rows.extend(hit.0.clone());
+            c.enables.borrow_mut().extend(hit.1.iter().cloned());
+            return Ok(());
+        }
+        c.used_stats.set(false);
+        let before = c.enables.borrow().len();
+        let row = self.skill_row(c, sid, row_id, group_name, rank_text)?;
+        if !c.icons {
+            let mut memo = self.skills.lock().expect("skill rows");
+            if memo.len() >= 8192 {
+                memo.clear();
+            }
+            memo.insert(if c.used_stats.get() { from_stats } else { from }, Arc::new((row.clone(), c.enables.borrow()[before..].to_vec())));
+        }
+        rows.extend(row);
+        Ok(())
+    }
+
+    fn skill_row(&self, c: &SkillCtx, sid: i32, row_id: &str, group_name: Option<&str>, rank_text: &str) -> Result<Option<Row>> {
         let data = self.data();
-        let Some(p) = data.passives()?.get(&sid.to_string()).filter(|v| !v.is_null()) else { return Ok(()) }; // active skills add no stats
+        let Some(p) = data.passives()?.get(&sid.to_string()).filter(|v| !v.is_null()) else { return Ok(None) }; // active skills add no stats
         let skill_name = data.skill_names()?.get(&sid).cloned().flatten();
         let mut o = obj(json!({
             "row": row_id, "expertise": group_name, "rank": rank_text, "skill": skill_name.clone().unwrap_or_else(|| format!("Skill {sid}")), "skill_id": sid,
@@ -1010,7 +1042,7 @@ impl Expertise {
             let cid = json::str(cc.at("id"));
             let v = json::num(cc.at("value")).unwrap_or(0.0);
             let (label, shown) = shown_stat(cid.as_deref(), json::int(cc.at("type")), v);
-            sfx.push(obj(json!({ "label": label, "value": shown, "pct": correct_is_pct(cid.as_deref().unwrap_or(""), json::int(cc.at("type"))), "target": "self", "cond": "always" })));
+            sfx.push(fx_row(&label, shown, correct_is_pct(cid.as_deref().unwrap_or(""), json::int(cc.at("type"))), "self", "always", None));
             if let Some(col) = cid.as_deref().and_then(correct_to_col) {
                 sums.add(col, v);
             }
@@ -1018,15 +1050,7 @@ impl Expertise {
         // The game's own text for the skill, when it lists numbers: a listed tokusei it contradicts is the old, public
         // server's version of a skill NewMoon reworked (see `skill_description`), and its effects are left out below
         let description = data.skill_text(sid)?;
-        let mut stale: Vec<(i32, String, f64)> = Vec::new();
-        if let Some(text) = description.as_deref() {
-            for tn in json::arr(p.at("tokuseiIds")) {
-                let t = json::int(Some(tn));
-                if let Some(def) = if t == 0 { None } else { data.tokusei_full(t)? } {
-                    stale.extend(skill_description::stale_effects(&def, text).into_iter().map(|s| (t, s.id, s.value)));
-                }
-            }
-        }
+        let stale = self.stale_of(sid, p, description.as_deref())?;
         let is_stale = |t: i32, id: Option<&str>, v: f64| id.is_some_and(|i| stale.iter().any(|(st, sid, sv)| *st == t && sid == i && (sv - v).abs() < 1e-9));
         for tn in json::arr(p.at("tokuseiIds")) {
             let t = json::int(Some(tn));
@@ -1057,17 +1081,7 @@ impl Expertise {
                     fx.push(fmt_correct(cc, who) + cond);
                     let pct = correct_is_pct(cid.as_deref().unwrap_or(""), json::int(cc.at("type")));
                     let (label, shown) = shown_stat(cid.as_deref(), json::int(cc.at("type")), v);
-                    sfx.push(obj(json!({
-                        "label": label, "value": shown, "pct": pct, "target": if who.is_empty() { "self" } else { "partner" },
-                        "cond": if cond.is_empty() { "always" } else { "situational" }, "note": trim_cond(cond),
-                    })));
-                    // The party is the character and the partner: a party effect counts for both
-                    if who == "Party's" {
-                        sfx.push(obj(json!({
-                            "label": label, "value": shown, "pct": pct, "target": "self",
-                            "cond": if cond.is_empty() { "always" } else { "situational" }, "note": trim_cond(cond),
-                        })));
-                    }
+                    push_fx(&mut sfx, who, &label, shown, pct, if cond.is_empty() { "always" } else { "situational" }, &trim_cond(cond));
                     if (who.is_empty() || who == "Party's") && cond.is_empty() {
                         if let Some(col) = cid.as_deref().and_then(correct_to_col) {
                             sums.add(col, v);
@@ -1101,6 +1115,7 @@ impl Expertise {
                             _ => tbl,
                         };
                         factor = v / 10f64.powf(prec as f64);
+                        c.used_stats.set(true);
                         v = fmt::round(factor * c.stat_by_tbl.get(&tbl).copied().unwrap_or(0.0), 2);
                     }
                     if typ.as_deref() == Some("SKILL_ADD") {
@@ -1129,9 +1144,7 @@ impl Expertise {
                             sums.add(col, v);
                         }
                     }
-                    sfx.push(obj(json!({
-                        "label": nice, "value": v, "pct": typ.as_deref() != Some("LIMIT_BREAK_MAX"), "target": if who.is_empty() { "self" } else { "partner" }, "cond": "always",
-                    })));
+                    sfx.push(fx_row(&nice, v, typ.as_deref() != Some("LIMIT_BREAK_MAX"), if who.is_empty() { "self" } else { "partner" }, "always", None));
                 }
             } else {
                 let raw = data.raw_tokusei_types(t)?;
@@ -1189,7 +1202,7 @@ impl Expertise {
                             if is_stale(t, cc.id.as_deref(), cc.value) {
                                 continue;
                             }
-                            let (v, how, countable) = scale_value(cc, &c.stat_by_tbl);
+                            let (v, how, countable) = scale_value(cc, c);
                             let cid = cc.id.as_deref().unwrap_or("");
                             let typ = if cc.r#type >= 100 { cc.r#type - 100 } else { cc.r#type };
                             if cid.starts_with("NRA_") && !(3..=5).contains(&typ) {
@@ -1219,17 +1232,7 @@ impl Expertise {
                             // a multiplier the page can't work out goes in the note ("× level"), and the row isn't counted
                             let row_note = if countable { note.clone() } else { [note.as_str(), how.trim()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ") };
                             fx.push(format!("{who2_text}{label} {}{}{}{how}{src}{cond_txt}", sign(shown), n(shown), if pct { "%" } else { "" }));
-                            sfx.push(obj(json!({
-                                "label": label, "value": shown, "pct": pct_fx, "target": if who2.is_empty() { "self" } else { "partner" },
-                                "cond": if sit_c { "situational" } else { "always" }, "note": row_note,
-                            })));
-                            // The party is the character and the partner: a party effect counts for both
-                            if who2 == "Party's" {
-                                sfx.push(obj(json!({
-                                    "label": label, "value": shown, "pct": pct_fx, "target": "self",
-                                    "cond": if sit_c { "situational" } else { "always" }, "note": row_note,
-                                })));
-                            }
+                            push_fx(&mut sfx, who2, &label, shown, pct_fx, if sit_c { "situational" } else { "always" }, &row_note);
                             if (who2.is_empty() || who2 == "Party's") && !sit_c {
                                 if let Some(col) = correct_to_col(cid) {
                                     sums.add(col, v);
@@ -1240,7 +1243,7 @@ impl Expertise {
                             if is_stale(t, a.id.as_deref(), a.value) {
                                 continue;
                             }
-                            let (v, how, countable) = scale_value(a, &c.stat_by_tbl);
+                            let (v, how, countable) = scale_value(a, c);
                             let aid = a.id.as_deref().unwrap_or("");
                             const ACT: [&str; 12] = ["Attack", "Spin", "Rush", "Shot", "Rapid", "Guard", "Counter", "Dodge", "Talk", "Intimidate", "Taunt", "Support"];
                             let nice = match aid {
@@ -1264,10 +1267,7 @@ impl Expertise {
                                     // shown, never counted: nothing says how the server applies it
                                     fx.push(format!("{who2_text}{name} {}{}{src}{cond_txt}", sign(v), n(v)));
                                     let nm_note = if note.is_empty() { stat_labels::UNCOUNTED_NOTE.to_string() } else { format!("{note}; {}", stat_labels::UNCOUNTED_NOTE) };
-                                    sfx.push(obj(json!({
-                                        "label": name, "value": v, "pct": false, "target": if who2.is_empty() { "self" } else { "partner" },
-                                        "cond": "situational", "note": nm_note,
-                                    })));
+                                    sfx.push(fx_row(&name, v, false, if who2.is_empty() { "self" } else { "partner" }, "situational", Some(&nm_note)));
                                     continue;
                                 }
                                 Some(stat_labels::AspectShow::Unknown) if !matches!(aid, "EFFECT_POWER" | "DAMAGE_DEALT" | "SKILL_ADD" | "AFFINITY_CAP_MAX" | "LIMIT_BREAK_MAX") => {
@@ -1297,10 +1297,7 @@ impl Expertise {
                             let row_note = [note.as_str(), act_note.as_str(), how_note].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ");
                             let act_txt = if by_action { format!(" ({act_note})") } else { String::new() };
                             fx.push(format!("{who2_text}{nice} {}{}{}{how}{act_txt}{src}{cond_txt}", sign(v), n(v), if pct { "%" } else { "" }));
-                            sfx.push(obj(json!({
-                                "label": nice, "value": v, "pct": pct, "target": if who2.is_empty() { "self" } else { "partner" },
-                                "cond": if sit { "situational" } else { "always" }, "note": row_note,
-                            })));
+                            sfx.push(fx_row(&nice, v, pct, if who2.is_empty() { "self" } else { "partner" }, if sit { "situational" } else { "always" }, Some(&row_note)));
                             if who2.is_empty() && !sit {
                                 if let Some(col) = aspect_to_col(aid) {
                                     sums.add(col, v);
@@ -1403,7 +1400,7 @@ impl Expertise {
                     None => "from the game's description".to_string(),
                 };
                 fx.push(format!("{label} {}{}{} ({})", sign(l.value), n(l.value), if l.pct { "%" } else { "" }, note.replace("; ", ", ")));
-                sfx.push(obj(json!({ "label": label, "value": l.value, "pct": l.pct, "target": "self", "cond": if situation.is_some() { "situational" } else { "always" }, "note": note })));
+                sfx.push(fx_row(&label, l.value, l.pct, "self", if situation.is_some() { "situational" } else { "always" }, Some(&note)));
                 if situation.is_none() {
                     if let Some(col) = correct_to_col(stat) {
                         sums.add(col, l.value);
@@ -1448,10 +1445,14 @@ impl Expertise {
                         if !dep_on {
                             continue;
                         }
-                        let mut line = obj(json!({
-                            "label": e.label, "value": e.value, "pct": e.pct, "target": if e.partner { "partner" } else { "self" },
-                            "cond": if e.mitama { "situational" } else { "always" }, "note": if e.mitama { "Mitama-fused partner only" } else { "from the game's description" },
-                        }));
+                        let mut line = fx_row(
+                            &e.label,
+                            e.value,
+                            e.pct,
+                            if e.partner { "partner" } else { "self" },
+                            if e.mitama { "situational" } else { "always" },
+                            Some(if e.mitama { "Mitama-fused partner only" } else { "from the game's description" }),
+                        );
                         if let Some((_, name)) = &e.needs {
                             line.insert("toggle".into(), json!(true));
                             line.insert("note".into(), json!(format!("while {name} is on")));
@@ -1500,8 +1501,7 @@ impl Expertise {
         o.insert("toggle_on".into(), json!(is_switch && !toggle));
         o.insert("fx".into(), Value::Array(if toggle { Vec::new() } else { sfx.into_iter().map(Value::Object).collect() }));
         o.insert("counted".into(), json!(!toggle));
-        rows.push(o);
-        Ok(())
+        Ok(Some(o))
     }
 }
 
@@ -1510,9 +1510,40 @@ struct SkillCtx {
     stat_by_tbl: HashMap<i32, f64>,
     active_toggles: HashSet<i32>,
     icons: bool,
+    /// The switches that are on and the stats, as text: what a kept row of a skill (`Expertise::add_skill`) depends on.
+    toggles_key: String,
+    stats_key: String,
+    /// Whether the skill being made used the stats (an effect that scales with one).
+    used_stats: Cell<bool>,
     /// Effects of other skills that need a switch skill on (switch skill id, the line for the switch's own row): filled by
     /// `add_skill`, read when the rows are done (the switch's row says what depends on it).
     enables: RefCell<Vec<(i32, String)>>,
+}
+
+/// A row that adds nothing: every combat column 0.
+fn zeroed(mut row: Row) -> Row {
+    for c in COLS {
+        row.insert(c.into(), json!(0));
+    }
+    row
+}
+
+/// One structured effect of a skill row: label, value, pct, target, cond and, when there is one, note (in that order).
+fn fx_row(label: &str, value: f64, pct: bool, target: &str, cond: &str, note: Option<&str>) -> Row {
+    let mut row = obj(json!({ "label": label, "value": value, "pct": pct, "target": target, "cond": cond }));
+    if let Some(note) = note {
+        row.insert("note".into(), json!(note));
+    }
+    row
+}
+
+/// The structured effect of a tokusei whose target is `who` ("Partner's", "Party's", "Summoner's"; "" = the character). The party
+/// is the character and the partner: a party effect counts for both.
+fn push_fx(sfx: &mut Vec<Row>, who: &str, label: &str, value: f64, pct: bool, cond: &str, note: &str) {
+    sfx.push(fx_row(label, value, pct, if who.is_empty() { "self" } else { "partner" }, cond, Some(note)));
+    if who == "Party's" {
+        sfx.push(fx_row(label, value, pct, "self", cond, Some(note)));
+    }
 }
 
 /// One element's boost cap raised (AFFINITY_CAP_MAX, see ItemEffects.AffinityCapLabel); quiet = the row only
@@ -1530,11 +1561,11 @@ fn add_cap(fx: &mut Vec<String>, sfx: &mut Vec<Row>, element: i32, amount: Optio
     if !quiet {
         fx.push(format!("{who_text}{label} {}{}%{}", sign(m), n(m), if note.is_empty() { String::new() } else { format!(" ({note})") }));
     }
-    sfx.push(obj(json!({ "label": label, "value": m, "pct": true, "target": target, "cond": cond, "note": note })));
+    sfx.push(fx_row(&label, m, true, target, cond, Some(note)));
 }
 
 /// NameOf(id): IMAGINE's own name, else the website's.
-fn name_of(data: &GameData, id: i32) -> Result<Option<String>> {
+pub(super) fn name_of(data: &GameData, id: i32) -> Result<Option<String>> {
     if let Some(d) = data.expertises_client()?.get(&id) {
         return Ok(Some(d.name.clone()));
     }
