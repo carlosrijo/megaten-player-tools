@@ -131,8 +131,8 @@ pub(super) fn obj(v: Value) -> Row {
     }
 }
 
-fn rows_value(rows: &[Row]) -> Value {
-    Value::Array(rows.iter().cloned().map(Value::Object).collect())
+pub(super) fn rows_value(rows: Vec<Row>) -> Value {
+    Value::Array(rows.into_iter().map(Value::Object).collect())
 }
 
 /// `SumFx(fx, rx, cond)`.
@@ -270,8 +270,8 @@ impl DemonOffer {
             "alignment": self.alignment,
             "rate": self.rate,
             "maxRate": self.max_rate,
-            "skills": rows_value(&self.skills),
-            "stats": rows_value(&self.stats),
+            "skills": rows_value(self.skills.clone()),
+            "stats": rows_value(self.stats.clone()),
             "combat": Value::Object(self.combat.iter().map(|(k, v)| (k.clone(), json!(v))).collect()),
         })
     }
@@ -356,7 +356,7 @@ impl Dashboard {
             o.insert("digi_demon".into(), json!(g(DEMON_COLUMN)));
             rows.push(o);
         }
-        json::save(self.store().dash_dir().join("snapshots.json"), &rows_value(&rows))?;
+        json::save(self.store().dash_dir().join("snapshots.json"), &rows_value(rows.clone()))?;
         Ok(rows)
     }
 
@@ -404,7 +404,7 @@ impl Dashboard {
             // "stat" is the label of that line in the tooltip.
             if let Some(d) = &rec.detail {
                 let fuse: Vec<Row> = fuse_fx.fuse_bonus(d)?.into_iter().map(|(stat, boost, max)| obj(json!({ "stat": fuse_stat_label(stat), "bonus": boost, "max": max }))).collect();
-                o.insert("fuse".into(), rows_value(&fuse));
+                o.insert("fuse".into(), rows_value(fuse));
             }
             for (k, v) in contrib(&fx) {
                 o.insert(k.into(), json!(v));
@@ -462,7 +462,7 @@ impl Dashboard {
             }
             gear.push(o);
         }
-        json::save(store.dash_dir().join("gear.json"), &rows_value(&gear))?;
+        json::save(store.dash_dir().join("gear.json"), &rows_value(gear.clone()))?;
         Ok((gear, all))
     }
 
@@ -549,12 +549,12 @@ impl Dashboard {
                 "alignment": data.devil_alignment(demon.r#type)?,
                 "assists": assists, "assist_icons": assist_icons, "assist_lock_icon": lock_icon,
                 "assists_known": s.assists.is_some(), "mitama_boost": s.mitama_boost,
-                "stats": rows_value(&stats),
+                "stats": rows_value(stats),
                 // what it adds to each key stat (page keys), for the Overview while digitalized
                 "combat": Value::Object(combat),
                 "taken_at": s.taken_at, "digitalized_when_taken": s.digitalized_when_taken,
-                "force_stack": force_stack, "equipment": rows_value(&equipment), "force": force, "hp_mp": hpmp,
-                "skills": rows_value(&skills),
+                "force_stack": force_stack, "equipment": rows_value(equipment), "force": force, "hp_mp": hpmp,
+                "skills": rows_value(skills),
                 "notes": r.notes,
             }),
         )
@@ -717,9 +717,9 @@ impl Dashboard {
                     })));
                 }
             }
-            races.push(obj(json!({ "race_id": race, "race": title(&t.race_name(race)), "level": level, "demons": rows_value(&demons) })));
+            races.push(obj(json!({ "race_id": race, "race": title(&t.race_name(race)), "level": level, "demons": rows_value(demons) })));
         }
-        json::save_if_changed(path, &rows_value(&races)) // ~1 MB (icons inside) and nearly always the same
+        json::save_if_changed(path, &rows_value(races)) // ~1 MB (icons inside) and nearly always the same
     }
 
     /// The names the bonus list shows for the worn pieces: tooltip name (with tarot / soul words) -> plain item name.
@@ -813,7 +813,7 @@ impl Dashboard {
             parts.extend(self.summoner_parts(partner, boost)?);
         }
         let sorted = self.bonus_rows(&mut parts, Some(&mut icons))?;
-        json::save(store.dash_dir().join("bonuses.json"), &rows_value(&sorted))?;
+        json::save(store.dash_dir().join("bonuses.json"), &rows_value(sorted.clone()))?;
         let icons_json: serde_json::Map<String, Value> = icons.iter().filter_map(|(k, v)| v.as_ref().map(|v| (k.clone(), json!(v)))).collect();
         json::save(store.dash_dir().join("icons.json"), &Value::Object(icons_json))?;
         Ok(sorted)
@@ -1206,7 +1206,7 @@ impl Dashboard {
                 "gear": fmt::round(gear_a, 2), "gear_digi": fmt::round(gear_d, 2), "expertise": fmt::round(exp_a, 2), "demon": fmt::round(demon_d, 2),
                 "total": if counted { json!(fmt::round(gear_a + exp_a + summoned_a + stats_a, 2)) } else { Value::Null },
                 "total_digi": if counted { json!(fmt::round(gear_d + exp_a + demon_d + stats_d, 2)) } else { Value::Null },
-                "from": from_text, "parts": rows_value(&parts),
+                "from": from_text, "parts": rows_value(parts),
             }));
             if has_stats {
                 // what VIT/INT and SPD take off (in "total" and "total_digi", each with the stats of its mode)

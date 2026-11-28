@@ -55,7 +55,7 @@ use crate::game::{DemonRecord, SetRecord, WornItem};
 use crate::text::{eq_ic, ic_key};
 use crate::{Result, user_error};
 
-use super::dashboard::{Dashboard, Part, fuse_stat_label, obj};
+use super::dashboard::{Dashboard, Part, fuse_stat_label, obj, rows_value};
 use super::digitalize_demon::{self, DigitalizeSave};
 use super::expertise::{Expertise, name_of};
 use super::gear_db;
@@ -69,10 +69,6 @@ pub const PLAN_KEY: &str = "plan:";
 /// `Simulator.ToJson(o)`: compact JSON, relaxed escaping.
 pub fn to_json(o: &Value) -> String {
     json::serialize(o, Escape::Relaxed, false)
-}
-
-fn rows_value(rows: Vec<Row>) -> Value {
-    Value::Array(rows.into_iter().map(Value::Object).collect())
 }
 
 /// The page's keys for the 12 stats, in the reading's order (ClientReader.StatNames).
