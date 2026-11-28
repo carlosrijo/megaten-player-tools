@@ -1054,7 +1054,7 @@ impl Dashboard {
             for p in &list {
                 let mut src = p.from.clone();
                 let mut tag = String::new();
-                if let Some(m) = rx::m(&p.from, r"^(.*) \((appearance|tarot|soul|mod)\)$") {
+                if let Some(m) = p.from.ends_with(')').then(|| rx::m(&p.from, r"^(.*) \((appearance|tarot|soul|mod)\)$")).flatten() {
                     src = m[1].to_string();
                     tag = m[2].to_string();
                 }
@@ -1080,12 +1080,12 @@ impl Dashboard {
                 } else {
                     "item".into()
                 };
-                let src = rx::rep(&src, "^(Fusion set|Set): ", "");
+                let src = if src.contains(": ") { rx::rep(&src, "^(Fusion set|Set): ", "") } else { src };
                 // A set's label ends in its internal number, "(set 1792)": it tells the sets apart for the page (which worn
                 // set a bonus belongs to, "set_key") but is not a name, so the shown source is the name alone.
-                let (src, set_key) = match rx::m(&src, r"^(.*) \((fusion set|set) (\d+)\)$") {
-                    Some(m) if kind == "set" || kind == "fusion set" => (m[1].to_string(), Some(format!("{}:{}", &m[2], &m[3]))),
-                    _ => (src, None),
+                let (src, set_key) = match (kind == "set" || kind == "fusion set").then(|| rx::m(&src, r"^(.*) \((fusion set|set) (\d+)\)$")).flatten() {
+                    Some(m) => (m[1].to_string(), Some(format!("{}:{}", &m[2], &m[3]))),
+                    None => (src, None),
                 };
                 // Its icon, as a key into icons.json: the skill's own, else the demon's picture for what the demon itself gives.
                 let mut icon: Option<String> = None;

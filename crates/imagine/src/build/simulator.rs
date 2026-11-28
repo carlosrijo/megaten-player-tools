@@ -1077,10 +1077,7 @@ impl Simulator {
                 break;
             }
         }
-        let mut build_points = Row::new();
-        for (k, v) in &b.points {
-            build_points.insert(k.to_string(), json!(v));
-        }
+        let build_points: Row = b.points.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
         let result = self.result(&b, &build)?;
         let out = obj(json!({
             "meta": {
@@ -1257,11 +1254,7 @@ impl Simulator {
             .collect();
         let mut ids: Vec<i32> = self.data().expertises_client()?.values().filter(|d| !d.is_chain && d.max_class > 0).map(|d| d.id).collect();
         ids.sort_unstable();
-        let mut points = Row::new();
-        for id in ids {
-            let pts = shared.points.iter().find(|p| p.0 == id).map_or(0, |p| p.1);
-            points.insert(id.to_string(), json!(pts));
-        }
+        let points: Row = ids.into_iter().map(|id| (id.to_string(), json!(shared.points.iter().find(|p| p.0 == id).map_or(0, |p| p.1)))).collect();
         Ok(to_json(&json!({ "build": {
             "slots": slots, "points": points, "cap": shared.cap,
             "level": shared.level, "alignment": share_code::ALIGNMENTS[shared.alignment],
