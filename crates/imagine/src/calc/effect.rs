@@ -54,6 +54,11 @@ impl Default for Effect {
 }
 
 impl Effect {
+    /// A line whose server data is missing: shown as it is, not understood ("unparsed"), not counted.
+    pub fn missing(label: &str, source: &str, item: &str) -> Effect {
+        Effect { label: label.into(), cond: "unparsed".into(), source: source.into(), item: item.into(), missing_data: true, ..Default::default() }
+    }
+
     /// "always" and "digitalized" effects are counted in the totals.
     pub fn counted(&self) -> bool {
         self.cond == "always" || self.cond == "digitalized"

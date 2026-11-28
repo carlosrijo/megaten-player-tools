@@ -904,7 +904,7 @@ impl Expertise {
         // learned clan skills 7001-7024, already counted above; titles give nothing.
         let (quest_count, book_count, book_v2) = store.counts()?;
         let state = ProgressState { quest_bonus_count: quest_count, compendium_count: book_count, has_compendium_v2: book_v2, ..Default::default() };
-        let extras = character_extras::compute(data, None, Some(&state), false)?;
+        let extras = character_extras::compute(data, Some(&state))?;
         let mut extra_idx = 0;
         // GroupBy (Source, Item): first-appearance order
         let mut groups: Vec<((String, String), Vec<&crate::calc::effect::Effect>)> = Vec::new();

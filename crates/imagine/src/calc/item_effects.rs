@@ -304,14 +304,7 @@ impl ItemEffects {
         // Stats: the basic-effect item's correct table
         let basic = if w.basic > 0 { w.basic } else { w.id };
         match data.item_correct(basic)? {
-            None => fx.push(Effect {
-                label: format!("Stats of item {basic} (not in the item list)"),
-                cond: "unparsed".into(),
-                source: "item".into(),
-                item: item_name.into(),
-                missing_data: true,
-                ..Default::default()
-            }),
+            None => fx.push(Effect::missing(&format!("Stats of item {basic} (not in the item list)"), "item", item_name)),
             Some(correct) => {
                 for c in correct {
                     fx.push(self.correct_effect(&TokValue::new(c.id.as_deref(), c.r#type, c.value, "NONE", 0), "always", "", "self", "item", item_name, 0));
@@ -334,14 +327,7 @@ impl ItemEffects {
         // Special effects
         let special = if w.special > 0 { w.special } else { w.id };
         if !data.items()?.contains_key(&special) {
-            fx.push(Effect {
-                label: format!("Special effects of item {special} (not in the item list)"),
-                cond: "unparsed".into(),
-                source: "characteristic".into(),
-                item: item_name.into(),
-                missing_data: true,
-                ..Default::default()
-            });
+            fx.push(Effect::missing(&format!("Special effects of item {special} (not in the item list)"), "characteristic", item_name));
         }
         for t in data.sitem_tokusei(special)? {
             fx.extend(self.tokusei(t, "characteristic", item_name)?);
@@ -356,14 +342,7 @@ impl ItemEffects {
             }
             let t = data.mod_tokusei(weapon, data.item_sub_category(w.id)?, equip_type, m)?;
             if t == 0 {
-                fx.push(Effect {
-                    label: format!("Modification effect {m} (not in the mod tables)"),
-                    cond: "unparsed".into(),
-                    source: "mod".into(),
-                    item: item_name.into(),
-                    missing_data: true,
-                    ..Default::default()
-                });
+                fx.push(Effect::missing(&format!("Modification effect {m} (not in the mod tables)"), "mod", item_name));
             } else {
                 fx.extend(self.tokusei(t, "mod", item_name)?);
             }
@@ -383,14 +362,7 @@ impl ItemEffects {
         let mut fx = Vec::new();
         let src = if is_tarot { "tarot" } else { "soul" };
         let Some(side) = self.data.enchant_effect(id, is_tarot)? else {
-            fx.push(Effect {
-                label: format!("{src} enchant {id} (not in the enchant list)"),
-                cond: "unparsed".into(),
-                source: src.into(),
-                item: item_name.into(),
-                missing_data: true,
-                ..Default::default()
-            });
+            fx.push(Effect::missing(&format!("{src} enchant {id} (not in the enchant list)"), src, item_name));
             return Ok(fx);
         };
         for &t in &side.tokusei {
@@ -584,15 +556,7 @@ impl ItemEffects {
     pub fn tokusei(&self, tid: i32, source: &str, item: &str) -> Result<Vec<Effect>> {
         let mut output = Vec::new();
         let Some(d) = self.data.tokusei_full(tid)? else {
-            output.push(Effect {
-                label: format!("Unknown effect (tokusei {tid})"),
-                cond: "unparsed".into(),
-                source: source.into(),
-                item: item.into(),
-                tokusei: tid,
-                missing_data: true,
-                ..Default::default()
-            });
+            output.push(Effect { tokusei: tid, ..Effect::missing(&format!("Unknown effect (tokusei {tid})"), source, item) });
             return Ok(output);
         };
         let target = if matches!(d.target.as_str(), "PARTNER" | "PARTY" | "SUMMONER") { "partner" } else { "self" };

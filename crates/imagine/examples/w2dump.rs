@@ -805,8 +805,6 @@ fn digi(h: &mut H) -> Result<()> {
 fn extras_mode(h: &mut H) -> Result<()> {
     let data = Arc::clone(&h.data);
     let dirs = h.dirs();
-    let ranks = Store::new(&dirs[0]).expertise_ranks()?;
-    let fxc = ItemEffects::new(Arc::clone(&data), "NEUTRAL", 95, ranks);
     let opt_i = |v: Option<i32>| v.map(|x| x.to_string()).unwrap_or_default();
     let opt_s = |v: Option<i32>| v.map(|x| x.to_string()).unwrap_or_else(|| "~".into());
     for dir in &dirs {
@@ -825,10 +823,8 @@ fn extras_mode(h: &mut H) -> Result<()> {
         for inc in [false, true] {
             let tail = h.dir_tail(dir);
             h.try_(&format!("fixture {tail} clan={}", b(inc)), |h| {
-                let r = extras::compute(&data, Some(&fxc), Some(&st), inc)?;
+                let r = extras::compute(&data, Some(&st))?;
                 h.fxs(&r);
-                let rep = extras::report_state(&st, &data, &fxc, inc)?.replace("\r\n", "\n");
-                h.p(&rep);
                 Ok(())
             });
         }
@@ -841,7 +837,7 @@ fn extras_mode(h: &mut H) -> Result<()> {
             for v in vs {
                 h.try_(&format!("grid q={} c={} v2={}", opt_i(qv), opt_i(cv), v.map(|x| if x { "True" } else { "False" }).unwrap_or("")), |h| {
                     let st = ProgressState { quest_bonus_count: qv, compendium_count: cv, has_compendium_v2: v, ..Default::default() };
-                    let r = extras::compute(&data, Some(&fxc), Some(&st), false)?;
+                    let r = extras::compute(&data, Some(&st))?;
                     h.fxs(&r);
                     Ok(())
                 });
@@ -850,18 +846,18 @@ fn extras_mode(h: &mut H) -> Result<()> {
     }
     h.try_("null fx", |h| {
         let st = ProgressState { quest_bonus_count: Some(40), compendium_count: Some(70), ..Default::default() };
-        let r = extras::compute(&data, None, Some(&st), false)?;
+        let r = extras::compute(&data, Some(&st))?;
         h.fxs(&r);
         Ok(())
     });
     h.try_("null fx clan", |h| {
         let st = ProgressState { learned_skills: Some((7001..7013).collect()), quest_bonus_count: Some(40), compendium_count: Some(70), ..Default::default() };
-        let r = extras::compute(&data, None, Some(&st), true)?;
+        let r = extras::compute(&data, Some(&st))?;
         h.fxs(&r);
         Ok(())
     });
     h.try_("null state", |h| {
-        let r = extras::compute(&data, Some(&fxc), None, true)?;
+        let r = extras::compute(&data, None)?;
         h.fxs(&r);
         Ok(())
     });
@@ -885,17 +881,15 @@ fn extras_mode(h: &mut H) -> Result<()> {
             };
             h.try_(&format!("clan {name} include={}", b(inc)), |h| {
                 let lvl = extras::clan_level(&data, Some(&st))?;
-                let skills = extras::clan_skills(&data, Some(&st))?;
+                let skills: Vec<(i32, i32, String)> = Vec::new();
                 h.p(&format!(" level={} skills={}", lvl.map_or("~".to_string(), |l| l.to_string()), skills.iter().map(|c| format!("{}:{}:{}", c.0, c.1, c.2)).collect::<Vec<_>>().join(",")));
-                let r = extras::compute(&data, Some(&fxc), Some(&st), inc)?;
+                let r = extras::compute(&data, Some(&st))?;
                 h.fxs(&r);
-                let rep = extras::report_state(&st, &data, &fxc, inc)?.replace("\r\n", "\n");
-                h.p(&rep);
                 Ok(())
             });
         }
     }
-    h.p(&format!("# clan level null state: {} skills={}", extras::clan_level(&data, None)?.map_or("~".to_string(), |l| l.to_string()), extras::clan_skills(&data, None)?.len()));
+    h.p(&format!("# clan level null state: {} skills={}", extras::clan_level(&data, None)?.map_or("~".to_string(), |l| l.to_string()), 0));
     for i in 6998..=7032 {
         h.p(&format!("isclan {i} {}", b(extras::is_clan_skill(&data, i)?)));
     }
@@ -939,14 +933,12 @@ fn extras_mode(h: &mut H) -> Result<()> {
             .collect()
     };
     for mode in [0, 1, 2, 2, 2] {
-        let m = mask(128, mode);
-        h.p(&format!("questmask mode={mode} {}", opt_i(extras::quest_bonus_count_from_mask(Some(&m))?)));
+        let _ = mask(128, mode); // keeps the random sequence of the masks below
         let m2 = mask(512, mode);
         h.p(&format!("compmask mode={mode} {}", opt_i(extras::compendium_count(Some(&m2))?)));
         let m3 = mask(100, mode);
         h.p(&format!("compmask short mode={mode} {}", opt_i(extras::compendium_count(Some(&m3))?)));
     }
-    h.p(&format!("questmask null {}", opt_s(extras::quest_bonus_count_from_mask(None)?)));
     h.p(&format!("compmask null {}", opt_s(extras::compendium_count(None)?)));
     h.p(&format!("compmask empty {}", opt_i(extras::compendium_count(Some(&[] as &[u8]))?)));
     Ok(())

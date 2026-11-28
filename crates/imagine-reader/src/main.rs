@@ -916,7 +916,7 @@ fn extras(opts: &HashMap<String, String>, t: &Target, pipe: &Pipeline) -> Result
         }
     ));
     let state = ProgressState { quest_bonus_count: quests, compendium_count: book, has_compendium_v2: book_v2, ..Default::default() };
-    for e in character_extras::compute(data, None, Some(&state), false)? {
+    for e in character_extras::compute(data, Some(&state))? {
         console::write_line(&format!(
             "  {:<60} {}{}{}{}",
             e.item,

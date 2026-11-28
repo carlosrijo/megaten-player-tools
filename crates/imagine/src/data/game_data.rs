@@ -303,6 +303,11 @@ pub fn reference_lines(name: &str) -> Result<Option<Vec<String>>> {
     }
 }
 
+/// A reference\ table as rows: its lines split on tabs, leaving out empty lines and `#` comments. None: no such file.
+pub fn reference_rows(name: &str) -> Result<Option<Vec<Vec<String>>>> {
+    Ok(reference_lines(name)?.map(|lines| lines.iter().filter(|l| !l.is_empty() && !l.starts_with('#')).map(|l| l.split('\t').map(str::to_string).collect()).collect()))
+}
+
 /// The client's decoded enchant table (reference\enchants-game.tsv), found next to the program or up from it.
 pub fn game_enchant_table() -> Option<ReferenceFile> {
     reference_file("enchants-game.tsv")
