@@ -783,8 +783,9 @@ pub struct GameData {
     weapon_mods: OnceLock<IndexMap<i32, WeaponMod>>,
     enchant_sides: OnceLock<IndexMap<(i32, bool), EnchantSide>>,
     devil_icon_files: OnceLock<HashMap<i32, (String, String)>>,
-    devil_icons: OnceLock<Map<String, Value>>,
-    devil_lnc: OnceLock<Map<String, Value>>,
+    enchants_json: OnceLock<Value>,
+    skills_json: OnceLock<Value>,
+    devils_json: OnceLock<Value>,
     demons: OnceLock<DemonTables>,
     client_tok_text: OnceLock<HashMap<i32, String>>,
     client_tok: OnceLock<HashMap<i32, Arc<TokuseiDef>>>,
@@ -828,6 +829,21 @@ impl GameData {
         }
     }
 
+    /// wiki/enchants.json, read once for the three tables made from it.
+    fn enchants_json(&self) -> Result<&Value> {
+        once(&self.enchants_json, || self.load_content_json(&["wiki", "enchants.json"], json!({ "enchants": {} })))
+    }
+
+    /// wiki/skills.json, read once for the icon and name tables.
+    fn skills_json(&self) -> Result<&Value> {
+        once(&self.skills_json, || self.load_content_json(&["wiki", "skills.json"], json!({ "skills": [] })))
+    }
+
+    /// armory/devils.json, read once for the icons and alignments.
+    fn devils_json(&self) -> Result<&Value> {
+        once(&self.devils_json, || self.load_content_json(&["armory", "devils.json"], json!({})))
+    }
+
     /// The same data without the sealed data: what is committed (the repo's app\ui\gear-db.json).
     pub fn without_sealed_data(mut self) -> GameData {
         self.no_sealed = true;
@@ -852,7 +868,7 @@ impl GameData {
 
     /// MITAMA_SET_BOOST (constants.xml): the skill that upgrades Mitama set bonuses; 0 when unknown.
     pub fn mitama_set_boost_skill(&self) -> Result<i32> {
-        Ok(self.server_constant("MITAMA_SET_BOOST")?.and_then(|v| crate::fmt::parse_i32(&v)).unwrap_or(0))
+        Ok(self.server_constant("MITAMA_SET_BOOST")?.and_then(crate::fmt::parse_i32).unwrap_or(0))
     }
 
     /// The game's description of a demon trait that has no effect data (reference\traits-unresolved.tsv,
@@ -875,7 +891,7 @@ impl GameData {
     /// A constant from the local server's config\constants.xml (data\config.json "serverConstants"), e.g.
     /// DIGITALIZE_STAT_RATES = "10,30", MITAMA_SET_BOOST = "5133" (the bundled copy when that file is missing);
     /// `None` when the constant is missing.
-    pub fn server_constant(&self, name: &str) -> Result<Option<String>> {
+    pub fn server_constant(&self, name: &str) -> Result<Option<&str>> {
         let c = once(&self.constants, || {
             let mut m = HashMap::new();
             if let Some(text) = server_constants_text()? {
@@ -888,7 +904,7 @@ impl GameData {
             }
             Ok(m)
         })?;
-        Ok(c.get(name).cloned())
+        Ok(c.get(name).map(String::as_str))
     }
 
     // ---------- items ----------
@@ -904,10 +920,12 @@ impl GameData {
 
     fn items_data(&self) -> Result<&ItemsData> {
         once(&self.items, || {
-            let root = self.load_content_json(&["wiki", "items.json"], json!({ "items": [] }))?;
+            let mut root = self.load_content_json(&["wiki", "items.json"], json!({ "items": [] }))?;
             let mut items: IndexMap<i32, Value> = IndexMap::new();
-            for i in json::arr(root.at("items")) {
-                items.entry(json::int(i.at("id"))).or_insert_with(|| i.clone());
+            if let Some(Value::Array(list)) = root.get_mut("items").map(Value::take) {
+                for i in list.into_iter().filter(|i| !i.is_null()) {
+                    items.entry(json::int(i.at("id"))).or_insert(i);
+                }
             }
             let mut subcats_game = HashMap::new();
             let mut fuse_game = HashMap::new();
@@ -1023,21 +1041,21 @@ impl GameData {
     pub fn tokusei(&self) -> Result<&Value> {
         once(&self.tokusei, || {
             let root = self.load_content_json(&["armory", "tokusei-effects.json"], json!({ "tokusei": {} }))?;
-            take_object(root, "tokusei")
+            take_map(root, "tokusei").map(Value::Object)
         })
     }
 
     pub fn expertises(&self) -> Result<&Value> {
         once(&self.expertises, || {
             let root = self.load_content_json(&["armory", "expertises.json"], json!({ "expertises": {} }))?;
-            take_object(root, "expertises")
+            take_map(root, "expertises").map(Value::Object)
         })
     }
 
     pub fn rank_skills(&self) -> Result<&Value> {
         once(&self.rank_skills, || {
             let root = self.load_content_json(&["armory", "expertise-rank-skills.json"], json!({ "expertises": {} }))?;
-            take_object(root, "expertises")
+            take_map(root, "expertises").map(Value::Object)
         })
     }
 
@@ -1064,10 +1082,8 @@ impl GameData {
                 res.insert(r[0].to_string(), json!({ "id": id, "mainCategory": main, "correctTbl": ct, "tokuseiIds": tok, "source": "server" }));
             }
             let root = self.load_content_json(&["armory", "passive-skills.json"], json!({ "skills": {} }))?;
-            for (k, v) in json::as_object(root.at("skills"))? {
-                if !res.contains_key(k) {
-                    res.insert(k.clone(), v.clone());
-                }
+            for (k, v) in take_map(root, "skills")? {
+                res.entry(k).or_insert(v);
             }
             Ok(res)
         })
@@ -1237,14 +1253,9 @@ impl GameData {
     /// IMAGINE-only skills (Quickdraw) and has no icon for many others (Sympathy skills, Gun Mastery).
     pub fn skill_icon_asset(&self, skill_id: i32) -> Result<Option<String>> {
         let icons = once(&self.skill_icons, || {
-            let root = self.load_content_json(&["wiki", "skills.json"], json!({ "skills": [] }))?;
             let mut res: HashMap<i32, Option<String>> = HashMap::new();
-            let mut seen = HashSet::new();
-            for s in json::arr(root.at("skills")) {
-                let id = json::int(s.at("id"));
-                if seen.insert(id) {
-                    res.insert(id, json::str(s.at("iconAsset")));
-                }
+            for s in json::arr(self.skills_json()?.at("skills")) {
+                res.entry(json::int(s.at("id"))).or_insert_with(|| json::str(s.at("iconAsset")));
             }
             for r in reference_tsv("skill-icons.tsv")?.rows() {
                 if r.len() >= 3 {
@@ -1267,9 +1278,8 @@ impl GameData {
     /// shifted onto other skills (Rush Up shows as "Critical Up 3").
     pub fn skill_names(&self) -> Result<&IndexMap<i32, Option<String>>> {
         once(&self.skill_names, || {
-            let root = self.load_content_json(&["wiki", "skills.json"], json!({ "skills": [] }))?;
             let mut res: IndexMap<i32, Option<String>> = IndexMap::new();
-            for s in json::arr(root.at("skills")) {
+            for s in json::arr(self.skills_json()?.at("skills")) {
                 res.entry(json::int(s.at("id"))).or_insert_with(|| json::str(s.at("name")));
             }
             for (id, n) in &self.rank_data()?.client_skill_names {
@@ -1359,9 +1369,8 @@ impl GameData {
 
     pub fn enchants(&self) -> Result<&IndexMap<i32, Enchant>> {
         once(&self.enchants, || {
-            let root = self.load_content_json(&["wiki", "enchants.json"], json!({ "enchants": {} }))?;
             let mut res: IndexMap<i32, Enchant> = IndexMap::new();
-            for (_, v) in json::as_object(root.at("enchants"))? {
+            for (_, v) in json::as_object(self.enchants_json()?.at("enchants"))? {
                 if v.is_null() {
                     continue;
                 }
@@ -1399,9 +1408,8 @@ impl GameData {
     /// Today those are the Tarot Card and the Soul Stone. 0 when unknown.
     pub fn fusion_icon_items(&self) -> Result<(i32, i32)> {
         Ok(*once(&self.fusion_icon_items, || {
-            let root = self.load_content_json(&["wiki", "enchants.json"], json!({ "enchants": {} }))?;
             let mut src: Vec<(i32, i32, i32)> = Vec::new(); // (usage, item, icon key)
-            for (_, v) in json::as_object(root.at("enchants"))? {
+            for (_, v) in json::as_object(self.enchants_json()?.at("enchants"))? {
                 if v.is_null() {
                     continue;
                 }
@@ -1552,7 +1560,7 @@ impl GameData {
                 Ok(SItemSource::Game(m))
             } else {
                 let root = self.load_content_json(&["armory", "sitem-tokusei.json"], json!({ "items": {} }))?;
-                Ok(SItemSource::Website(json::as_object(root.at("items"))?.clone()))
+                Ok(SItemSource::Website(take_map(root, "items")?))
             }
         })?;
         Ok(match src {
@@ -1604,14 +1612,7 @@ impl GameData {
         let hit = match files.get(&r#type) {
             Some(h) => Some(h.clone()),
             None => {
-                let icons = once(&self.devil_icons, || {
-                    let root = self.load_content_json(&["armory", "devils.json"], json!({}))?;
-                    Ok(match root.at("iconAssets") {
-                        Some(Value::Object(m)) => m.clone(),
-                        _ => Map::new(),
-                    })
-                })?;
-                json::str(icons.get(&r#type.to_string())).map(|n| (n, "tga".to_string()))
+                json::str(self.devils_json()?.at("iconAssets").at(&r#type.to_string())).map(|n| (n, "tga".to_string()))
             }
         };
         // it becomes a file name
@@ -1621,14 +1622,7 @@ impl GameData {
     /// A demon type's alignment: LAW, NEUTRAL or CHAOS from its LNC points in devils.json (server rule
     /// ActiveEntityState::CalculateLNCType: 5000 or more is Chaos, -5000 or less is Law); `None` if unknown.
     pub fn devil_alignment(&self, r#type: i32) -> Result<Option<&'static str>> {
-        let lncs = once(&self.devil_lnc, || {
-            let root = self.load_content_json(&["armory", "devils.json"], json!({}))?;
-            Ok(match root.at("lncs") {
-                Some(Value::Object(m)) => m.clone(),
-                _ => Map::new(),
-            })
-        })?;
-        let Some(n) = lncs.get(&r#type.to_string()).filter(|v| !v.is_null()) else { return Ok(None) };
+        let Some(n) = self.devils_json()?.at("lncs").at(&r#type.to_string()) else { return Ok(None) };
         let lnc = json::int(Some(n));
         Ok(Some(if lnc >= 5000 {
             "CHAOS"
@@ -1695,8 +1689,7 @@ impl GameData {
                     },
                 );
             }
-            let root = self.load_content_json(&["wiki", "enchants.json"], json!({ "enchants": {} }))?;
-            for (_, v) in json::as_object(root.at("enchants"))? {
+            for (_, v) in json::as_object(self.enchants_json()?.at("enchants"))? {
                 if v.is_null() {
                     continue;
                 }
@@ -1908,9 +1901,9 @@ impl GameData {
 }
 
 /// `root[key].AsObject()`, taking the object out of the parsed file (an error when it is missing or not an object).
-fn take_object(mut root: Value, key: &str) -> Result<Value> {
+fn take_map(mut root: Value, key: &str) -> Result<Map<String, Value>> {
     match root.get_mut(key).map(Value::take) {
-        Some(v @ Value::Object(_)) => Ok(v),
+        Some(Value::Object(m)) => Ok(m),
         _ => Err(anyhow::anyhow!("The node must be of type 'JsonObject'.")),
     }
 }
