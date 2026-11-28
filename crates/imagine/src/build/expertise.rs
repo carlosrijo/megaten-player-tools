@@ -1016,7 +1016,8 @@ impl Expertise {
         let row = self.skill_row(c, sid, row_id, group_name, rank_text)?;
         if !c.icons {
             let mut memo = self.skills.lock().expect("skill rows");
-            if memo.len() >= 8192 {
+            // a ceiling, so a long session doesn't keep growing (1,024 holds a character's skills many times over)
+            if memo.len() >= 1024 {
                 memo.clear();
             }
             memo.insert(if c.used_stats.get() { from_stats } else { from }, Arc::new((row.clone(), c.enables.borrow()[before..].to_vec())));

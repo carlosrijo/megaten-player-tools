@@ -844,7 +844,12 @@ impl Simulator {
             Err(e) => return Err(e),
         };
         if let Some(uri) = &found {
-            lock(&self.pictures).insert(id, uri.clone());
+            let mut pictures = lock(&self.pictures);
+            // a ceiling, so browsing every catalog in a long session doesn't keep them all
+            if pictures.len() >= 1024 {
+                pictures.clear();
+            }
+            pictures.insert(id, uri.clone());
         }
         Ok(found)
     }

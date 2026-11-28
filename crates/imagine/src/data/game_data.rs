@@ -790,9 +790,10 @@ pub struct GameData {
     weapon_mods: OnceLock<IndexMap<i32, WeaponMod>>,
     enchant_sides: OnceLock<IndexMap<(i32, bool), EnchantSide>>,
     devil_icon_files: OnceLock<HashMap<i32, (String, String)>>,
-    enchants_json: OnceLock<Value>,
-    skills_json: OnceLock<Value>,
-    devils_json: OnceLock<Value>,
+    /// wiki/skills.json, only (id, name, iconAsset) of each skill: the whole file is big (5 MB in the website's own copy)
+    web_skills: OnceLock<Vec<(i32, Option<String>, Option<String>)>>,
+    /// armory/devils.json, only its "iconAssets" and "lncs" objects (the file is 4 MB in the website's own copy)
+    web_devils: OnceLock<(Value, Value)>,
     demons: OnceLock<DemonTables>,
     client_tok_text: OnceLock<HashMap<i32, String>>,
     client_tok: OnceLock<HashMap<i32, Arc<TokuseiDef>>>,
@@ -836,20 +837,30 @@ impl GameData {
         }
     }
 
-    /// The enchants of wiki/enchants.json, which three tables are made from: the file is read once.
-    fn website_enchants(&self) -> Result<impl Iterator<Item = &Value>> {
-        let root = once(&self.enchants_json, || self.load_content_json(&["wiki", "enchants.json"], json!({ "enchants": {} })))?;
-        json::object_values(root.at("enchants"))
+    /// wiki/enchants.json, which three tables are made from (each once): read by each of them and not kept, since the
+    /// tables hold what they need.
+    fn website_enchants(&self) -> Result<Value> {
+        self.load_content_json(&["wiki", "enchants.json"], json!({ "enchants": {} }))
     }
 
-    /// wiki/skills.json, read once for the icon and name tables.
-    fn skills_json(&self) -> Result<&Value> {
-        once(&self.skills_json, || self.load_content_json(&["wiki", "skills.json"], json!({ "skills": [] })))
+    /// wiki/skills.json's (id, name, iconAsset) per skill, in the file's order: read once for the icon and name tables,
+    /// keeping only what they use.
+    fn web_skills(&self) -> Result<&[(i32, Option<String>, Option<String>)]> {
+        let list = once(&self.web_skills, || {
+            let root = self.load_content_json(&["wiki", "skills.json"], json!({ "skills": [] }))?;
+            Ok(json::arr(root.at("skills")).map(|s| (json::int(s.at("id")), json::str(s.at("name")), json::str(s.at("iconAsset")))).collect())
+        })?;
+        Ok(list)
     }
 
-    /// armory/devils.json, read once for the icons and alignments.
-    fn devils_json(&self) -> Result<&Value> {
-        once(&self.devils_json, || self.load_content_json(&["armory", "devils.json"], json!({})))
+    /// armory/devils.json's "iconAssets" and "lncs" (Null when missing): read once for the icons and alignments,
+    /// keeping only those two.
+    fn web_devils(&self) -> Result<&(Value, Value)> {
+        once(&self.web_devils, || {
+            let mut root = self.load_content_json(&["armory", "devils.json"], json!({}))?;
+            let mut take = |k: &str| root.get_mut(k).map(Value::take).unwrap_or(Value::Null);
+            Ok((take("iconAssets"), take("lncs")))
+        })
     }
 
     /// The object `key` of the website file armory/`file`, read once into `cell`.
@@ -1227,8 +1238,8 @@ impl GameData {
     pub fn skill_icon_asset(&self, skill_id: i32) -> Result<Option<String>> {
         let icons = once(&self.skill_icons, || {
             let mut res: HashMap<i32, Option<String>> = HashMap::new();
-            for s in json::arr(self.skills_json()?.at("skills")) {
-                res.entry(json::int(s.at("id"))).or_insert_with(|| json::str(s.at("iconAsset")));
+            for (id, _, icon) in self.web_skills()? {
+                res.entry(*id).or_insert_with(|| icon.clone());
             }
             for r in reference_tsv("skill-icons.tsv")?.rows() {
                 if r.len() >= 3 {
@@ -1252,8 +1263,8 @@ impl GameData {
     pub fn skill_names(&self) -> Result<&IndexMap<i32, Option<String>>> {
         once(&self.skill_names, || {
             let mut res: IndexMap<i32, Option<String>> = IndexMap::new();
-            for s in json::arr(self.skills_json()?.at("skills")) {
-                res.entry(json::int(s.at("id"))).or_insert_with(|| json::str(s.at("name")));
+            for (id, name, _) in self.web_skills()? {
+                res.entry(*id).or_insert_with(|| name.clone());
             }
             for (id, n) in &self.rank_data()?.client_skill_names {
                 res.insert(*id, Some(n.clone())); // the client's own name wins (the game shows it; the website's can differ)
@@ -1343,7 +1354,7 @@ impl GameData {
     pub fn enchants(&self) -> Result<&IndexMap<i32, Enchant>> {
         once(&self.enchants, || {
             let mut res: IndexMap<i32, Enchant> = IndexMap::new();
-            for v in self.website_enchants()? {
+            for v in json::object_values(self.website_enchants()?.at("enchants"))? {
                 let e = Enchant {
                     id: json::int(v.at("id")),
                     crystal: json::str(v.at("sourceName")),
@@ -1376,7 +1387,7 @@ impl GameData {
     pub fn fusion_icon_items(&self) -> Result<(i32, i32)> {
         Ok(*once(&self.fusion_icon_items, || {
             let mut src: Vec<(i32, i32, i32)> = Vec::new(); // (usage, item, icon key)
-            for v in self.website_enchants()? {
+            for v in json::object_values(self.website_enchants()?.at("enchants"))? {
                 let (usage, item) = (json::int(v.at("usage")), json::int(v.at("crystalItemId")));
                 if item > 0 {
                     let key = self.item_icon(item)?.0;
@@ -1576,7 +1587,7 @@ impl GameData {
         let hit = match files.get(&r#type) {
             Some(h) => Some(h.clone()),
             None => {
-                json::str(self.devils_json()?.at("iconAssets").at(&r#type.to_string())).map(|n| (n, "tga".to_string()))
+                json::str(self.web_devils()?.0.at(&r#type.to_string())).map(|n| (n, "tga".to_string()))
             }
         };
         // it becomes a file name
@@ -1586,7 +1597,7 @@ impl GameData {
     /// A demon type's alignment: LAW, NEUTRAL or CHAOS from its LNC points in devils.json (server rule
     /// ActiveEntityState::CalculateLNCType: 5000 or more is Chaos, -5000 or less is Law); `None` if unknown.
     pub fn devil_alignment(&self, r#type: i32) -> Result<Option<&'static str>> {
-        let Some(n) = self.devils_json()?.at("lncs").at(&r#type.to_string()) else { return Ok(None) };
+        let Some(n) = self.web_devils()?.1.at(&r#type.to_string()) else { return Ok(None) };
         let lnc = json::int(Some(n));
         Ok(Some(if lnc >= 5000 {
             "CHAOS"
@@ -1653,7 +1664,7 @@ impl GameData {
                     },
                 );
             }
-            for v in self.website_enchants()? {
+            for v in json::object_values(self.website_enchants()?.at("enchants"))? {
                 let eid = json::int(v.at("id"));
                 for (side, is_tarot) in [("tarot", true), ("soul", false)] {
                     let Some(s) = v.at(side) else { continue };
