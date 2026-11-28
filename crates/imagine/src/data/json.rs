@@ -122,6 +122,11 @@ pub fn as_object(n: Option<&Value>) -> Result<&Map<String, Value>> {
     }
 }
 
+/// The values of a JSON object, nulls left out: an error when the node is not an object.
+pub fn object_values(n: Option<&Value>) -> Result<impl Iterator<Item = &Value>> {
+    Ok(as_object(n)?.values().filter(|v| !v.is_null()))
+}
+
 /// `Json.Num`: a number (or a string holding one) as a double; `None` for anything else.
 pub fn num(n: Option<&Value>) -> Option<f64> {
     match n? {

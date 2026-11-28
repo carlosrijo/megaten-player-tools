@@ -141,8 +141,7 @@ pub fn name_translations(file: &str) -> Result<HashMap<i32, (String, String)>> {
 /// The English for the game's `name` of `id` when `map` ([`name_translations`]) has one for exactly that name.
 pub fn translated_name(map: &HashMap<i32, (String, String)>, id: i32, name: &str) -> Option<String> {
     // spaces compared loosely: the builders squash the client's runs of spaces (full width too) to one
-    let loose = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
-    map.get(&id).filter(|(game, _)| loose(game) == loose(name)).map(|(_, en)| en.clone())
+    map.get(&id).filter(|(game, _)| game.split_whitespace().eq(name.split_whitespace())).map(|(_, en)| en.clone())
 }
 
 /// BABEL's English for the item names the client has only in Japanese (reference\item-names-en.tsv: id, the client's
@@ -293,10 +292,7 @@ pub fn items_game_lines_en() -> Result<Vec<String>> {
 
 /// The lines of a reference file; `None` when it is missing.
 pub fn reference_lines(name: &str) -> Result<Option<Vec<String>>> {
-    match reference_file(name) {
-        Some(f) => Ok(Some(f.lines()?)),
-        None => Ok(None),
-    }
+    reference_file(name).map(|f| f.lines()).transpose()
 }
 
 /// A reference\ table's text, or nothing when the file is missing ([`Tsv::default`]).
@@ -333,6 +329,20 @@ fn id_names(file: &str, show: impl Fn(i32, &str) -> String) -> HashMap<i32, Stri
     m
 }
 
+/// A reference table of id, name and text as id -> text with real line breaks (written \n), cut to the text `trim` keeps; rows
+/// with no text are left out.
+fn id_texts(file: &str, trim: fn(&str) -> &str) -> Result<HashMap<i32, String>> {
+    let mut res = HashMap::new();
+    for r in reference_tsv(file)?.rows() {
+        if r.len() >= 3 && !r[2].trim().is_empty() {
+            if let Some(id) = crate::fmt::parse_i32(r[0]) {
+                res.insert(id, trim(&r[2].replace("\\n", "\n")).to_string());
+            }
+        }
+    }
+    Ok(res)
+}
+
 /// The game's name for an item class (reference\item-classes.tsv, the client's CIconData_ItemClass): 23 "Martial-Arts",
 /// 24 "One-Handed Sword", 25 "Stabbing Weapon", 26 "Primitive Weapon"... It is the number an item has as its sub-category,
 /// so it is also what the server's EQUIPPED_WEAPON_TYPE tokusei condition compares (TokuseiManager: the equipped weapon's
@@ -362,10 +372,7 @@ pub fn status_name(id: i32) -> Option<&'static str> {
 pub fn status_target(value: i32) -> String {
     match value {
         -1 => "status ailments".to_string(),
-        v if v > 0 => match status_name(v) {
-            Some(name) => name.to_string(),
-            None => "a status the game data has no name for".to_string(),
-        },
+        v if v > 0 => status_name(v).map_or_else(|| "a status the game data has no name for".to_string(), str::to_string),
         _ => "a group of statuses the game data does not name".to_string(),
     }
 }
@@ -829,9 +836,10 @@ impl GameData {
         }
     }
 
-    /// wiki/enchants.json, read once for the three tables made from it.
-    fn enchants_json(&self) -> Result<&Value> {
-        once(&self.enchants_json, || self.load_content_json(&["wiki", "enchants.json"], json!({ "enchants": {} })))
+    /// The enchants of wiki/enchants.json, which three tables are made from: the file is read once.
+    fn website_enchants(&self) -> Result<impl Iterator<Item = &Value>> {
+        let root = once(&self.enchants_json, || self.load_content_json(&["wiki", "enchants.json"], json!({ "enchants": {} })))?;
+        json::object_values(root.at("enchants"))
     }
 
     /// wiki/skills.json, read once for the icon and name tables.
@@ -842,6 +850,11 @@ impl GameData {
     /// armory/devils.json, read once for the icons and alignments.
     fn devils_json(&self) -> Result<&Value> {
         once(&self.devils_json, || self.load_content_json(&["armory", "devils.json"], json!({})))
+    }
+
+    /// The object `key` of the website file armory/`file`, read once into `cell`.
+    fn website_object<'a>(&'a self, cell: &'a OnceLock<Value>, file: &str, key: &str) -> Result<&'a Value> {
+        once(cell, || take_map(self.load_content_json(&["armory", file], json!({ key: {} }))?, key).map(Value::Object))
     }
 
     /// The same data without the sealed data: what is committed (the repo's app\ui\gear-db.json).
@@ -1039,24 +1052,15 @@ impl GameData {
 
     /// The website's tokusei-effects.json "tokusei" object.
     pub fn tokusei(&self) -> Result<&Value> {
-        once(&self.tokusei, || {
-            let root = self.load_content_json(&["armory", "tokusei-effects.json"], json!({ "tokusei": {} }))?;
-            take_map(root, "tokusei").map(Value::Object)
-        })
+        self.website_object(&self.tokusei, "tokusei-effects.json", "tokusei")
     }
 
     pub fn expertises(&self) -> Result<&Value> {
-        once(&self.expertises, || {
-            let root = self.load_content_json(&["armory", "expertises.json"], json!({ "expertises": {} }))?;
-            take_map(root, "expertises").map(Value::Object)
-        })
+        self.website_object(&self.expertises, "expertises.json", "expertises")
     }
 
     pub fn rank_skills(&self) -> Result<&Value> {
-        once(&self.rank_skills, || {
-            let root = self.load_content_json(&["armory", "expertise-rank-skills.json"], json!({ "expertises": {} }))?;
-            take_map(root, "expertises").map(Value::Object)
-        })
+        self.website_object(&self.rank_skills, "expertise-rank-skills.json", "expertises")
     }
 
     /// Passive and switch skills' effects, id -> {id, mainCategory, correctTbl [{id,type,value}], tokuseiIds}. From the
@@ -1098,11 +1102,7 @@ impl GameData {
             for (key, v) in self.passives()? {
                 let Some(skill) = crate::fmt::parse_i32(key) else { continue };
                 let switch = json::int(v.at("mainCategory")) == 2;
-                for t in json::arr(v.at("tokuseiIds")) {
-                    let t = json::int(Some(t));
-                    if t == 0 {
-                        continue;
-                    }
+                for t in json::nonzero_ints(v.at("tokuseiIds")) {
                     let better = match res.get(&t) {
                         None => true,
                         Some(old) => (switch, std::cmp::Reverse(skill)) > (old.switch, std::cmp::Reverse(old.skill)),
@@ -1213,39 +1213,13 @@ impl GameData {
 
     /// The client's description of a skill as it is (reference\skill-text.tsv), with real line breaks.
     fn skill_text_game(&self, skill_id: i32) -> Result<Option<String>> {
-        let t = once(&self.skill_text, || {
-            let mut res = HashMap::new();
-            for r in reference_tsv("skill-text.tsv")?.rows() {
-                if r.len() >= 3 {
-                    if let Some(id) = crate::fmt::parse_i32(r[0]) {
-                        if !r[2].trim().is_empty() {
-                            res.insert(id, r[2].replace("\\n", "\n").trim().to_string());
-                        }
-                    }
-                }
-            }
-            Ok(res)
-        })?;
-        Ok(t.get(&skill_id).cloned())
+        Ok(once(&self.skill_text, || id_texts("skill-text.tsv", str::trim))?.get(&skill_id).cloned())
     }
 
     /// The game's own text of a tokusei (reference\tokusei-client-text.tsv, the client's CMessageData_Charastic: "Summoner Curative
     /// Received +20%"), with real line breaks; `None` if the client has none.
     pub fn tokusei_text(&self, tokusei_id: i32) -> Result<Option<String>> {
-        let t = once(&self.tokusei_text, || {
-            let mut res = HashMap::new();
-            for r in reference_tsv("tokusei-client-text.tsv")?.rows() {
-                if r.len() >= 3 {
-                    if let Some(id) = crate::fmt::parse_i32(r[0]) {
-                        if !r[2].trim().is_empty() {
-                            res.insert(id, r[2].replace("\\n", "\n").trim_end().to_string());
-                        }
-                    }
-                }
-            }
-            Ok(res)
-        })?;
-        Ok(t.get(&tokusei_id).cloned())
+        Ok(once(&self.tokusei_text, || id_texts("tokusei-client-text.tsv", str::trim_end))?.get(&tokusei_id).cloned())
     }
 
     /// The client's icon name for a skill (e.g. "icon_SD01_0002a"); `None` if it has none. From reference\skill-icons.tsv
@@ -1370,10 +1344,7 @@ impl GameData {
     pub fn enchants(&self) -> Result<&IndexMap<i32, Enchant>> {
         once(&self.enchants, || {
             let mut res: IndexMap<i32, Enchant> = IndexMap::new();
-            for (_, v) in json::as_object(self.enchants_json()?.at("enchants"))? {
-                if v.is_null() {
-                    continue;
-                }
+            for v in self.website_enchants()? {
                 let e = Enchant {
                     id: json::int(v.at("id")),
                     crystal: json::str(v.at("sourceName")),
@@ -1388,10 +1359,7 @@ impl GameData {
         once(&self.enchant_sets, || {
             let root = self.load_content_json(&["armory", "enchant-sets.json"], json!({ "sets": {} }))?;
             let mut res = Vec::new();
-            for (_, v) in json::as_object(root.at("sets"))? {
-                if v.is_null() {
-                    continue;
-                }
+            for v in json::object_values(root.at("sets"))? {
                 res.push(EnchantSet {
                     id: json::int(v.at("id")),
                     effects: json::arr(v.at("effects")).map(|x| json::int(Some(x))).collect(),
@@ -1409,10 +1377,7 @@ impl GameData {
     pub fn fusion_icon_items(&self) -> Result<(i32, i32)> {
         Ok(*once(&self.fusion_icon_items, || {
             let mut src: Vec<(i32, i32, i32)> = Vec::new(); // (usage, item, icon key)
-            for (_, v) in json::as_object(self.enchants_json()?.at("enchants"))? {
-                if v.is_null() {
-                    continue;
-                }
+            for v in self.website_enchants()? {
                 let (usage, item) = (json::int(v.at("usage")), json::int(v.at("crystalItemId")));
                 if item > 0 {
                     let key = self.item_icon(item)?.0;
@@ -1689,10 +1654,7 @@ impl GameData {
                     },
                 );
             }
-            for (_, v) in json::as_object(self.enchants_json()?.at("enchants"))? {
-                if v.is_null() {
-                    continue;
-                }
+            for v in self.website_enchants()? {
                 let eid = json::int(v.at("id"));
                 for (side, is_tarot) in [("tarot", true), ("soul", false)] {
                     let Some(s) = v.at(side) else { continue };

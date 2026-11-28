@@ -157,6 +157,11 @@ fn race_levels_of(s: &str) -> Vec<(i32, i32)> {
     s.split(',').filter_map(|p| p.split_once(':')).map(|(r, l)| (i(r), i(l))).filter(|(r, _)| *r > 0).collect()
 }
 
+/// The key with the biggest count, the first of them when several tie.
+fn most_common<'a>(counts: IndexMap<&'a str, usize>) -> Option<&'a str> {
+    counts.into_iter().reduce(|best, x| if x.1 > best.1 { x } else { best }).map(|(k, _)| k)
+}
+
 impl DemonTables {
     pub fn loaded(&self) -> bool {
         !self.devils.is_empty()
@@ -282,13 +287,7 @@ impl DemonTables {
                 for d in self.devils.values().filter(|d| d.race_id == race_id) {
                     *groups.entry(d.race.as_str()).or_insert(0) += 1;
                 }
-                let mut best: Option<(&str, usize)> = None;
-                for (k, c) in groups {
-                    if best.is_none_or(|(_, bc)| c > bc) {
-                        best = Some((k, c));
-                    }
-                }
-                best.map(|(k, _)| k.to_string()).unwrap_or_else(|| format!("race {race_id}"))
+                most_common(groups).map_or_else(|| format!("race {race_id}"), str::to_string)
             })
             .clone()
     }
@@ -305,13 +304,7 @@ impl DemonTables {
                 }
             }
         }
-        let mut best: Option<(&str, usize)> = None;
-        for (k, c) in counts {
-            if best.is_none_or(|(_, bc)| c > bc) {
-                best = Some((k, c));
-            }
-        }
-        best.map(|(k, _)| k.to_string())
+        most_common(counts).map(str::to_string)
     }
 
     /// The extend skills a character at this level of the race has: those of levels 1..level.
