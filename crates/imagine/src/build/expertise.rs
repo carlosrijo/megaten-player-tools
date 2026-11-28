@@ -26,6 +26,7 @@ use crate::game::{client_reader, demon_reader, server};
 use crate::memory::{self, GameMemory};
 use crate::user_error;
 
+use super::dashboard::obj;
 use super::{item_icons, skill_description};
 
 /// The columns every expertise row carries, in order (the page's combat stats).
@@ -141,14 +142,6 @@ impl Sums {
         if let Some(i) = COLS.iter().position(|c| *c == col) {
             self.0[i] += v;
         }
-    }
-}
-
-/// `new Row { ... }` from a `json!` object (the members keep their order).
-fn obj(v: Value) -> Row {
-    match v {
-        Value::Object(m) => m,
-        _ => Row::new(),
     }
 }
 
@@ -474,11 +467,6 @@ fn parse_description(text: &str, already: &[Row], switch_of: &dyn Fn(&str) -> Op
     if effects.is_empty() { None } else { Some((effects, rest)) }
 }
 
-/// The server's tokusei-less passive ids: see `Expertise.Cols`. (Kept as a function so the Simulator can ask the same.)
-pub fn cols() -> &'static [&'static str] {
-    &COLS
-}
-
 /// What one reached expertise rank gives (see `Expertise::granted`).
 struct Grant {
     /// class x 10 + rank
@@ -520,7 +508,6 @@ impl Expertise {
             return Err(user_error("Couldn't find the expertise data in the client's memory (is the character logged in?)."));
         }
 
-        let defs = data.expertises_client()?; // IMAGINE's own names and chain formulas (client data); the website's as fallback
         let mut ranks: Vec<Row> = Vec::new();
         let mut ids: Vec<i32> = pts.keys().copied().collect();
         ids.sort();
@@ -532,7 +519,6 @@ impl Expertise {
             ranks.push(obj(json!({ "id": id, "name": name_of(data, id)?, "class": ri / 10, "rank": ri % 10, "points": pts[&id], "source": "memory" })));
         }
         ranks.extend(Expertise::chain_ranks(data, &pts)?);
-        let _ = defs;
 
         // Digitalization Levels (DemonReader.ReadProgress); kept from the last read when they can't be read now
         let prog = demon_reader::read_progress(&mem);
@@ -1534,7 +1520,7 @@ fn add_cap(fx: &mut Vec<String>, sfx: &mut Vec<Row>, element: i32, amount: Optio
 }
 
 /// NameOf(id): IMAGINE's own name, else the website's.
-fn name_of(data: &GameData, id: i32) -> Result<Option<String>> {
+pub(super) fn name_of(data: &GameData, id: i32) -> Result<Option<String>> {
     if let Some(d) = data.expertises_client()?.get(&id) {
         return Ok(Some(d.name.clone()));
     }

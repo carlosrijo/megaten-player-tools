@@ -55,9 +55,9 @@ use crate::game::{DemonRecord, SetRecord, WornItem};
 use crate::text::{eq_ic, ic_key};
 use crate::{Result, user_error};
 
-use super::dashboard::{Dashboard, Part, fuse_stat_label};
+use super::dashboard::{Dashboard, Part, fuse_stat_label, obj};
 use super::digitalize_demon::{self, DigitalizeSave};
-use super::expertise::Expertise;
+use super::expertise::{Expertise, name_of};
 use super::gear_db;
 use super::item_icons;
 use super::pipeline::{self, BlankSets};
@@ -73,13 +73,6 @@ pub fn to_json(o: &Value) -> String {
 
 fn rows_value(rows: Vec<Row>) -> Value {
     Value::Array(rows.into_iter().map(Value::Object).collect())
-}
-
-fn obj(v: Value) -> Row {
-    match v {
-        Value::Object(m) => m,
-        _ => Row::new(),
-    }
 }
 
 /// The page's keys for the 12 stats, in the reading's order (ClientReader.StatNames).
@@ -162,7 +155,11 @@ struct Base {
     boost: bool,
     normal0: Sums,
     resid: [i32; 12],
+    /// `texts` as the item names they give (None where there is no text): see `Stage`.
+    plain: Vec<Option<String>>,
     catalog: Mutex<HashMap<i32, String>>,
+    /// The expertise rows of a build, by the stats and ranks they were made with (`Simulator::expertise_rows`).
+    rows: Mutex<HashMap<String, Arc<Vec<Row>>>>,
 }
 
 impl Base {
@@ -191,8 +188,15 @@ impl Base {
             boost: false,
             normal0: Sums::default(),
             resid: [0; 12],
+            plain: Vec::new(),
             catalog: Mutex::new(HashMap::new()),
+            rows: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// The build the base was read with: what is worn and the points as they are.
+    fn build(&self) -> Build {
+        Build { items: self.items.clone(), points: self.points.clone(), demon: None, planned: None }
     }
 
     /// The saved digitalize demon's key in the demon list: the entry that is the same demon (two Specter Lv 90s in one
@@ -220,13 +224,17 @@ struct Build {
     planned: Option<DemonRecord>,
 }
 
-struct Computed {
+/// What a build gives apart from what stat-scaled effects add: see `Simulator::stage`.
+struct Stage {
     gear: GearResult,
-    parts: Vec<Part>,
-    rows: Vec<Row>,
     demon: Option<DigitalizeResult>,
     ranks: IndexMap<i32, i32>,
+    /// The expertise entries `ranks` was made from (what `Expertise::rows` takes).
+    entries: Vec<Value>,
+    short_name: IndexMap<String, String>,
     names: Vec<Option<String>>,
+    /// What the partner summoned beside the character gives it.
+    partner: Vec<Effect>,
 }
 
 struct RankSet {
@@ -247,6 +255,8 @@ pub struct Simulator {
     exp: Expertise,
     blank_sets: Option<BlankSets>,
     icons: Option<Store>,
+    /// The item pictures found so far, by item id (a picture is read from the disk and encoded once).
+    pictures: Mutex<HashMap<i32, String>>,
     state: Mutex<State>,
 }
 
@@ -284,40 +294,36 @@ fn same(a: &WornItem, b: &WornItem) -> bool {
 
 fn ints(n: Option<&Value>, count: usize) -> Vec<i32> {
     let mut a: Vec<i32> = json::arr(n).map(|x| json::int(Some(x))).take(count).collect();
-    while a.len() < count {
-        a.push(0);
-    }
+    a.resize(count, 0);
     a
 }
 
-/// `string.Equals(a, b, OrdinalIgnoreCase)`-style ordering: by the upper-cased UTF-16 units.
-fn ic_cmp(a: &str, b: &str) -> std::cmp::Ordering {
-    fn up(s: &str) -> impl Iterator<Item = u16> + '_ {
-        s.chars()
-            .flat_map(|c| {
-                let mut u = c.to_uppercase();
-                match (u.next(), u.next()) {
-                    (Some(x), None) => x,
-                    _ => c, // a character .NET's simple mapping leaves alone
-                }
-                .encode_utf16(&mut [0; 2])
-                .to_vec()
-            })
+/// The sort key of `string.Equals(a, b, OrdinalIgnoreCase)`-style ordering: the upper-cased UTF-16 units.
+fn ic_units(s: &str) -> Vec<u16> {
+    let mut out = Vec::with_capacity(s.len());
+    for c in s.chars() {
+        let mut u = c.to_uppercase();
+        let up = match (u.next(), u.next()) {
+            (Some(x), None) => x,
+            _ => c, // a character .NET's simple mapping leaves alone
+        };
+        out.extend_from_slice(up.encode_utf16(&mut [0; 2]));
     }
-    up(a).cmp(up(b))
+    out
+}
+
+/// The name of a catalog row, for [`ic_units`].
+fn name_key(r: &Row) -> Vec<u16> {
+    ic_units(r.get("name").and_then(Value::as_str).unwrap_or(""))
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn wide(i: usize) -> i32 {
-    i as i32
-}
-
 impl Simulator {
     pub fn new(ctx: Arc<Context>, blank_sets: Option<BlankSets>, icons: Option<Store>) -> Simulator {
-        Simulator { dash: Dashboard::new(Arc::clone(&ctx)), exp: Expertise::new(Arc::clone(&ctx)), ctx, blank_sets, icons, state: Mutex::new(State::default()) }
+        Simulator { dash: Dashboard::new(Arc::clone(&ctx)), exp: Expertise::new(Arc::clone(&ctx)), ctx, blank_sets, icons, pictures: Mutex::new(HashMap::new()), state: Mutex::new(State::default()) }
     }
 
     fn store(&self) -> &Store {
@@ -366,6 +372,7 @@ impl Simulator {
 
     /// Finishes a base: which sets each piece is in, and what the readings hold beyond the model of the build as read.
     fn anchor(&self, b: &mut Base) -> Result<()> {
+        b.plain = b.texts.iter().map(|t| (!t.is_empty()).then(|| TooltipParser::info(t).base_name)).collect();
         let mut sets_of: HashMap<i32, Vec<usize>> = HashMap::new();
         for (i, s) in b.set_table.iter().enumerate() {
             let mut done: Vec<i32> = Vec::new();
@@ -379,7 +386,7 @@ impl Simulator {
         }
         b.sets_of = sets_of;
         // What the reading holds beyond the model of the build as read (kept as it is in every simulation)
-        let parts0 = self.compute(b, &Build { items: b.items.clone(), points: b.points.clone(), demon: None, planned: None }, &b.totals)?.parts;
+        let parts0 = self.parts(b, &self.stage(b, &b.build())?, &b.totals)?;
         let normal0 = sum_stats(&parts0, false);
         let zero = [0; 12];
         let core = model(b, &normal0, None, &zero, None);
@@ -519,7 +526,7 @@ impl Simulator {
 
     /// The page's build: { slots: [null | {id, basic, special, tarot, soul, fuse[3], mods[5]}] x 15, points: {expertise id: points} }.
     fn parse(&self, b: &Base, spec: Option<&Value>) -> Result<Build> {
-        let mut s = Build { items: b.items.clone(), points: b.points.clone(), demon: None, planned: None };
+        let mut s = b.build();
         if let Some(Value::Array(slots)) = spec.at("slots") {
             for k in 0..15 {
                 let n = slots.get(k).filter(|v| !v.is_null());
@@ -545,7 +552,7 @@ impl Simulator {
                 // The piece as read keeps its own record (durability included); a changed one is taken as whole.
                 s.items[k] = match &b.items[k] {
                     Some(old) if same(&w, old) => Some(Arc::clone(old)),
-                    _ => Some(Arc::new(self.clean(w, k)?)),
+                    _ => Some(Arc::new(WornItem { mods: self.clean_mods(w.id, &w.mods, k)?, ..w })),
                 };
             }
         }
@@ -567,16 +574,16 @@ impl Simulator {
     }
 
     /// Mods belong to the piece: on another item they only stay where the mod tables have that effect for it.
-    fn clean(&self, w: WornItem, slot: usize) -> Result<WornItem> {
+    fn clean_mods(&self, id: i32, mods: &[i32], slot: usize) -> Result<Vec<i32>> {
         let data = self.data();
-        let equip_type = client_reader::equip_type_of_slot(wide(slot));
+        let equip_type = client_reader::equip_type_of_slot(slot as i32);
         let weapon = equip_type == 13;
-        let mut mods = Vec::with_capacity(w.mods.len());
-        for &m in &w.mods {
-            let keep = m == 0 || m == 255 || data.mod_tokusei(weapon, data.item_sub_category(w.id)?, equip_type, m)? != 0;
-            mods.push(if keep { m } else { 0 });
+        let mut kept = Vec::with_capacity(mods.len());
+        for &m in mods {
+            let keep = m == 0 || m == 255 || data.mod_tokusei(weapon, data.item_sub_category(id)?, equip_type, m)? != 0;
+            kept.push(if keep { m } else { 0 });
         }
-        Ok(WornItem { mods, ..w })
+        Ok(kept)
     }
 
     fn spec_of(items: &Items) -> Value {
@@ -599,12 +606,7 @@ impl Simulator {
     /// The regular expertises' points as rank entries (expertise-ranks.json "ranks"), with the chains they give.
     fn ranks(&self, b: &Base, points: &IndexMap<i32, i32>) -> Result<RankSet> {
         let data = self.data();
-        let name_of = |id: i32| -> Result<String> {
-            Ok(match data.expertises_client()?.get(&id) {
-                Some(d) => d.name.clone(),
-                None => json::str(data.expertises()?.at(&id.to_string()).at("name")).unwrap_or_default(),
-            })
-        };
+        let name = |id: i32| -> Result<String> { Ok(name_of(data, id)?.unwrap_or_default()) };
         let mut rows: Vec<Row> = Vec::new();
         let mut sorted: Vec<(i32, i32)> = points.iter().map(|(k, v)| (*k, *v)).collect();
         sorted.sort_by_key(|kv| kv.0);
@@ -613,7 +615,7 @@ impl Simulator {
                 continue;
             }
             let ri = pts / 10000;
-            rows.push(obj(json!({ "id": id, "name": name_of(id)?, "class": ri / 10, "rank": ri % 10, "points": pts })));
+            rows.push(obj(json!({ "id": id, "name": name(id)?, "class": ri / 10, "rank": ri % 10, "points": pts })));
         }
         // Chains: the formula on these points, plus what the saved ranks had over it (see Base.chain_extra)
         let mut chains = Expertise::chain_ranks(data, points)?;
@@ -631,13 +633,9 @@ impl Simulator {
             rows.push(c);
         }
         // A saved chain the formula no longer reaches on unchanged points (never seen; kept for safety)
-        let mut mine: Vec<(i32, i32)> = points.iter().map(|(k, v)| (*k, *v)).collect();
-        mine.sort_by_key(|kv| kv.0);
-        let mut base_pts: Vec<(i32, i32)> = b.points.iter().map(|(k, v)| (*k, *v)).collect();
-        base_pts.sort_by_key(|kv| kv.0);
         for (&id, &extra) in &b.chain_extra {
-            if extra >= 10000 && !chain_ids.contains(&id) && mine == base_pts {
-                rows.push(obj(json!({ "id": id, "name": name_of(id)?, "class": extra / 100000, "rank": extra / 10000 % 10, "points": extra, "chain": true })));
+            if extra >= 10000 && !chain_ids.contains(&id) && points == &b.points {
+                rows.push(obj(json!({ "id": id, "name": name(id)?, "class": extra / 100000, "rank": extra / 10000 % 10, "points": extra, "chain": true })));
             }
         }
         let mut ranks: IndexMap<i32, i32> = IndexMap::new();
@@ -662,23 +660,13 @@ impl Simulator {
 
     // ---------- the bonuses of a build ----------
 
-    fn plain(text: &str) -> Option<String> {
-        if text.is_empty() { None } else { Some(TooltipParser::info(text).base_name) }
-    }
-
-    /// Everything a build gives, with the given stats behind stat-scaled effects (totals, the reading's order).
-    fn compute(&self, b: &Base, s: &Build, stats: &[i32; 12]) -> Result<Computed> {
+    /// What a build gives that does not depend on the stats behind its stat-scaled effects (those are `parts`).
+    fn stage(&self, b: &Base, s: &Build) -> Result<Stage> {
         let data = self.data();
         let RankSet { entries, ranks, classes } = self.ranks(b, &s.points)?;
-        let mut texts = vec![String::new(); 15];
-        for k in 0..15 {
-            // a tooltip only describes the piece it was read from: another item in the slot has none
-            if let (Some(w), Some(w0)) = (&s.items[k], &b.items[k]) {
-                if w.id == w0.id {
-                    texts[k] = b.texts[k].clone();
-                }
-            }
-        }
+        // a tooltip only describes the piece it was read from: another item in the slot has none
+        let keeps = |k: usize| matches!((&s.items[k], &b.items[k]), (Some(w), Some(w0)) if w.id == w0.id);
+        let texts: Vec<String> = (0..15).map(|k| if keeps(k) { b.texts[k].clone() } else { String::new() }).collect();
         // ... and of that piece, only the parts that are still what they were
         let tip_ok = |k: i32, source: &str| -> bool {
             let k = k as usize;
@@ -708,13 +696,15 @@ impl Simulator {
             if ids[k] <= 0 {
                 continue;
             }
-            let name = match Self::plain(&texts[k]) {
+            let item = data.item_name(ids[k])?;
+            let name = match b.plain[k].clone().filter(|_| keeps(k)) {
                 Some(n) => n,
-                None => data.item_name(ids[k])?.unwrap_or_else(|| format!("item {}", ids[k])),
+                None => item.clone().unwrap_or_else(|| format!("item {}", ids[k])),
             };
-            short_name.insert(ic_key(&name), data.item_name(ids[k])?.unwrap_or_else(|| name.clone()));
+            short_name.insert(ic_key(&name), item.unwrap_or_else(|| name.clone()));
             names[k] = Some(name);
         }
+        let calc = || Digitalize::new(Arc::clone(data), ItemEffects::new(Arc::clone(data), &b.alignment, b.level, ranks.clone()));
         // The build's digitalize demon: the one saved for the character (with the boosts saved with it: what the page
         // data uses), any other COMP demon seen (with the boosts last read, as switching demon in the app does), or none.
         let mut demon: Option<DigitalizeResult> = None;
@@ -743,28 +733,45 @@ impl Simulator {
             } else {
                 (b.assists.as_deref(), b.boost)
             };
-            demon = Some(Digitalize::new(Arc::clone(data), ItemEffects::new(Arc::clone(data), &b.alignment, b.level, ranks.clone())).compute(record, assists, boost)?);
+            demon = Some(calc().compute(record, assists, boost)?);
         }
-        let mut snap = Row::new();
-        for i in 0..12 {
-            snap.insert(STAT_KEYS[i].into(), json!(stats[i]));
+        // The partner summoned beside the character gives it what its tokusei aim at the summoner (as in bonuses.json)
+        let partner = match Dashboard::summoned_demon(b.seen.values()).filter(|_| !b.blank) {
+            Some(partner) => calc().summoner_effects(partner, b.boost)?,
+            None => Vec::new(),
+        };
+        Ok(Stage { gear, demon, ranks, entries, short_name, names, partner })
+    }
+
+    /// The expertise rows of the ranks and stats of a build, kept by what they were made from (the same for a base until
+    /// its files change; the simulator makes a new base then). Only the last few are kept.
+    fn expertise_rows(&self, b: &Base, entries: &[Value], stats: &[i32; 12]) -> Result<Arc<Vec<Row>>> {
+        let key = format!("{stats:?}{}", serde_json::to_string(entries)?);
+        if let Some(hit) = lock(&b.rows).get(&key) {
+            return Ok(Arc::clone(hit));
         }
-        let expertise_rows = self.exp.rows(Some(&Value::Object(snap)), &entries, false)?;
-        let mut parts = Dashboard::parts(&gear, &short_name, demon.as_ref(), &expertise_rows);
+        let snap: Row = STAT_KEYS.iter().zip(stats).map(|(k, v)| ((*k).to_string(), json!(v))).collect();
+        let rows = Arc::new(self.exp.rows(Some(&Value::Object(snap)), entries, false)?);
+        let mut memo = lock(&b.rows);
+        if memo.len() >= 64 {
+            memo.clear();
+        }
+        memo.insert(key, Arc::clone(&rows));
+        Ok(rows)
+    }
+
+    /// Every bonus line of a build, with the given stats behind stat-scaled effects (totals, the reading's order).
+    fn parts(&self, b: &Base, c: &Stage, stats: &[i32; 12]) -> Result<Vec<Part>> {
+        let expertise_rows = self.expertise_rows(b, &c.entries, stats)?;
+        let mut parts = Dashboard::parts(&c.gear, &c.short_name, c.demon.as_ref(), &expertise_rows);
         // What the build's VIT, INT and SPD take off cooldown and incantation time (as in bonuses.json)
         if !b.blank {
             let normal = [stats[2], stats[3], stats[4]];
-            parts.extend(Dashboard::stat_time_parts(normal, demon.as_ref().map(|d| Dashboard::digitalized_time_stats(normal, d, &gear.effects))));
+            parts.extend(Dashboard::stat_time_parts(normal, c.demon.as_ref().map(|d| Dashboard::digitalized_time_stats(normal, d, &c.gear.effects))));
         }
-        // The partner summoned beside the character gives it what its tokusei aim at the summoner (as in bonuses.json)
-        if let Some(partner) = Dashboard::summoned_demon(b.seen.values()).filter(|_| !b.blank) {
-            let calc = Digitalize::new(Arc::clone(data), ItemEffects::new(Arc::clone(data), &b.alignment, b.level, ranks.clone()));
-            parts.extend(Dashboard::summoner_parts_of(&calc.summoner_effects(partner, b.boost)?));
-        }
-        // BonusRows labels the parts it is given (the C# parts are shared with the caller)
+        parts.extend(Dashboard::summoner_parts_of(&c.partner));
         Dashboard::label_parts(&mut parts);
-        let rows = self.dash.bonus_rows(parts.clone(), None)?;
-        Ok(Computed { gear, parts, rows, demon, ranks, names })
+        Ok(parts)
     }
 
     // ---------- stats ----------
@@ -835,13 +842,7 @@ impl Simulator {
     }
 
     fn lines<'a>(&self, fx: impl IntoIterator<Item = &'a Effect>) -> Result<Vec<Row>> {
-        let mut res = Vec::new();
-        for e in fx {
-            if let Some(l) = self.line(e)? {
-                res.push(l);
-            }
-        }
-        Ok(res)
+        fx.into_iter().filter_map(|e| self.line(e).transpose()).collect()
     }
 
     fn item_name(&self, id: i32) -> Result<String> {
@@ -856,12 +857,19 @@ impl Simulator {
     }
 
     fn icon(&self, id: i32) -> Result<Option<String>> {
-        let store = self.icons.as_ref().unwrap_or_else(|| self.store());
-        match item_icons::data_uri(store, self.data(), id, 0) {
-            Ok(v) => Ok(v),
-            Err(e) if e.downcast_ref::<std::io::Error>().is_some() => Ok(None), // catch (IOException)
-            Err(e) => Err(e),
+        if let Some(hit) = lock(&self.pictures).get(&id) {
+            return Ok(Some(hit.clone()));
         }
+        let store = self.icons.as_ref().unwrap_or_else(|| self.store());
+        let found = match item_icons::data_uri(store, self.data(), id, 0) {
+            Ok(v) => v,
+            Err(e) if e.downcast_ref::<std::io::Error>().is_some() => None, // catch (IOException)
+            Err(e) => return Err(e),
+        };
+        if let Some(uri) = &found {
+            lock(&self.pictures).insert(id, uri.clone());
+        }
+        Ok(found)
     }
 
     /// The picture of a crystal fused in as tarot or soul (the crystal's own item), or None.
@@ -907,22 +915,24 @@ impl Simulator {
     /// with what its parts give, the sets, and the expertise ranks with the points spent.
     fn result(&self, b: &Base, s: &Build) -> Result<Row> {
         let data = self.data();
-        let mut c = self.compute(b, s, &b.totals)?;
-        let mut normal = sum_stats(&c.parts, false);
+        let c = self.stage(b, s)?;
+        let mut parts = self.parts(b, &c, &b.totals)?;
+        let mut normal = sum_stats(&parts, false);
         let mut v = model(b, &normal, None, &b.resid, None);
         if v != b.totals {
             // stat-scaled effects (a rate that grows with LNG-R, say) follow the new stats
-            c = self.compute(b, s, &v)?;
-            normal = sum_stats(&c.parts, false);
+            parts = self.parts(b, &c, &v)?;
+            normal = sum_stats(&parts, false);
             v = model(b, &normal, None, &b.resid, None);
         }
+        let mut rows = self.dash.bonus_rows(&mut parts, None)?;
         let mut digi_row: Option<Row> = None;
         if let Some(d) = c.demon.as_ref().filter(|d| d.devil.is_some()) {
             let mut add = [0i32; 12];
             for i in 0..12 {
                 add[i] = d.stats.get(&TBL[i]).copied().unwrap_or(0);
             }
-            let ds = sum_stats(&c.parts, true);
+            let ds = sum_stats(&parts, true);
             digi_row = Some(Self::stats_row(b, &model(b, &ds, Some(&add), &b.resid, None), &ds, Some(d)));
         }
 
@@ -972,7 +982,7 @@ impl Simulator {
             }
             o.insert("lines".into(), Value::Object(lines));
             // each mod slot on its own (the page's Mods line): the game's name for the mod and what it gives
-            let equip_type = client_reader::equip_type_of_slot(wide(k));
+            let equip_type = client_reader::equip_type_of_slot(k as i32);
             let weapon = equip_type == 13;
             let mut each: Vec<Value> = Vec::with_capacity(5);
             for &m in w.mods.iter().take(5) {
@@ -1001,30 +1011,20 @@ impl Simulator {
             })));
         }
 
-        let rows: Vec<Row> = c
-            .rows
-            .iter()
-            .map(|r| {
-                let mut o = Row::new();
-                for (k, val) in r {
-                    if k.as_str() != "from" && k.as_str() != "parts" {
-                        o.insert(k.clone(), val.clone());
-                    }
-                }
-                let parts: Vec<Row> = match r.get("parts") {
-                    Some(Value::Array(a)) => a
-                        .iter()
-                        .map(|p| {
-                            let g = |k: &str| p.get(k).cloned().unwrap_or(Value::Null);
-                            obj(json!({ "source": g("source"), "kind": g("kind"), "value": g("value"), "digi": g("digi"), "note": g("note") }))
-                        })
-                        .collect(),
-                    _ => Vec::new(),
-                };
-                o.insert("parts".into(), rows_value(parts));
-                o
-            })
-            .collect();
+        for r in &mut rows {
+            r.shift_remove("from");
+            let shown: Vec<Row> = match r.shift_remove("parts") {
+                Some(Value::Array(a)) => a
+                    .iter()
+                    .map(|p| {
+                        let g = |k: &str| p.get(k).cloned().unwrap_or(Value::Null);
+                        obj(json!({ "source": g("source"), "kind": g("kind"), "value": g("value"), "digi": g("digi"), "note": g("note") }))
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            r.insert("parts".into(), rows_value(shown));
+        }
 
         let ranks: Row = c.ranks.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
         let total: i64 = s.points.iter().filter(|(k, _)| **k <= 37).map(|(_, v)| *v as i64).sum();
@@ -1044,7 +1044,7 @@ impl Simulator {
         let mut st = lock(&self.state);
         let b = self.load(&mut st, args)?;
         let data = self.data();
-        let build = Build { items: b.items.clone(), points: b.points.clone(), demon: None, planned: None };
+        let build = b.build();
         let expertise_defs = data.expertises_client()?;
         let mut defs_src: Vec<&crate::data::game_data::ExpertiseDef> = expertise_defs.values().collect();
         defs_src.sort_by_key(|d| d.id);
@@ -1085,7 +1085,7 @@ impl Simulator {
         let mut tarot = Vec::new();
         let mut soul = Vec::new();
         for k in 0..15 {
-            let bit = 1i32.wrapping_shl(client_reader::equip_type_of_slot(wide(k)) as u32);
+            let bit = 1i32.wrapping_shl(client_reader::equip_type_of_slot(k as i32) as u32);
             tarot.push(data.enchant_sides()?.iter().any(|(key, side)| key.1 && side.mask & bit != 0));
             soul.push(data.enchant_sides()?.iter().any(|(key, side)| !key.1 && side.mask & bit != 0));
         }
@@ -1187,11 +1187,11 @@ impl Simulator {
         for (k, p) in s.slots.iter().enumerate() {
             let Some(p) = p else { continue };
             let slot = SLOT_NAMES[k];
-            let equip_type = client_reader::equip_type_of_slot(wide(k));
+            let equip_type = client_reader::equip_type_of_slot(k as i32);
             let Some(kind) = usize::try_from(equip_type).ok().and_then(|t| EQUIP_TYPE_NAMES.get(t)) else {
                 return Ok(Some(format!("the {slot} slot takes no piece")));
             };
-            let fits = |id: i32| items.get(&id).is_some_and(|node| json::str(node.at("equipType")).as_deref() == Some(*kind));
+            let fits = |id: i32| items.get(&id).is_some_and(|node| node.at("equipType").and_then(Value::as_str) == Some(*kind));
             if !fits(p.id) {
                 return Ok(Some(format!("the piece in the {slot} slot is not a {slot} piece in the game data")));
             }
@@ -1224,25 +1224,12 @@ impl Simulator {
         Ok(None)
     }
 
-    /// The build with each piece's mods as the piece can have them (see `clean`). After `vet`: the pieces are real.
+    /// The build with each piece's mods as the piece can have them (see `clean_mods`). After `vet`: the pieces are real.
     fn tidied(&self, mut s: Shared) -> Result<Shared> {
         for (k, slot) in s.slots.iter_mut().enumerate() {
             if let Some(p) = slot {
-                let w = WornItem {
-                    id: p.id,
-                    tarot: p.tarot,
-                    soul: p.soul,
-                    basic: p.basic,
-                    special: p.special,
-                    mods: p.mods.to_vec(),
-                    fuse: p.fuse.to_vec(),
-                    durability: 1,
-                    max_durability: 1,
-                };
-                let mods = self.clean(w, k)?.mods;
-                for (i, m) in p.mods.iter_mut().enumerate() {
-                    *m = mods.get(i).copied().unwrap_or(0);
-                }
+                let mods = self.clean_mods(p.id, &p.mods, k)?;
+                p.mods.copy_from_slice(&mods);
             }
         }
         Ok(s)
@@ -1375,7 +1362,7 @@ impl Simulator {
 
         let mut items: Vec<Row> = Vec::new();
         for (&id, node) in data.items()? {
-            if json::str(node.at("equipType")).as_deref() != Some(EQUIP_TYPE_NAMES[equip_type as usize]) {
+            if node.at("equipType").and_then(Value::as_str) != Some(EQUIP_TYPE_NAMES[equip_type as usize]) {
                 continue;
             }
             let name = json::str(node.at("name"));
@@ -1428,7 +1415,7 @@ impl Simulator {
             o.insert("sets".into(), rows_value(sets));
             items.push(o);
         }
-        items.sort_by(|a, b| ic_cmp(a.get("name").and_then(Value::as_str).unwrap_or(""), b.get("name").and_then(Value::as_str).unwrap_or("")));
+        items.sort_by_cached_key(name_key);
 
         let crystals = |tarot: bool| -> Result<Vec<Row>> {
             let mut res: Vec<Row> = Vec::new();
@@ -1455,7 +1442,7 @@ impl Simulator {
                     "id": kid, "item": side.crystal_item, "name": self.crystal_name(kid, tarot)?, "lines": rows_value(self.lines(&fx.enchant(kid, tarot, "")?)?), "sets": rows_value(csets),
                 })));
             }
-            res.sort_by(|a, b| ic_cmp(a.get("name").and_then(Value::as_str).unwrap_or(""), b.get("name").and_then(Value::as_str).unwrap_or("")));
+            res.sort_by_cached_key(name_key);
             Ok(res)
         };
 
@@ -1483,7 +1470,7 @@ impl Simulator {
     pub fn self_check(&self) -> Result<Vec<String>> {
         let mut st = lock(&self.state);
         let b = self.load(&mut st, None)?;
-        let res = Value::Object(self.result(&b, &Build { items: b.items.clone(), points: b.points.clone(), demon: None, planned: None })?);
+        let res = Value::Object(self.result(&b, &b.build())?);
         let mut diffs: Vec<String> = Vec::new();
         for i in 0..12 {
             let got = json::int(res.at("stats").at(STAT_KEYS[i]));
@@ -1787,11 +1774,11 @@ mod tests {
     #[test]
     fn ordinal_ignore_case_order() {
         use std::cmp::Ordering::*;
-        assert_eq!(ic_cmp("abc", "ABD"), Less);
-        assert_eq!(ic_cmp("Abc", "aBC"), Equal);
-        assert_eq!(ic_cmp("a", "B"), Less);
+        assert_eq!(ic_units("abc").cmp(&ic_units("ABD")), Less);
+        assert_eq!(ic_units("Abc").cmp(&ic_units("aBC")), Equal);
+        assert_eq!(ic_units("a").cmp(&ic_units("B")), Less);
         // upper-cased ordinal: "_" (0x5F) sorts after letters' upper case, before lower case's
-        assert_eq!(ic_cmp("_x", "Zed"), Greater);
+        assert_eq!(ic_units("_x").cmp(&ic_units("Zed")), Greater);
     }
 
     #[test]

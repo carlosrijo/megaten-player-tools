@@ -5,7 +5,7 @@
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use chrono::NaiveDateTime;
 use indexmap::{IndexMap, IndexSet};
@@ -15,7 +15,7 @@ use crate::Result;
 use crate::calc::bonuses;
 use crate::calc::character_extras;
 use crate::calc::character_hp_mp;
-use crate::calc::digitalize::{self, DigitalizeResult, MITAMA_NAMES};
+use crate::calc::digitalize::{self, Digitalize, DigitalizeResult, MITAMA_NAMES};
 use crate::calc::effect::{Effect, rx};
 use crate::calc::gear_effects::GearResult;
 use crate::calc::item_effects::{ItemEffects, title};
@@ -123,7 +123,8 @@ pub(crate) fn iso(v: &str) -> Result<String> {
     Ok(parse_datetime(v)?.format("%Y-%m-%dT%H:%M:%S").to_string())
 }
 
-fn obj(v: Value) -> Row {
+/// `new Row { ... }` from a `json!` object (the members keep their order).
+pub(super) fn obj(v: Value) -> Row {
     match v {
         Value::Object(m) => m,
         _ => Row::new(),
@@ -232,6 +233,25 @@ fn fx_text(e: &Effect) -> String {
     }
 }
 
+/// The item ids a reference table lists, line by line: each of `cols` is a column holding one id, or (`true`) "id:count;id:count".
+fn reference_items(file: &str, cols: &[(usize, bool)]) -> Result<Vec<i32>> {
+    let mut ids = Vec::new();
+    for line in crate::data::game_data::reference_lines(file)?.iter().flatten().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        let cells: Vec<&str> = line.split('\t').collect();
+        for &(col, pairs) in cols {
+            match cells.get(col) {
+                Some(cell) if pairs => ids.extend(cell.split(';').filter_map(|p| p.split_once(':')).filter_map(|(a, _)| fmt::parse_i32(a))),
+                Some(cell) => ids.extend(fmt::parse_i32(cell)),
+                None => {}
+            }
+        }
+    }
+    Ok(ids)
+}
+
+/// What `offer` works with for every demon of a list: the character level and the Digitalize calculator, made at the first demon.
+pub type OfferCalc = Option<(i32, Digitalize)>;
+
 /// What digitalizing with one COMP demon would give, for the Digitalize page's grid of demons.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DemonOffer {
@@ -285,6 +305,11 @@ pub struct Part {
     pub toggle: bool,
 }
 
+/// The part an effect gives, from where it comes (`from` is the effect's item; the caller changes what differs).
+fn part_of(kind: &str, e: &Effect, note: String) -> Part {
+    Part { kind: kind.into(), label: e.label.clone(), value: e.value.unwrap_or(0.0), pct: e.pct, target: e.target.clone(), cond: e.cond.clone(), note, from: e.item.clone(), ..Default::default() }
+}
+
 /// `new Dashboard(store, data, ctx)`: the store and the data are the context's.
 pub struct Dashboard {
     ctx: Arc<Context>,
@@ -303,8 +328,7 @@ impl Dashboard {
         &self.ctx.data
     }
 
-    pub fn build_snapshots(&self, csv_path: &str) -> Result<Vec<Row>> {
-        let t = CsvTable::load(csv_path)?;
+    pub fn build_snapshots(&self, t: &CsvTable) -> Result<Vec<Row>> {
         let mut rows = Vec::new();
         for r in &t.rows {
             let g = |c: &str| t.get(r, c);
@@ -336,11 +360,10 @@ impl Dashboard {
         Ok(rows)
     }
 
-    /// gear.json from the latest snapshot's tooltips (tooltips.txt) and the CSV's last row (slot names).
-    pub fn build_gear(&self, csv_path: &str) -> Result<Vec<Row>> {
+    /// gear.json from the latest snapshot's tooltips (tooltips.txt) and the CSV's last row (slot names). With what the pieces give, for `build_bonuses`.
+    pub fn build_gear(&self, t: &CsvTable) -> Result<(Vec<Row>, GearResult)> {
         let store = self.store();
         let data = self.data();
-        let t = CsvTable::load(csv_path)?;
         let last = t.rows.last().ok_or_else(|| anyhow::anyhow!("Index was out of range. Must be non-negative and less than the size of the collection."))?;
         let slots: Vec<&String> = t.columns.iter().filter(|c| c.starts_with("Gear: ")).collect();
         let recs = store.load_tooltips()?;
@@ -446,7 +469,7 @@ impl Dashboard {
             si += 1;
         }
         json::save(store.dash_dir().join("gear.json"), &rows_value(&gear))?;
-        Ok(gear)
+        Ok((gear, all))
     }
 
     /// dash\digitalize.json: which demon the Digitalized view adds, and on what terms.
@@ -648,9 +671,14 @@ impl Dashboard {
     /// The same numbers `build_digitalize` writes for the chosen demon (stat rate, the stats it adds, its key bonuses, its
     /// skills), for any demon: the learned assists and the Mitama boost belong to the character. None when the demon
     /// isn't in the demon table.
-    pub fn offer(&self, demon: &DemonRecord, assists: Option<&[i32]>, mitama_boost: bool) -> Result<Option<DemonOffer>> {
+    pub fn offer(&self, calc: &mut OfferCalc, demon: &DemonRecord, assists: Option<&[i32]>, mitama_boost: bool) -> Result<Option<DemonOffer>> {
         let s = DigitalizeSave { taken_at: None, digitalized_when_taken: false, demon: Some(demon.clone()), assists: assists.map(<[i32]>::to_vec), mitama_boost };
-        let r = s.compute(&self.ctx, self.store().tooltips_level()?)?;
+        if calc.is_none() {
+            let level = self.store().tooltips_level()?;
+            *calc = Some((level, self.ctx.digitalize(level)?));
+        }
+        let (level, calc) = calc.as_ref().expect("made above");
+        let r = s.compute_with(calc, &self.ctx, *level)?;
         if r.devil.is_none() {
             return Ok(None);
         }
@@ -727,13 +755,9 @@ impl Dashboard {
     }
 
     /// bonuses.json: gear + expertise effects merged by bonus, with gear / expertise / total / digitalized and sources.
-    pub fn build_bonuses(&self, expertise_rows: &[Row]) -> Result<Vec<Row>> {
+    pub fn build_bonuses(&self, expertise_rows: &[Row], gear: &GearResult) -> Result<Vec<Row>> {
         let store = self.store();
         let recs = store.load_tooltips()?;
-        let (texts, ids, tarot, soul) = Store::unpack(&recs);
-        let details = Store::unpack_details(&recs);
-        let level = store.tooltips_level()?;
-        let gear = self.ctx.gear()?.compute(&texts, Some(&ids), tarot.as_deref(), soul.as_deref(), details.as_deref(), level, None)?;
         // The digitalize demon: everything it gives applies only while digitalized
         let dsave = DigitalizeSave::load(store)?;
         let dres = match dsave.as_ref().filter(|d| d.demon.is_some()) {
@@ -768,66 +792,25 @@ impl Dashboard {
         icons.insert("macca".into(), item_icons::data_uri(store, self.data(), 799, 0)?);
         // ... and the rebirth cost items (runestones, incense, soul stones, relics: reference\reunion-growth.tsv): their
         // icons go beside the skill icons (dash\skill-icons\<name>.png, item_asset); icons.json holds the name per item
-        if let Some(lines) = crate::data::game_data::reference_lines("reunion-growth.tsv")? {
-            let mut ids: Vec<i32> = Vec::new();
-            for line in lines.iter().filter(|l| !l.is_empty() && !l.starts_with('#')) {
-                if let Some(col) = line.split('\t').nth(4) {
-                    for id in col.split(';').filter_map(|p| p.split_once(':')).filter_map(|(a, _)| crate::fmt::parse_i32(a)) {
-                        if !ids.contains(&id) {
-                            ids.push(id);
-                        }
-                    }
-                }
-            }
-            for id in ids {
-                icons.insert(format!("item{id}"), item_icons::item_asset(store, self.data(), id, 0)?);
-            }
-        }
+        let mut items: IndexSet<i32> = IndexSet::new();
+        items.extend(reference_items("reunion-growth.tsv", &[(4, true)])?);
         // ... and the Summon PGs the Rebirth Planner lists as the Mitamas' sources: the four kinds' (reference\mitama-pg.tsv)
         // and NewMoon's Sacred Soul, with the PG item's own picture (user, 2026-11-27: not the Mitama's face), the gems
         // those trades ask, and the Fighting Spirit Saien asks (the cost card shows them as item tiles)
-        let mut pgs: Vec<i32> = vec![super::rebirth_planner::SACRED_SOUL_PG, super::rebirth_planner::FIGHTING_SPIRIT];
-        if let Some(lines) = crate::data::game_data::reference_lines("mitama-pg.tsv")? {
-            for line in lines.iter().filter(|l| !l.is_empty() && !l.starts_with('#')) {
-                let cols: Vec<&str> = line.split('\t').collect();
-                let gems = cols.get(4).map(|c| c.split(';').filter_map(|p| p.split_once(':')).filter_map(|(a, _)| crate::fmt::parse_i32(a)).collect::<Vec<i32>>()).unwrap_or_default();
-                for id in cols.get(1).and_then(|c| crate::fmt::parse_i32(c)).into_iter().chain(gems) {
-                    if !pgs.contains(&id) {
-                        pgs.push(id);
-                    }
-                }
-            }
-        }
+        items.extend([super::rebirth_planner::SACRED_SOUL_PG, super::rebirth_planner::FIGHTING_SPIRIT]);
+        items.extend(reference_items("mitama-pg.tsv", &[(1, false), (4, true)])?);
         // ... and every item an NPC asks for a demon skill (reference\skill-barter-items.tsv, made by skilldb): the planner's
         // cost card shows a skill's price as item pictures
-        if let Some(lines) = crate::data::game_data::reference_lines("skill-barter-items.tsv")? {
-            for id in lines.iter().filter(|l| !l.is_empty() && !l.starts_with('#')).filter_map(|l| l.split('\t').next().and_then(crate::fmt::parse_i32)) {
-                if !pgs.contains(&id) {
-                    pgs.push(id);
-                }
-            }
-        }
+        items.extend(reference_items("skill-barter-items.tsv", &[(0, false)])?);
         // ... and every demon equipment item (reference\devil-equipment-items.tsv): the planner's equipment step shows them
-        if let Some(lines) = crate::data::game_data::reference_lines("devil-equipment-items.tsv")? {
-            for id in lines.iter().filter(|l| !l.is_empty() && !l.starts_with('#')).filter_map(|l| l.split('\t').next().and_then(crate::fmt::parse_i32)) {
-                if !pgs.contains(&id) {
-                    pgs.push(id);
-                }
-            }
-        }
+        items.extend(reference_items("devil-equipment-items.tsv", &[(0, false)])?);
         // ... and every Demon Force item that puts an effect in a stack slot (reference\devil-boost-items.tsv): the
         // planner's Demon Force bar shows the items' pictures
-        if let Some(lines) = crate::data::game_data::reference_lines("devil-boost-items.tsv")? {
-            for id in lines.iter().filter(|l| !l.is_empty() && !l.starts_with('#')).filter_map(|l| l.split('\t').next().and_then(crate::fmt::parse_i32)) {
-                if !pgs.contains(&id) {
-                    pgs.push(id);
-                }
-            }
-        }
-        for id in pgs {
+        items.extend(reference_items("devil-boost-items.tsv", &[(0, false)])?);
+        for id in items {
             icons.insert(format!("item{id}"), item_icons::item_asset(store, self.data(), id, 0)?);
         }
-        let mut parts = Dashboard::parts(&gear, &self.short_names(&recs)?, dres.as_ref(), expertise_rows);
+        let mut parts = Dashboard::parts(gear, &self.short_names(&recs)?, dres.as_ref(), expertise_rows);
         // What VIT, INT and SPD take off cooldown and incantation time (from the last saved normal stats)
         if store.last_stats_path().exists() {
             let last = json::load(store.last_stats_path())?;
@@ -847,7 +830,7 @@ impl Dashboard {
             };
             parts.extend(self.summoner_parts(partner, boost)?);
         }
-        let sorted = self.bonus_rows(parts, Some(&mut icons))?;
+        let sorted = self.bonus_rows(&mut parts, Some(&mut icons))?;
         json::save(store.dash_dir().join("bonuses.json"), &rows_value(&sorted))?;
         let icons_json: serde_json::Map<String, Value> = icons.iter().filter_map(|(k, v)| v.as_ref().map(|v| (k.clone(), json!(v)))).collect();
         json::save(store.dash_dir().join("icons.json"), &Value::Object(icons_json))?;
@@ -869,38 +852,11 @@ impl Dashboard {
                 "mod" => " (mod)",
                 _ => "",
             };
-            all.push(Part {
-                kind: "gear".into(),
-                label: e.label.clone(),
-                value: e.value.unwrap_or(0.0),
-                pct: e.pct,
-                target: e.target.clone(),
-                cond: e.cond.clone(),
-                note: e.cond_note.clone(),
-                from: format!("{from}{tag}"),
-                fuse: e.source == "item" && e.cond_note == "fusion great success",
-                ..Default::default()
-            });
+            all.push(Part { from: format!("{from}{tag}"), fuse: e.source == "item" && e.cond_note == "fusion great success", ..part_of("gear", e, e.cond_note.clone()) });
         }
         if let Some(d) = dres {
-            for e in &d.effects {
-                if e.value.is_none() || matches!(e.cond.as_str(), "inactive" | "unparsed") {
-                    continue;
-                }
-                all.push(Part {
-                    kind: "demon".into(),
-                    label: e.label.clone(),
-                    value: e.value.unwrap_or(0.0),
-                    pct: e.pct,
-                    target: e.target.clone(),
-                    cond: e.cond.clone(),
-                    note: demon_note(&e.cond_note),
-                    from: e.item.clone(),
-                    skill_id: e.skill_id,
-                    demon: true,
-                    demon_stat: e.cond_note.starts_with("stats"),
-                    ..Default::default()
-                });
+            for e in d.effects.iter().filter(|e| e.value.is_some() && !matches!(e.cond.as_str(), "inactive" | "unparsed")) {
+                all.push(Part { skill_id: e.skill_id, demon: true, demon_stat: e.cond_note.starts_with("stats"), ..part_of("demon", e, demon_note(&e.cond_note)) });
             }
         }
         for r in expertise_rows {
@@ -1004,20 +960,7 @@ impl Dashboard {
         effects
             .iter()
             .filter(|e| e.value.is_some() && !matches!(e.cond.as_str(), "inactive" | "unparsed"))
-            .map(|e| Part {
-                kind: "summoned".into(),
-                label: e.label.clone(),
-                value: e.value.unwrap_or(0.0),
-                pct: e.pct,
-                target: e.target.clone(),
-                cond: e.cond.clone(),
-                note: e.cond_note.clone(),
-                from: e.item.clone(),
-                skill_id: e.skill_id,
-                item_id: e.item_id,
-                picture: e.picture.clone(),
-                ..Default::default()
-            })
+            .map(|e| Part { skill_id: e.skill_id, item_id: e.item_id, picture: e.picture.clone(), ..part_of("summoned", e, e.cond_note.clone()) })
             .collect()
     }
 
@@ -1034,10 +977,11 @@ impl Dashboard {
 
     /// The first step of `bonus_rows`: each part's `group` and `bonus` (the bonus list's names). The C# `Part` is a class,
     /// so the Simulator sees these two fields on its own list after `BonusRows` has run; here that is a separate call
-    /// (idempotent: it only reads the other fields).
+    /// (a part already labelled is left as it is: the labels only come from the other fields).
     pub fn label_parts(all: &mut [Part]) {
-        for p in all.iter_mut() {
-            let (c_name, c_group) = bonuses::canonical(&p.label, &GameStatLabels);
+        let mut known: HashMap<String, (String, &'static str)> = HashMap::new();
+        for p in all.iter_mut().filter(|p| p.group.is_empty()) {
+            let (c_name, c_group) = known.entry(p.label.clone()).or_insert_with(|| bonuses::canonical(&p.label, &GameStatLabels)).clone();
             p.group = if p.cond == "situational" {
                 "Only in some fights".to_string()
             } else if p.target != "self" {
@@ -1056,7 +1000,8 @@ impl Dashboard {
     /// The bonus list's rows from the parts: one row per bonus, with gear / expertise / demon / totals and its sources.
     /// icons: where the quest, clan and compendium pictures go (icons.json); None = no pictures looked up at all
     /// (the simulator: nothing is written).
-    pub fn bonus_rows(&self, mut all: Vec<Part>, mut icons: Option<&mut IndexMap<String, Option<String>>>) -> Result<Vec<Row>> {
+    pub fn bonus_rows(&self, all: &mut [Part], mut icons: Option<&mut IndexMap<String, Option<String>>>) -> Result<Vec<Row>> {
+        static COMBAT_ORDER: LazyLock<HashMap<String, usize>> = LazyLock::new(|| bonuses::STAT_MAP.iter().enumerate().map(|(i, s)| (rx::rep(s.0, " %$", ""), i)).collect());
         let store = self.store();
         let data = self.data();
         let group_order = |g: &str| match g {
@@ -1067,8 +1012,7 @@ impl Dashboard {
             "Partner" => 4,
             _ => 5, // "Only in some fights"
         };
-        let combat_order: HashMap<String, usize> = bonuses::STAT_MAP.iter().enumerate().map(|(i, s)| (rx::rep(s.0, " %$", ""), i)).collect();
-        Dashboard::label_parts(&mut all);
+        Dashboard::label_parts(all);
 
         let r2 = |v: f64| fmt::g(fmt::round(v, 2));
         let mut rows: Vec<(Row, i32, f64, String)> = Vec::new();
@@ -1078,7 +1022,7 @@ impl Dashboard {
         for (i, p) in all.iter().enumerate() {
             groups.entry((p.group.to_lowercase(), p.bonus.to_lowercase(), p.pct)).or_default().push(i);
         }
-        for (_, idx) in &groups {
+        for ((_, bonus_lower, _), idx) in &groups {
             let list: Vec<&Part> = idx.iter().map(|&i| &all[i]).collect();
             let f = list[0];
             let counted = f.group != "Only in some fights";
@@ -1190,37 +1134,22 @@ impl Dashboard {
                 if icon.is_none() && p.demon {
                     icon = Some("demon".into());
                 }
-                if let Some(icons) = icons.as_mut() {
-                    if kind == "quest" {
-                        if !icons.contains_key("quest") {
-                            icons.insert("quest".into(), item_icons::quest_data_uri(store, 0));
-                        }
-                        if icons["quest"].is_some() {
-                            icon = Some("quest".into());
-                        }
-                    }
-                }
                 // Clan level skills are learned passives like the rest, but are labelled apart ("Clan bonuses")
                 let clan = kind == "expertise" && p.skill_id > 0 && character_extras::is_clan_skill(data, p.skill_id)?;
                 if clan {
                     kind = "clan".into();
                 }
                 if let Some(icons) = icons.as_mut() {
-                    if icon.is_none() && clan {
-                        // clan skills have no icon of their own
-                        if !icons.contains_key("clan") {
-                            icons.insert("clan".into(), item_icons::clan_data_uri(store, 0));
-                        }
-                        if icons["clan"].is_some() {
-                            icon = Some("clan".into());
-                        }
-                    }
-                    if kind == "compendium" {
-                        if !icons.contains_key("compendium") {
-                            icons.insert("compendium".into(), item_icons::compendium_data_uri(store, 0));
-                        }
-                        if icons["compendium"].is_some() {
-                            icon = Some("compendium".into());
+                    // the picture of each of these three kinds is one key of icons.json, made the first time it is needed (clan skills have no icon of their own)
+                    let make: Option<fn(&Store, u32) -> Option<String>> = match kind.as_str() {
+                        "quest" => Some(item_icons::quest_data_uri),
+                        "clan" if icon.is_none() => Some(item_icons::clan_data_uri),
+                        "compendium" => Some(item_icons::compendium_data_uri),
+                        _ => None,
+                    };
+                    if let Some(make) = make {
+                        if icons.entry(kind.clone()).or_insert_with(|| make(store, 0)).is_some() {
+                            icon = Some(kind.clone());
                         }
                     }
                 }
@@ -1306,17 +1235,17 @@ impl Dashboard {
                 // only with a partner out: what it gives the character (in "total", never in "total_digi")
                 row.insert("summoned".into(), json!(fmt::round(summoned_a, 2)));
             }
-            let s2 = match combat_order.get(&f.bonus) {
+            let s2 = match COMBAT_ORDER.get(&f.bonus) {
                 Some(&ci) if f.group == "Combat" => ci as f64,
                 _ => 1000.0 - (gear_d + exp_a + demon_d + summoned_a + stats_a).abs().min(999.0),
             };
-            rows.push((row, group_order(&f.group), s2, f.bonus.clone()));
+            rows.push((row, group_order(&f.group), s2, bonus_lower.clone()));
         }
         // en-US, ignoring case
         rows.sort_by(|a, b| {
             a.1.cmp(&b.1)
                 .then(a.2.partial_cmp(&b.2).unwrap_or(Ordering::Equal))
-                .then_with(|| cmp_invariant(&a.3.to_lowercase(), &b.3.to_lowercase()))
+                .then_with(|| cmp_invariant(&a.3, &b.3))
         });
         Ok(rows.into_iter().map(|r| r.0).collect())
     }
