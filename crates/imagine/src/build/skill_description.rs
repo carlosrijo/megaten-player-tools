@@ -122,11 +122,15 @@ pub fn stats_named(text: &str) -> Vec<&'static str> {
 
 /// [`stats_named`], and the words of the text no stat phrase claimed ("magic" in "Magic incantation time").
 fn scan(text: &str) -> (Vec<&'static str>, String) {
+    // the longest phrase first (a stable sort: the families' own order among equals)
+    static PHRASES: LazyLock<Vec<(&str, &'static str)>> = LazyLock::new(|| {
+        let mut phrases: Vec<(&str, &'static str)> = FAMILIES.iter().flat_map(|(id, ps)| ps.iter().map(move |p| (*p, *id))).collect();
+        phrases.sort_by_key(|p| std::cmp::Reverse(p.0.len()));
+        phrases
+    });
     let mut t = normalize(text);
-    let mut phrases: Vec<(&str, &'static str)> = FAMILIES.iter().flat_map(|(id, ps)| ps.iter().map(move |p| (*p, *id))).collect();
-    phrases.sort_by_key(|p| std::cmp::Reverse(p.0.len()));
     let mut found: Vec<(usize, &'static str)> = Vec::new();
-    for (phrase, id) in phrases {
+    for &(phrase, id) in PHRASES.iter() {
         while let Some(at) = find_words(&t, phrase) {
             found.push((at, id));
             t.replace_range(at..at + phrase.len(), &" ".repeat(phrase.len()));

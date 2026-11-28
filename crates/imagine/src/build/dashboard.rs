@@ -381,20 +381,16 @@ impl Dashboard {
             };
             let fx: Vec<&Effect> = all.effects.iter().filter(|e| eq_ic(&e.item, &name)).collect();
             let slot = if (rec.index as usize) < slots.len() && rec.index >= 0 { slots[rec.index as usize][6..].to_string() } else { format!("#{}", rec.index) };
-            let tarot_name = match info.as_ref().and_then(|i| i.tarot.clone()) {
-                Some(n) => Some(n),
-                None => match &rec.detail {
-                    Some(d) if d.tarot > 0 => Some(data.crystal_label(d.tarot, true)?),
-                    _ => None,
-                },
+            // the crystal the tooltip names, else the record's by id
+            let crystal = |named: Option<&String>, id: i32, tarot: bool| -> Result<Option<String>> {
+                match named {
+                    Some(n) => Ok(Some(n.clone())),
+                    None if id > 0 => Ok(Some(data.crystal_label(id, tarot)?)),
+                    None => Ok(None),
+                }
             };
-            let soul_name = match info.as_ref().and_then(|i| i.soul.clone()) {
-                Some(n) => Some(n),
-                None => match &rec.detail {
-                    Some(d) if d.soul > 0 => Some(data.crystal_label(d.soul, false)?),
-                    _ => None,
-                },
-            };
+            let tarot_name = crystal(info.as_ref().and_then(|i| i.tarot.as_ref()), rec.detail.as_ref().map_or(0, |d| d.tarot), true)?;
+            let soul_name = crystal(info.as_ref().and_then(|i| i.soul.as_ref()), rec.detail.as_ref().map_or(0, |d| d.soul), false)?;
             let mut o = obj(json!({
                 // the item list's name (the game's) by id; the CSV's last row only for an item the list lacks (rows saved
                 // before 2026-11-24 hold the website's names)
@@ -431,8 +427,7 @@ impl Dashboard {
             add(&mut tarot_worn, rec.tarot.unwrap_or_else(|| rec.detail.as_ref().map_or(0, |d| d.tarot)), info.as_ref().and_then(|i| i.tarot.as_deref()))?;
             add(&mut soul_worn, rec.soul.unwrap_or_else(|| rec.detail.as_ref().map_or(0, |d| d.soul)), info.as_ref().and_then(|i| i.soul.as_deref()))?;
         }
-        let mut si = 0;
-        for s in all.sets.iter().filter(|s| s.active && !s.appearance) {
+        for (si, s) in all.sets.iter().filter(|s| s.active && !s.appearance).enumerate() {
             let first = rx::rep(s.pieces.split(", ").next().unwrap_or(""), "[♂♀]", "");
             let sid = if s.set_id != 0 { format!(", set {}", s.set_id) } else { String::new() };
             let mut o = if s.fusion {
@@ -466,7 +461,6 @@ impl Dashboard {
                 o.insert(k.into(), json!(v));
             }
             gear.push(o);
-            si += 1;
         }
         json::save(store.dash_dir().join("gear.json"), &rows_value(&gear))?;
         Ok((gear, all))
@@ -478,13 +472,7 @@ impl Dashboard {
         let store = self.store();
         let data = self.data();
         let path = store.dash_dir().join("digitalize.json");
-        let (Some(s), Some(r)) = (s, r) else {
-            if path.exists() {
-                std::fs::remove_file(&path)?;
-            }
-            return Ok(());
-        };
-        let (Some(demon), Some(devil)) = (s.demon.as_ref(), r.devil.as_ref()) else {
+        let Some((s, r, demon, devil)) = s.zip(r).and_then(|(s, r)| Some((s, r, s.demon.as_ref()?, r.devil.as_ref()?))) else {
             if path.exists() {
                 std::fs::remove_file(&path)?;
             }
@@ -513,18 +501,12 @@ impl Dashboard {
         for i in 0..4usize {
             let Some(item) = demon.equipment.as_ref().and_then(|e| e.get(i).copied()).filter(|&x| x > 0) else { continue };
             let eq_skill = t.equipment_skill.get(&item).copied();
-            let name = match eq_skill {
-                Some(sk) => skill_name(sk)?,
-                None => format!("item {item}"),
-            };
+            // e.Item.EndsWith(name or "\0"): the culture-sensitive "\0" is ignorable, so it ends every text
+            let suffix = eq_skill.map(&skill_name).transpose()?;
+            let name = suffix.clone().unwrap_or_else(|| format!("item {item}"));
             let replaces = match devil.traits.get(i) {
                 Some(&tr) if tr > 0 => Some(skill_name(tr)?),
                 _ => None,
-            };
-            // e.Item.EndsWith(name or "\0"): the culture-sensitive "\0" is ignorable, so it ends every text
-            let suffix = match eq_skill {
-                Some(sk) => Some(skill_name(sk)?),
-                None => None,
             };
             let effects: Vec<String> = r
                 .effects
