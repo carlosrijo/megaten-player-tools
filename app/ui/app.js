@@ -6483,7 +6483,7 @@
   // --- showing what something gives ---
   /** One effect line of the reader: its text, and in a quieter voice when it applies or why it is not counted. */
   function simLine(l) {
-    const why = l.c === 'digitalized' ? 'while digitalized' : l.c === 'situational' ? 'only in some fights' : l.c === 'inactive' ? 'not active' : l.c === 'unknown' ? 'not counted: the game data has no numbers for it' : '';
+    const why = l.c === 'digitalized' ? 'while digitalized' : l.c === 'situational' ? 'only in some fights' : l.c === 'inactive' ? 'not active' : l.c === 'unknown' ? 'not counted: no numbers the reader can use' : '';
     const note = [why, l.n].filter(Boolean).join(', ');
     return h('li', { class: 'sim-line' + (l.c ? ' is-' + l.c : '') }, l.t, note ? h('small', { text: ` (${note})` }) : null);
   }
@@ -7312,7 +7312,7 @@
           allRows.length ? diffList : null),
         h('section', { class: 'card sim-card' }, h('div', { class: 'sim-stats' + (st.max_hp === undefined ? ' no-hp' : '') }, [['max_hp', 'Max HP'], ['max_mp', 'Max MP'], ...STATS].map(tile))),
         h('section', { class: 'card sim-card sheet' }, sheet),
-        blind.length ? h('div', { class: 'notice notice-warn' }, icon('alert'), h('div', null, h('b', { text: 'Not everything is counted. ' }), `The game data has no numbers for some effects of ${blind.join(', ')}. They are listed on the piece, and left out of the totals.`)) : null,
+        blind.length ? h('div', { class: 'notice notice-warn' }, icon('alert'), h('div', null, h('b', { text: 'Not everything is counted. ' }), `The game data has no numbers the reader can use for some effects of ${blind.join(', ')}. They are listed on the piece, and left out of the totals.`)) : null,
         h('p', { class: 'note', text: blank
           ? `No base: these are the bonuses of the pieces and expertise ranks alone, for level ${meta.level} and ${alignName(meta.alignment)}. There is no character behind them, so no base stats, no Max HP or MP, no learned skills and no demon.`
           : `Stats start from the game’s own numbers for ${M.char} (read ${when(meta.stats_at)}, level ${meta.level}) and move by what the change adds. As everywhere in the app: no buffs and nothing from the partner demon.` }));

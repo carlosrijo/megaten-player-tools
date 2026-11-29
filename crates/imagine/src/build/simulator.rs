@@ -44,7 +44,7 @@ use crate::calc::character_hp_mp::{self, Calibration};
 use crate::calc::digitalize::{Digitalize, DigitalizeResult};
 use crate::calc::effect::Effect;
 use crate::calc::gear_effects::{GearEffects, GearResult};
-use crate::calc::item_effects::ItemEffects;
+use crate::calc::item_effects::{ItemEffects, join};
 use crate::calc::tooltip_parser::TooltipParser;
 use crate::context::Context;
 use crate::data::game_data::GameData;
@@ -783,16 +783,24 @@ impl Simulator {
         }
         let mut cond = if e.cond == "unparsed" { "unknown".to_string() } else { e.cond.clone() };
         let text;
+        let mut rule = false;
         if e.missing_data || e.label.starts_with("Unknown effect") {
             // never the internal number: the game's own description, or a plain sentence
             let own = if e.tokusei > 0 {
-                let t = self.data().client_tokusei_text(e.tokusei)?.unwrap_or_default().replace("\\n", " ");
+                // the text of a tokusei comp_hack lacks (tokusei-missing.tsv), else the client's own text for it
+                let t = match self.data().client_tokusei_text(e.tokusei)? {
+                    Some(t) => t,
+                    None => self.data().tokusei_text(e.tokusei)?.unwrap_or_default(),
+                }
+                .replace("\\n", " ");
                 RE_SPACES.replace_all(&t, " ").trim().to_string()
             } else {
                 String::new()
             };
+            // the game says it in words with no number in them: nothing to count, so it is no gap in the totals
+            rule = is_rule_without_number(&own);
             text = if !own.is_empty() { own } else { "An effect the game data has no numbers for".to_string() };
-            cond = "unknown".into();
+            cond = if rule { "always" } else { "unknown" }.into();
         } else {
             if gear_db::no_words(&e.label) {
                 return Ok(None);
@@ -803,10 +811,13 @@ impl Simulator {
             };
             text = format!("{}{}{}", if matches!(e.target.as_str(), "self" | "") { "" } else { "Partner: " }, e.label, v);
         }
-        let note = RE_SPECIAL_CONDITION
+        let mut note = RE_SPECIAL_CONDITION
             .replace_all(&e.cond_note, "under a condition the game data does not explain")
             .replace("from the tooltip: no server data", "as the game's tooltip says it")
             .replace("from the client's text (no server data)", "as the game's text says it");
+        if rule {
+            note = join(&note, "no number to count");
+        }
         let mut row = Row::new();
         row.insert("t".into(), json!(text));
         if cond != "always" {
@@ -1706,9 +1717,28 @@ pub fn delete_build(path: &std::path::Path, id: Option<&str>, owner: Option<&str
     Ok(to_json(&json!({ "builds": list })))
 }
 
+/// Whether the game's own text for an effect the data has no numbers for states a rule in words, with no number in it
+/// ("Player's skills inflict no Knockback on enemies"). There is nothing to count in that, so it is no gap in the totals.
+fn is_rule_without_number(text: &str) -> bool {
+    !text.is_empty() && !text.chars().any(|c| c.is_ascii_digit())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_rule_without_a_number_is_no_gap() {
+        assert!(is_rule_without_number("Player's skills inflict no Knockback on enemies."));
+        // a number the text has but the reader could not use is a gap; so is no text at all
+        assert!(!is_rule_without_number("While Digitalized Close-Range Damage +100%"));
+        assert!(!is_rule_without_number(""));
+        // the real texts: White Shoes + 1's rule, and a conditional bonus whose numbers the data lacks
+        let d = GameData::with_paths(None, None);
+        let text = |id| d.client_tokusei_text(id).unwrap().unwrap_or_default();
+        assert!(is_rule_without_number(&text(2000227)), "{}", text(2000227));
+        assert!(!is_rule_without_number(&text(2100162)), "{}", text(2100162));
+    }
 
     #[test]
     fn pieces_without_records_are_the_items_themselves() {

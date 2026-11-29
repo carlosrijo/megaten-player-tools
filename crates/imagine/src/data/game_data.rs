@@ -750,6 +750,8 @@ fn tokusei_from_the_sealed_data() {
 static RE_MEMBERS_STAT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^members' (strength|magic|vitality|intelligence|speed|luck) \+(\d+),?$").unwrap());
 static RE_PARTY_SEG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(all party( members)?|by the power of [a-z ]+)$").unwrap());
+/// The client's wording of the server's PARTNER_RACE condition: "If Partner is of Fallen Angel race" ("... of the Fairy race").
+static RE_PARTNER_RACE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^if partner is of (?:the )?([a-z ]+?) race$").unwrap());
 static RE_CLIENT_TOK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:(partner|party|summoner):)?([A-Z_]+)(?:\[action=([A-Z]+)\])?=([+-]?\d+(?:\.\d+)?)(%?)$").unwrap());
 static RE_RAW_TYPES: LazyLock<Regex> =
@@ -1720,6 +1722,8 @@ impl GameData {
     /// A tokusei the server data lacks, from the client's own text for it: only rows the client has text for this exact
     /// id, with no condition and every line understood (reference\tokusei-missing.tsv, fullyParsed = yes). Parsed keys:
     /// CorrectTbl names (KEY=+N or +N%), aspects, EFFECT_POWER[action=X]; a partner:/party:/summoner: prefix is the target.
+    /// The one condition read is "If Partner is of X race" (what the server calls PARTNER_RACE): the effect carries it, so
+    /// it is listed with its number and the race, and not counted (the build does not know the partner).
     pub fn client_tokusei(&self, id: i32) -> Result<Option<Arc<TokuseiDef>>> {
         let t = once(&self.client_tok, || {
             let mut m: HashMap<i32, Arc<TokuseiDef>> = HashMap::new();
@@ -1729,7 +1733,9 @@ impl GameData {
                 }
                 let Some(tid) = crate::fmt::parse_i32(r[0]) else { continue };
                 let mut parsed = r[6].to_string();
-                if r[8] != "yes" {
+                // a row held back only by "If Partner is of X race" (every line of it understood)
+                let race = if r[8] == "yes" || !r[7].trim().is_empty() { None } else { partner_race_condition(self.demons()?, r[5]) };
+                if r[8] != "yes" && race.is_none() {
                     // Also usable: rows whose only unparsed parts are "all party (members)" (the whole party: the
                     // character and the partner) and flavour ("By the power of the Moon"), e.g. Blessing of Soma
                     // "all party members' MAX MP +25", which the summoned demons' and Rubito's Max MP confirmed.
@@ -1758,7 +1764,8 @@ impl GameData {
                         parsed = split_nonempty(&parsed, ' ').into_iter().map(|t| format!("party:{t}")).collect::<Vec<_>>().join(" ");
                     }
                 }
-                if let Some(def) = parse_client_tokusei(tid, &parsed) {
+                if let Some(mut def) = parse_client_tokusei(tid, &parsed) {
+                    def.conditions.extend(race);
                     m.insert(tid, Arc::new(def));
                 }
             }
@@ -1894,6 +1901,15 @@ fn xml_tok_value(o: roxmltree::Node, id_field: &str) -> Result<TokValue> {
     })
 }
 
+/// The PARTNER_RACE condition a tokusei-missing.tsv condition column states ("If Partner is of Fallen Angel race"), with the
+/// race's id (the one the server goes by); `None` for any other condition or a race the game has no id for. The race is
+/// named as the game names it ("Fiend", DevilData's MAJIN), else as DevilData does.
+fn partner_race_condition(demons: &DemonTables, text: &str) -> Option<TokCond> {
+    let name = RE_PARTNER_RACE.captures(text.trim())?[1].to_string();
+    let value = demons.race_id_of_game_name(&name).or_else(|| super::demon_tables::race_id_of(&name.to_uppercase().replace(' ', "_"))).filter(|&id| id != 0)?;
+    Some(TokCond { r#type: Some("PARTNER_RACE".into()), value, cmp: "EQUALS".into(), group: 0 })
+}
+
 fn parse_client_tokusei(id: i32, parsed: &str) -> Option<TokuseiDef> {
     let mut target: Option<String> = None;
     let mut correct = Vec::new();
@@ -1946,4 +1962,41 @@ fn a_tokusei_finds_the_skill_that_lists_it() {
     assert_eq!(d.switch_skill_named("radiant hands").unwrap(), Some(5485));
     assert_eq!(d.switch_skill_named("Cataclysmic Mind").unwrap(), None);
     assert_eq!(d.switch_skill_named("No Such Skill").unwrap(), None);
+}
+
+
+/// A tokusei the server data lacks whose only condition is "If Partner is of X race" is read from the client's text with
+/// that condition (the Avalon Comp V variants, one per race); the rest of the rows with a condition are still left out.
+#[cfg(test)]
+#[test]
+fn a_client_text_tokusei_with_a_partner_race_keeps_the_race() {
+    let d = GameData::with_paths(None, None).without_sealed_data();
+    // Avalon Comp V (Fallen Angel): the summoner's own Limit Break cap and the partner's, both +2000 when the partner is a Fallen Angel
+    let own = d.client_tokusei(370721).unwrap().expect("370721 read from the client's text");
+    assert_eq!(own.target, "SELF");
+    assert_eq!(own.conditions, [TokCond { r#type: Some("PARTNER_RACE".into()), value: 105, cmp: "EQUALS".into(), group: 0 }]);
+    assert!(own.from_client_text && own.aspects.len() == 1 && own.aspects[0].id.as_deref() == Some("LIMIT_BREAK_MAX"), "{own:?}");
+    let partner = d.client_tokusei(370722).unwrap().expect("370722 read from the client's text");
+    assert_eq!(partner.target, "PARTNER");
+    assert_eq!(partner.conditions, own.conditions);
+    // "If Partner is of the Fairy race" (with "the")
+    assert_eq!(d.client_tokusei(1992624).unwrap().expect("1992624").conditions[0].value, 54);
+    // every such row the file has is read, with a race
+    let mut n = 0;
+    for r in reference_tsv("tokusei-missing.tsv").unwrap().rows() {
+        if RE_PARTNER_RACE.is_match(r[5].trim()) {
+            n += 1;
+            let tid = crate::fmt::parse_i32(r[0]).unwrap();
+            let def = d.client_tokusei(tid).unwrap().unwrap_or_else(|| panic!("{tid}: {}", r[5]));
+            assert!(def.conditions.len() == 1 && def.conditions[0].r#type.as_deref() == Some("PARTNER_RACE") && def.conditions[0].value > 0, "{tid}: {}", r[5]);
+        }
+    }
+    assert!(n >= 73, "{n}");
+    // another condition is still no reason to count a row
+    let demons = d.demons().unwrap();
+    assert!(partner_race_condition(demons, "If Partner is of the Magica species").is_none());
+    assert!(partner_race_condition(demons, "If Partner is of Nobody race").is_none());
+    assert!(partner_race_condition(demons, "When Partner's Friendship is at \"Open Hearts\" or higher").is_none());
+    // the game's name for a race DevilData names otherwise
+    assert_eq!(partner_race_condition(demons, "If Partner is of Fiend race").unwrap().value, 56);
 }

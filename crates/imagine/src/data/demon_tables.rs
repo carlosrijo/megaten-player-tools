@@ -307,6 +307,15 @@ impl DemonTables {
         most_common(counts).map(str::to_string)
     }
 
+    /// The race the game calls this ("Fiend" is race 56, which DevilData calls MAJIN): the id whose assists' text names it,
+    /// case aside. None when no race is called that.
+    pub fn race_id_of_game_name(&self, name: &str) -> Option<i32> {
+        let mut ids: Vec<i32> = self.assists.values().map(|a| a.race_id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids.into_iter().find(|&id| self.game_race_name(id).is_some_and(|n| n.eq_ignore_ascii_case(name)))
+    }
+
     /// The extend skills a character at this level of the race has: those of levels 1..level.
     pub fn extend_skills(&self, race_id: i32, level: i32) -> Vec<i32> {
         match self.levels.get(&race_id) {

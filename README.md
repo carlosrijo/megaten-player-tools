@@ -739,7 +739,8 @@ game or your saved data. It starts from your character as last read (take a snap
 
 The numbers come from the same calculation as the rest of the app. Stats start from the game's own numbers and move by
 what the change adds, in the server's order (a point of SPD is half a point of LNG-R, and so on). Not counted, as
-everywhere: buffs, and effects the game data has no numbers for (those are listed on the piece and named in a notice).
+everywhere: buffs, and effects the game data has no numbers for that the reader can use (those are listed on the piece and named in a notice).
+Effects that depend on your partner’s race are listed with their number and not counted: the build does not know the partner.
 
 ## When something goes wrong
 
