@@ -391,12 +391,16 @@ fn gear_database_matches_the_csharp_file() {
     // 84 sheet-only rows are gone because their sheet row now matches the item by its English name (18,047 -> 17,963);
     // the 378 Demon Force materials carry "force"; and the file and some rows ("sources", "get", "sets") list their keys
     // in another order ("note" now comes before "generatedAt"): 6,663,493 -> 7,105,797 bytes. The date is cut out wherever it sits.
+    // Since 2026-11-29 (fewer effects count as unknown in the Build Planner), compared item by item with the file before:
+    // the "If Partner is of X race" effect lines of 37 items (the Avalon Comp V variants...) and of Branch of the Fae are now
+    // worded with their number and "with a X partner" ("from the client's text"): +2,591 bytes, only in those lines;
+    // no item added or removed (17,963 items).
     let at = text.find(r#""generatedAt":""#).expect("the file says when it was made") + r#""generatedAt":""#.len();
     let body = format!("{}{}", &text[..at], &text[at + "yyyy-mm-dd".len()..]);
-    assert_eq!((text.len(), fnv(body.as_bytes())), (7105797, GEARDB_FNV));
+    assert_eq!((text.len(), fnv(body.as_bytes())), (7108388, GEARDB_FNV));
 }
 
 /// FNV-1a of the `geardb` output (the C# one, with all CorrectTbl lines in "stats", plus "mods", plus every non-gear item
 /// and the key items since the Item Database, plus the crystallize and craft lines, plus BABEL's English and Demon Force)
 /// with the date of its "generatedAt" cut out.
-const GEARDB_FNV: u64 = 17023792217123397889;
+const GEARDB_FNV: u64 = 16715123665198030046;
