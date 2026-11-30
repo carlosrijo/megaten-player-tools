@@ -4872,6 +4872,14 @@
   }
   const ddbImg = (src, size, cls) => { const box = h('span', { class: cls || 'dcm-icon', 'aria-hidden': 'true' });
     if (src) box.append(h('img', { src, alt: '', width: size, height: size, loading: 'lazy', onerror: (ev) => ev.target.remove() })); return box; };
+  /** A feature's picture: its own when the game data has one, else the Features boost's picture from the digitalize demon's card
+   *  (every feature lacks its own), tinted so it isn't taken for the boost; an empty box when that picture is missing too. */
+  const featureIcon = (src, size, cls) => {
+    if (src) return ddbImg(src, size, cls);
+    const ic = skillIcon({ icon: 'digitalize_featureicon' }); ic.classList.add('as-feature');
+    if (cls && cls !== 'skill-ico') ic.classList.add(cls);
+    return ic;
+  };
   const ddbFace = (x) => ddbImg(x.icon || (S.ddb.data && S.ddb.data.noIcon), 28);
   const ddbAlign = (x) => h('span', { class: 'tag tag-align ' + alignClass(x.align), text: x.align });
   const ddbLv = (c) => (c.min === c.max ? `Lv ${c.min}` : `Lv ${c.min}–${c.max}`);
@@ -4975,8 +4983,9 @@
     }));
     box.append(block('Affinities', aff, h('p', { class: 'note', style: 'margin-top:6px', text: 'Resistance in %: the damage it takes is cut by that much. A negative number is a weakness.' })));
 
+    // inline: a feature (its text is shown under the name, and it takes the Features picture); else a skill (its text is the tip)
     const skillRow = (id, tag, inline) => { const s = sk(id);
-      return h('li', { class: 'ddb-skill', 'data-tip': inline ? null : s.desc || null }, ddbImg(s.icon, 24, 'skill-ico'),
+      return h('li', { class: 'ddb-skill', 'data-tip': inline ? null : s.desc || null }, inline ? featureIcon(s.icon, 24, 'skill-ico') : ddbImg(s.icon, 24, 'skill-ico'),
         h('span', null, sklName(s, 'b'), tag ? h('span', { class: 'src-count', text: tag }) : null, inline && s.desc ? h('small', { class: 'ddb-desc' + (s.descJa ? ' tl-name' : ''), 'data-tip': s.descJa ? TL_DESC_TIP(s.descJa) : null, text: s.desc }) : null)); };
     // Features. The Mitama-fused form keeps most and gains or swaps one: those are "Mitama features", shown in both views.
     const gained = x.mt ? x.mt.traits.filter((t) => !x.traits.includes(t)) : [], lost = x.mt ? x.traits.filter((t) => !x.mt.traits.includes(t)) : [];
@@ -9377,7 +9386,7 @@
         if (!it && live && T) {
           const known = !!(S.ddb.data && S.ddb.data.skills[T.id]), name = known ? T.name : 'A feature the game data does not name';
           // its own picture when the game has one, else the features' thumbnail of the digitalize demon's card (the Features boost's picture, tinted)
-          const pic = (cls) => { if (T.icon) { const own = ddbImg(T.icon, 24, cls); if (own) return own; } const ic = skillIcon({ icon: 'digitalize_featureicon' }); ic.classList.add('as-feature'); if (cls !== 'skill-ico') ic.classList.add(cls); return ic; };
+          const pic = (cls) => featureIcon(T.icon, 24, cls);
           const el = h('span', { class: 'rbp-mini rbp-mini-feature', tabindex: 0, 'aria-label': `${name}, feature`, 'data-tip': `${name}${T.desc ? '\n' + T.desc : ''}` }, pic('rbp-mini-pic'));
           return withTip(el, () => tt(pic('skill-ico'), name, `Feature · Slot ${i + 1}`, T.desc ? tipLines(T.desc) : [h('div', { class: 'tt-line', text: 'The game has no text for it' })], note('No demon equipment in this slot')));
         }
