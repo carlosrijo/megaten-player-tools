@@ -1223,7 +1223,8 @@
           ? h('span', { class: 'demon-switching', role: 'status' }, h('span', { class: 'spin ink' }), `Switching to ${S.over.switching}…`)
           : h('button', { type: 'button', class: 'name-btn', 'aria-haspopup': 'dialog', 'data-tip': 'Pick a demon to see your numbers while digitalized with it',
             onclick: () => overviewDemonPick() }, 'No demon', h('span', { class: 'chev down' }, icon('chevron')))),
-        h('span', { class: 'tag tag-off', text: 'Not digitalized' }))));
+        // a warning, not a plain state: with no demon picked, nothing from digitalizing is counted (players took it for a bug)
+        h('span', { class: 'tag tag-warn tag-nodigi', tabindex: 0, 'data-tip': 'Your digitalize boosts aren’t counted. Pick the demon you digitalize with to see them.' }, icon('alert'), 'Not digitalized'))));
     const why = isTrue(DG.digitalized_when_taken) ? 'you were digitalized with it when it was saved' : 'it is the demon you last digitalized with or picked';
     // its icon from the game (32x32, shown at double size, pixel-crisp); its initial when there is none
     // framed in the colour of its alignment (Law / Neutral / Chaos)
