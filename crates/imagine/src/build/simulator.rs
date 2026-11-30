@@ -121,10 +121,13 @@ struct Base {
     /// No character: nothing worn, no expertise, every reading 0 (see `load_blank`).
     blank: bool,
     items: Items,
-    /// The snapshot had no item records (some clients): the pieces are the worn items alone, with the tarot and soul
-    /// read some other way when there were any, and no mods, source items or fusion bonuses. What those add is in the
-    /// reading and stays in `resid`, so the totals still equal the game's; only changes to those parts aren't exact.
+    /// The snapshot had no item record for some worn pieces (some clients, or one item whose record wasn't found): those
+    /// pieces are the worn items alone, with the tarot and soul read some other way when there were any, and no mods,
+    /// source items or fusion bonuses. What those add is in the reading and stays in `resid`, so the totals still equal
+    /// the game's; only changes to those parts aren't exact. The other pieces keep their records.
     gear_partial: bool,
+    /// Which pieces those are (slot names), for the page's notice.
+    gear_partial_slots: Vec<&'static str>,
     texts: Vec<String>,
     level: i32,
     stat_level: i32,
@@ -162,6 +165,7 @@ impl Base {
             blank: false,
             items: Vec::new(),
             gear_partial: false,
+            gear_partial_slots: Vec::new(),
             texts: Vec::new(),
             level: 0,
             stat_level: 0,
@@ -438,10 +442,23 @@ impl Simulator {
         if recs.len() != 15 {
             return Err(user_error("The saved worn gear is incomplete. Take a new snapshot with the game running."));
         }
-        let (items, gear_partial) = match Store::unpack_details(&recs) {
-            Some(i) => (i, false),
-            None => (pieces_without_records(&recs), true),
+        // The records read, slot by slot; a worn slot without one is the piece alone (see `pieces_without_records`).
+        let unread = Store::slots_without_record(&recs);
+        let items = match Store::unpack_details(&recs) {
+            Some(mut read) => {
+                if !unread.is_empty() {
+                    let alone = pieces_without_records(&recs);
+                    for &k in &unread {
+                        if let (Some(slot), Some(piece)) = (read.get_mut(k), alone.get(k)) {
+                            *slot = piece.clone();
+                        }
+                    }
+                }
+                read
+            }
+            None => pieces_without_records(&recs),
         };
+        let gear_partial = !unread.is_empty();
 
         let last = json::load(store.last_stats_path())?;
         let pairs: Vec<i32> = json::arr(last.at("pairs")).map(|p| json::int(Some(p))).collect();
@@ -451,6 +468,7 @@ impl Simulator {
         let mut b = Base::empty();
         b.items = items.into_iter().map(|w| w.map(Arc::new)).collect();
         b.gear_partial = gear_partial;
+        b.gear_partial_slots = unread.iter().filter_map(|&k| client_reader::SLOT_NAMES.get(k).copied()).collect();
         b.texts = recs.iter().map(|r| r.text.clone()).collect();
         b.stat_level = json::int(last.at("level"));
         b.taken_at = json::str(last.at("taken_at"));
@@ -1097,6 +1115,7 @@ impl Simulator {
                 "blank": b.blank, // no character behind the build: the numbers are what the build gives by itself
                 // the worn pieces' own records weren't read: no mods, source items or fusion bonuses on them
                 "gear_partial": b.gear_partial,
+                "gear_partial_slots": b.gear_partial_slots,
                 // the saved digitalize demon, as the demon list names it
                 "demon_key": b.saved_demon_key(),
                 "slots": SLOT_NAMES, "hp_known": b.cal.is_some(),

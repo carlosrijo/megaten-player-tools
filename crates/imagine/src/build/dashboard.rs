@@ -372,8 +372,10 @@ impl Dashboard {
         let all = self.ctx.gear()?.compute(&texts, Some(&ids), tarot.as_deref(), soul.as_deref(), details.as_deref(), store.tooltips_level()?, None)?;
         let mut gear: Vec<Row> = Vec::new();
         let fuse_fx = ItemEffects::new(Arc::clone(&self.ctx.data), "NEUTRAL", 0, IndexMap::new()); // only for the fusion bonus tables
-        // Items with a tooltip, or with a record (bonuses from ids; named from the item list until its tooltip is seen).
-        for rec in recs.iter().filter(|r| r.id > 0 && (!r.text.is_empty() || r.detail.is_some())) {
+        // Every worn item, whatever was read of it: with a tooltip, or with a record (bonuses from ids; named from the item
+        // list until its tooltip is seen), or neither (just the piece: the page says no bonuses were read for it, and the
+        // snapshot said so too). A piece whose record or tooltip is missing must not drop out of the list.
+        for rec in recs.iter().filter(|r| r.id > 0) {
             let info = if rec.text.is_empty() { None } else { Some(TooltipParser::info(&rec.text)) };
             let name = match info.as_ref().map(|i| i.base_name.clone()) {
                 Some(n) => n,

@@ -1006,6 +1006,9 @@ fn sets(t: &Target, pipe: &Pipeline) -> Result<i32> {
     if grid.details.is_some() {
         console::write_line(&format!("  item bonuses from each item's record and the server data ({})", g.item_source));
     }
+    if !grid.details_unread.is_empty() {
+        console::write_line(&format!("  item records not read for some slots (their bonuses come from saved tooltips): {}", grid.records_text()));
+    }
     if !has_ench {
         console::write_line("  (tarot/soul ids couldn't be read from memory, so fusion sets go by the crystal names in saved tooltips)");
     }

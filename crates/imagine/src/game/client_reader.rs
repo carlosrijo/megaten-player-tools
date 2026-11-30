@@ -609,7 +609,7 @@ pub fn read_gear_grids(mem: &GameMemory) -> Vec<GearGrid> {
             if matched < 12 {
                 continue;
             }
-            res.push(GearGrid { address: r.base + pp, ids, tarot, soul, matched, newest_ms: newest, details: None, details_missing: None });
+            res.push(GearGrid { address: r.base + pp, ids, tarot, soul, matched, newest_ms: newest, details: None, details_missing: None, details_unread: Vec::new() });
             if res.len() >= 16 {
                 return res;
             }
@@ -619,45 +619,62 @@ pub fn read_gear_grids(mem: &GameMemory) -> Vec<GearGrid> {
 }
 
 /// What the logged-in character wears right now. The worn items come from the character's own equip map
-/// ([`read_worn_items`]) and the tarot/soul enchant ids from each worn item's own record.
-/// If those records can't be read, the gear grid that shows the same items supplies the enchant ids; when no grid
+/// ([`read_worn_items`]) and the tarot/soul enchant ids from each worn item's own record. The records are read slot by
+/// slot: a worn slot whose record isn't found is listed in `details_unread` and left without details; the other slots
+/// keep theirs (the gear grid that shows the same items then supplies the unread slots' enchant ids, when there is one).
+/// If no record can be read at all, the gear grid that shows the same items supplies the enchant ids; when no grid
 /// matches either (some clients have none at all), tarot and soul are EMPTY (C# null) and only the items are known.
 /// If the equip map can't be found, falls back to the old rule: the complete grid written most recently.
 pub fn live_gear(mem: &GameMemory) -> Option<GearGrid> {
     let equips = own_equipment_objects(mem);
     let worn = read_worn_items_in(mem, &equips);
     let mut why: Option<&'static str> = None;
+    let mut grids_read: Option<Vec<GearGrid>> = None;
     if let Some(w) = &worn {
         match read_worn_details(mem, &equips, w) {
-            Ok(details) => {
+            Ok(found) => {
+                let mut tarot: Vec<i32> = found.read.iter().map(|d| d.as_ref().map_or(0, |d| d.tarot)).collect();
+                let mut soul: Vec<i32> = found.read.iter().map(|d| d.as_ref().map_or(0, |d| d.soul)).collect();
+                if !found.unread.is_empty() {
+                    // The worn slots without a record: a gear grid that shows the same items can still give their tarot
+                    // and soul; without one those are not known (empty = unknown, as when no record could be read),
+                    // and the slots with a record keep theirs in their details.
+                    let grids = grids_read.insert(read_gear_grids(mem));
+                    match newest_first(grids, &|g| g.ids == *w) {
+                        Some(g) if g.tarot.len() == 15 && g.soul.len() == 15 => {
+                            for &(k, _) in &found.unread {
+                                tarot[k] = g.tarot[k];
+                                soul[k] = g.soul[k];
+                            }
+                        }
+                        _ => {
+                            tarot = Vec::new();
+                            soul = Vec::new();
+                        }
+                    }
+                }
                 return Some(GearGrid {
                     address: 0,
                     ids: w.clone(),
-                    tarot: details.iter().map(|d| d.as_ref().map_or(0, |d| d.tarot)).collect(),
-                    soul: details.iter().map(|d| d.as_ref().map_or(0, |d| d.soul)).collect(),
+                    tarot,
+                    soul,
                     matched: w.iter().filter(|&&i| i > 0).count() as i32,
                     newest_ms: 0,
-                    details: Some(details),
+                    details: Some(found.read),
                     details_missing: None,
+                    details_unread: found.unread,
                 });
             }
             Err(e) => why = Some(e),
         }
     }
-    let grids = read_gear_grids(mem);
-    // OrderByDescending(NewestMs).FirstOrDefault(): the first of the newest
-    let newest_first = |pred: &dyn Fn(&GearGrid) -> bool| -> Option<GearGrid> {
-        let mut best: Option<&GearGrid> = None;
-        for g in grids.iter().filter(|g| pred(g)) {
-            if best.is_none_or(|b| g.newest_ms > b.newest_ms) {
-                best = Some(g);
-            }
-        }
-        best.cloned()
+    let grids = match grids_read {
+        Some(g) => g,
+        None => read_gear_grids(mem),
     };
     let g = match worn {
-        None => newest_first(&|g| g.matched == 15),
-        Some(w) => newest_first(&|g| g.ids == w).or_else(|| {
+        None => newest_first(&grids, &|g| g.matched == 15),
+        Some(w) => newest_first(&grids, &|g| g.ids == w).or_else(|| {
             Some(GearGrid {
                 address: 0,
                 ids: w.clone(),
@@ -667,10 +684,22 @@ pub fn live_gear(mem: &GameMemory) -> Option<GearGrid> {
                 newest_ms: 0,
                 details: None,
                 details_missing: None,
+                details_unread: Vec::new(),
             })
         }),
     };
     g.map(|g| GearGrid { details_missing: why.or(Some("worn-item map not found")), ..g })
+}
+
+/// OrderByDescending(NewestMs).FirstOrDefault(): the first of the newest grid that `pred` accepts.
+fn newest_first(grids: &[GearGrid], pred: &dyn Fn(&GearGrid) -> bool) -> Option<GearGrid> {
+    let mut best: Option<&GearGrid> = None;
+    for g in grids.iter().filter(|g| pred(g)) {
+        if best.is_none_or(|b| g.newest_ms > b.newest_ms) {
+            best = Some(g);
+        }
+    }
+    best.cloned()
 }
 
 // ---------- Worn items of the logged-in character: always present, empty slots included ----------
@@ -929,14 +958,118 @@ fn walk_equip_map(mem: &GameMemory, head: i64, size: i32) -> Option<Vec<i32>> {
 // Checked on Rubito: all 15 slots equal the enchants named in the item tooltips, including the two the grid had wrong;
 // and on Rokujuu (6 empty slots, no gear grid in that client). Sources, mods and fuse bonuses checked against Rubito's
 // tooltips (Spiral Ring License = Christmas Citrine Ring+5's stats; Levi Blaster fuse 50/50/50 = +45 LNG-R/Spell/Support).
-/// The full record of each worn item, in SLOT_NAMES order (None for empty slots), or None when any worn slot can't
-/// be read unambiguously.
+/// Why a worn slot's record wasn't read: the check that failed, as a short phrase for the log (never anything from
+/// memory). The strongest one is kept per slot.
+const UNREAD_NOT_FOUND: &str = "not found";
+/// The item id and the full object id matched, but the flags word at +12 is neither of the two known values.
+const UNREAD_FLAGS: &str = "other flags";
+/// Two copies of the record in memory disagree on more than the durability (the old copy of a re-modded item, say).
+pub const UNREAD_COPIES: &str = "copies disagree";
+
+/// What looking for the worn items' records found: `read` is the record of each worn slot (None for an empty slot and
+/// for a worn slot whose record wasn't read), `unread` lists the worn slots without one, each with the check that failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct WornRecords {
+    read: Vec<Option<WornItem>>,
+    unread: Vec<(usize, &'static str)>,
+}
+
+/// Collects the worn items' records from memory buffers, slot by slot: a slot whose record can't be read
+/// unambiguously (not found, or two copies that disagree) is left out alone; the others are kept.
+struct RecordScan<'a> {
+    worn: &'a [i32],
+    /// (item id, object id) -> slot, from the equipment object's object-id map
+    obj_of: &'a std::collections::HashMap<(i32, u64), usize>,
+    ids: Vec<i32>,
+    lo: i32,
+    hi: i32,
+    res: Vec<Option<WornItem>>,
+    other_flags: [bool; 15],
+    conflict: [bool; 15],
+}
+
+impl<'a> RecordScan<'a> {
+    fn new(worn: &'a [i32], obj_of: &'a std::collections::HashMap<(i32, u64), usize>) -> RecordScan<'a> {
+        // Every record wanted starts with a worn item's id (+0 is the key's item id), so a vectorised range check on the
+        // ids skips almost all of memory; the exact id test then drops the in-range strangers. Same hits, same order, as
+        // the old step-by-4 loop over every offset (~0.45 s of a snapshot).
+        let ids: Vec<i32> = obj_of.keys().map(|&(id, _)| id).collect();
+        let (lo, hi) = (ids.iter().copied().min().unwrap_or(1), ids.iter().copied().max().unwrap_or(0));
+        RecordScan { worn, obj_of, ids, lo, hi, res: vec![None; 15], other_flags: [false; 15], conflict: [false; 15] }
+    }
+
+    /// Looks through one buffer (a region of the game's memory, or any bytes) for records.
+    fn feed(&mut self, buf: &[u8]) {
+        let mut p = 0usize;
+        while let Some(pp) = find_i32_in_range(buf, self.lo, self.hi, p) {
+            p = pp + 4;
+            if pp + 56 > buf.len() {
+                break;
+            }
+            if !self.ids.contains(&i32_at(buf, pp)) {
+                continue;
+            }
+            let obj = u32_at(buf, pp + 4) as u64 | (u32_at(buf, pp + 8) as u64) << 32;
+            let Some(&k) = self.obj_of.get(&(i32_at(buf, pp), obj)) else { continue };
+            let flags = u32_at(buf, pp + 12);
+            if flags != 0x0000_0001 && flags != 0x0101_0001 {
+                self.other_flags[k] = true; // this item's own record (item id and object id), in a form not known
+                continue;
+            }
+            if self.conflict[k] {
+                continue;
+            }
+            let src = |v: i32| if v <= 0 { 0 } else { v };
+            let mut w = WornItem {
+                id: self.worn[k],
+                tarot: ench(i16_at(buf, pp + 26)),
+                soul: ench(i16_at(buf, pp + 28)),
+                basic: src(i32_at(buf, pp + 44)),
+                special: src(i32_at(buf, pp + 48)),
+                mods: (0..5).map(|i| u16_at(buf, pp + 30 + i * 2) as i32).collect(),
+                fuse: (0..3).map(|i| buf[pp + 52 + i] as i8 as i32).collect(),
+                durability: if flags == 0x0101_0001 { buf[pp + 17] as i32 } else { -1 },
+                max_durability: buf[pp + 20] as i8 as i32,
+            };
+            if let Some(old) = &self.res[k] {
+                // Copies must agree on everything but durability (only one copy has it): otherwise don't guess.
+                // That slot alone is left unread; the other slots' records are their own.
+                if old.tarot != w.tarot || old.soul != w.soul || old.basic != w.basic || old.special != w.special || old.mods != w.mods || old.fuse != w.fuse {
+                    self.conflict[k] = true;
+                    self.res[k] = None;
+                    continue;
+                }
+                if w.durability < 0 {
+                    w.durability = old.durability;
+                }
+            }
+            self.res[k] = Some(w);
+        }
+    }
+
+    fn finish(self) -> WornRecords {
+        let mut unread = Vec::new();
+        for k in 0..15 {
+            if self.worn[k] > 0 && self.res[k].is_none() {
+                unread.push((k, if self.conflict[k] { UNREAD_COPIES } else if self.other_flags[k] { UNREAD_FLAGS } else { UNREAD_NOT_FOUND }));
+            }
+        }
+        WornRecords { read: self.res, unread }
+    }
+}
+
+/// The full record of each worn item, in SLOT_NAMES order (None for empty slots and for slots whose record can't be
+/// read unambiguously: those are listed in `unread`). Err when nothing can be read at all: no worn slot has a record, or
+/// the equipment object or its maps aren't as expected.
 /// Err says which check failed (for the log and the self-check; nothing from memory in it).
+///
+/// The records are taken slot by slot: one item whose record isn't found (or has two copies that disagree) no longer
+/// takes every other slot's details with it.
 ///
 /// The object id is compared in full (64 bits: the node's +24 int64 against the record's +4 low / +8 high word). It
 /// was first required to fit in 32 bits with +8 = 0, which held on the clients checked but is not a rule of the game.
 /// When the client holds more than one equipment object for the own character, each is tried and they must agree.
-fn read_worn_details(mem: &GameMemory, own: &IndexSet<i64>, worn: &[i32]) -> Result<Vec<Option<WornItem>>, &'static str> {
+fn read_worn_details(mem: &GameMemory, own: &IndexSet<i64>, worn: &[i32]) -> Result<WornRecords, &'static str> {
     if own.is_empty() {
         return Err("no own equipment object");
     }
@@ -954,59 +1087,21 @@ fn read_worn_details(mem: &GameMemory, own: &IndexSet<i64>, worn: &[i32]) -> Res
         }
     }
     let Some(obj_of) = obj_of else { return Err(why) };
-    let src = |v: i32| if v <= 0 { 0 } else { v };
-    let mut res: Vec<Option<WornItem>> = vec![None; 15];
-    // Every record wanted starts with a worn item's id (+0 is the key's item id), so a vectorised range check on the
-    // ids skips almost all of memory; the exact id test then drops the in-range strangers. Same hits, same order, as
-    // the old step-by-4 loop over every offset (~0.45 s of a snapshot).
-    let ids: Vec<i32> = obj_of.keys().map(|&(id, _)| id).collect();
-    let (lo, hi) = (ids.iter().copied().min().unwrap_or(1), ids.iter().copied().max().unwrap_or(0));
+    let mut scan = RecordScan::new(worn, &obj_of);
     for (_, buf) in mem.scan() {
-        let buf: &[u8] = &buf;
-        let mut p = 0usize;
-        while let Some(pp) = find_i32_in_range(buf, lo, hi, p) {
-            p = pp + 4;
-            if pp + 56 > buf.len() {
-                break;
-            }
-            if !ids.contains(&i32_at(buf, pp)) {
-                continue;
-            }
-            let flags = u32_at(buf, pp + 12);
-            if flags != 0x0000_0001 && flags != 0x0101_0001 {
-                continue;
-            }
-            let obj = u32_at(buf, pp + 4) as u64 | (u32_at(buf, pp + 8) as u64) << 32;
-            let Some(&k) = obj_of.get(&(i32_at(buf, pp), obj)) else { continue };
-            let mut w = WornItem {
-                id: worn[k],
-                tarot: ench(i16_at(buf, pp + 26)),
-                soul: ench(i16_at(buf, pp + 28)),
-                basic: src(i32_at(buf, pp + 44)),
-                special: src(i32_at(buf, pp + 48)),
-                mods: (0..5).map(|i| u16_at(buf, pp + 30 + i * 2) as i32).collect(),
-                fuse: (0..3).map(|i| buf[pp + 52 + i] as i8 as i32).collect(),
-                durability: if flags == 0x0101_0001 { buf[pp + 17] as i32 } else { -1 },
-                max_durability: buf[pp + 20] as i8 as i32,
-            };
-            if let Some(old) = &res[k] {
-                // Copies must agree on everything but durability (only one copy has it): otherwise don't guess.
-                if old.tarot != w.tarot || old.soul != w.soul || old.basic != w.basic || old.special != w.special || old.mods != w.mods || old.fuse != w.fuse {
-                    return Err("two copies of an item record disagree");
-                }
-                if w.durability < 0 {
-                    w.durability = old.durability;
-                }
-            }
-            res[k] = Some(w);
-        }
+        scan.feed(&buf);
     }
-    for k in 0..15 {
-        if worn[k] > 0 && res[k].is_none() {
-            return Err("an item record not found");
-        }
+    accept(scan.finish(), worn)
+}
+
+/// A read with at least one record is kept, slot by slot. A read with none (while something is worn) is an error:
+/// something about this client or character is different as a whole, and the caller falls back as before.
+fn accept(found: WornRecords, worn: &[i32]) -> Result<WornRecords, &'static str> {
+    let worn_count = worn.iter().filter(|&&i| i > 0).count();
+    if worn_count > 0 && found.unread.len() == worn_count {
+        return Err(if found.unread.iter().any(|u| u.1 == UNREAD_FLAGS) { "no item record with known flags" } else { "no item record found" });
     }
-    Ok(res)
+    Ok(found)
 }
 
 /// The worn-items object-id map of one equipment object (equipment +60 / +64, see above): (item id, object id) -> slot.
@@ -1317,6 +1412,146 @@ mod tests {
         assert_eq!(own_name_and_level(&s), Some(("Chidori Y.".to_string(), 87)));
         s[132] = 0;
         assert_eq!(own_name_and_level(&s), None);
+    }
+}
+
+#[cfg(test)]
+mod record_tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    /// 3 worn items: Weapon (100, object 1001), Ring (200, object 1002), Face (300, object 1003).
+    fn worn() -> Vec<i32> {
+        let mut w = vec![0; 15];
+        w[0] = 100;
+        w[2] = 200;
+        w[6] = 300;
+        w
+    }
+
+    fn objects() -> HashMap<(i32, u64), usize> {
+        HashMap::from([((100, 1001), 0), ((200, 1002), 2), ((300, 1003), 6)])
+    }
+
+    /// One item record as the client keeps it, written to the end of `buf` (64 bytes, 4-aligned).
+    fn put(buf: &mut Vec<u8>, id: i32, obj: u64, flags: u32, tarot: i16, mods: [u16; 5], durability: u8) {
+        let mut r = [0u8; 64];
+        r[0..4].copy_from_slice(&id.to_le_bytes());
+        r[4..8].copy_from_slice(&(obj as u32).to_le_bytes());
+        r[8..12].copy_from_slice(&((obj >> 32) as u32).to_le_bytes());
+        r[12..16].copy_from_slice(&flags.to_le_bytes());
+        r[17] = durability;
+        r[20] = 50;
+        r[26..28].copy_from_slice(&tarot.to_le_bytes());
+        r[28..30].copy_from_slice(&32767i16.to_le_bytes());
+        for (i, m) in mods.iter().enumerate() {
+            r[30 + i * 2..32 + i * 2].copy_from_slice(&m.to_le_bytes());
+        }
+        r[44..48].copy_from_slice(&(-1i32).to_le_bytes());
+        r[48..52].copy_from_slice(&(-1i32).to_le_bytes());
+        r[52..55].copy_from_slice(&[10, 20, 30]);
+        buf.extend_from_slice(&r);
+    }
+
+    fn scan(buf: &[u8]) -> WornRecords {
+        let (w, o) = (worn(), objects());
+        let mut s = RecordScan::new(&w, &o);
+        s.feed(buf);
+        s.finish()
+    }
+
+    #[test]
+    fn one_missing_record_leaves_the_other_slots_read() {
+        let mut buf = vec![0u8; 128];
+        put(&mut buf, 100, 1001, 0x0000_0001, 5, [1, 2, 3, 4, 5], 0);
+        put(&mut buf, 200, 1002, 0x0101_0001, 7, [0, 0, 0, 0, 255], 41);
+        // the Face's own record (right item id and object id), in a form the reader doesn't know
+        put(&mut buf, 300, 1003, 0x0000_0003, 9, [0; 5], 0);
+        let r = scan(&buf);
+        assert_eq!(r.unread, vec![(6, UNREAD_FLAGS)]);
+        assert!(r.read[6].is_none());
+        let weapon = r.read[0].as_ref().expect("weapon");
+        assert_eq!((weapon.id, weapon.tarot, weapon.soul, weapon.durability, weapon.max_durability), (100, 5, 0, -1, 50));
+        assert_eq!((weapon.basic, weapon.special), (0, 0));
+        assert_eq!(weapon.mods, vec![1, 2, 3, 4, 5]);
+        assert_eq!(weapon.fuse, vec![10, 20, 30]);
+        let ring = r.read[2].as_ref().expect("ring");
+        assert_eq!((ring.id, ring.tarot, ring.durability), (200, 7, 41));
+        // empty slots have no record and are not unread
+        assert!(r.read[1].is_none() && r.read[3].is_none());
+    }
+
+    #[test]
+    fn a_slot_nothing_matches_is_not_found() {
+        let mut buf = vec![0u8; 64];
+        put(&mut buf, 100, 1001, 1, 5, [0; 5], 0);
+        // another instance of the Ring's item (other object id): not this worn piece's record
+        put(&mut buf, 200, 5555, 1, 7, [0; 5], 0);
+        let r = scan(&buf);
+        assert_eq!(r.unread, vec![(2, UNREAD_NOT_FOUND), (6, UNREAD_NOT_FOUND)]);
+        assert!(r.read[0].is_some());
+    }
+
+    #[test]
+    fn a_big_object_id_matches_in_full() {
+        let w = worn();
+        let o = HashMap::from([((100, 0x1_0000_0000u64 | 1001), 0usize)]);
+        let mut buf = vec![0u8; 64];
+        put(&mut buf, 100, 1001, 1, 5, [0; 5], 0); // same low word, high word 0: another object
+        let mut s = RecordScan::new(&w[..], &o);
+        s.feed(&buf);
+        assert!(s.res[0].is_none());
+        let mut buf = vec![0u8; 64];
+        put(&mut buf, 100, 0x1_0000_0000u64 | 1001, 1, 5, [0; 5], 0);
+        s.feed(&buf);
+        assert!(s.res[0].is_some());
+    }
+
+    #[test]
+    fn two_copies_of_one_record_merge_and_keep_the_durability() {
+        let mut buf = vec![0u8; 64];
+        put(&mut buf, 100, 1001, 0x0000_0001, 5, [1, 2, 3, 4, 5], 0);
+        put(&mut buf, 100, 1001, 0x0101_0001, 5, [1, 2, 3, 4, 5], 33);
+        put(&mut buf, 100, 1001, 0x0000_0001, 5, [1, 2, 3, 4, 5], 0); // the copy without durability comes last
+        let r = scan(&buf);
+        assert_eq!(r.read[0].as_ref().map(|w| w.durability), Some(33));
+        assert!(r.unread.iter().all(|u| u.0 != 0));
+    }
+
+    #[test]
+    fn copies_that_disagree_leave_that_slot_alone() {
+        let mut buf = vec![0u8; 64];
+        put(&mut buf, 100, 1001, 1, 5, [1, 2, 3, 4, 5], 0);
+        put(&mut buf, 100, 1001, 1, 5, [9, 2, 3, 4, 5], 0); // another mod: the old copy of a re-modded item, say
+        put(&mut buf, 100, 1001, 1, 5, [1, 2, 3, 4, 5], 0); // a third copy must not bring the slot back
+        put(&mut buf, 200, 1002, 1, 7, [0; 5], 0);
+        let r = scan(&buf);
+        assert!(r.read[0].is_none());
+        assert!(r.unread.contains(&(0, UNREAD_COPIES)));
+        assert!(r.read[2].is_some(), "the Ring's record is its own");
+        assert_eq!(r.unread.len(), 2); // the Weapon (copies) and the Face (not found)
+    }
+
+    #[test]
+    fn nothing_read_at_all_is_an_error_not_a_partial_read() {
+        let r = scan(&[0u8; 256]);
+        assert_eq!(r.unread.len(), 3);
+        assert_eq!(accept(r, &worn()), Err("no item record found"));
+        let mut buf = vec![0u8; 64];
+        put(&mut buf, 100, 1001, 3, 5, [0; 5], 0);
+        put(&mut buf, 200, 1002, 3, 5, [0; 5], 0);
+        put(&mut buf, 300, 1003, 3, 5, [0; 5], 0);
+        assert_eq!(accept(scan(&buf), &worn()), Err("no item record with known flags"));
+        // one record is enough to keep the read
+        put(&mut buf, 100, 1001, 1, 5, [0; 5], 0);
+        let ok = accept(scan(&buf), &worn()).expect("partial");
+        assert_eq!(ok.unread.len(), 2);
+        // nothing worn: nothing to find, nothing missing
+        let none = vec![0; 15];
+        let o = HashMap::new();
+        let mut s = RecordScan::new(&none, &o);
+        s.feed(&[0u8; 128]);
+        assert_eq!(accept(s.finish(), &none).map(|r| r.unread.len()), Ok(0));
     }
 }
 

@@ -32,7 +32,9 @@ pub struct WornItem {
 }
 
 /// Equipped items with each slot's tarot and soul enchant ids (0 = none). details (None when not read) is each slot's
-/// full item record (an entry is None where C# had a null element).
+/// full item record (an entry is None where C# had a null element). The records are read slot by slot: when some
+/// worn slots' records are found and others not, `details` is Some with None in the slots not found, and
+/// `details_unread` lists them.
 /// C# `record GearGrid(long Address, int[] Ids, int[] Tarot, int[] Soul, int Matched, long NewestMs, WornItem[] Details = null)`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct GearGrid {
@@ -45,6 +47,30 @@ pub struct GearGrid {
     pub details: Option<Vec<Option<WornItem>>>,
     /// Why `details` is None when the worn items were found (which check failed), for the log and the self-check.
     pub details_missing: Option<&'static str>,
+    /// With `details` Some: the worn slots (index into SLOT_NAMES) whose record wasn't read, each with the check that
+    /// failed (a short phrase; nothing from memory). Empty when every worn slot has its record.
+    pub details_unread: Vec<(usize, &'static str)>,
+}
+
+impl GearGrid {
+    /// The worn slots without an item record, as SLOT_NAMES indexes: all of them when no records were read.
+    pub fn slots_without_record(&self) -> Vec<usize> {
+        (0..self.ids.len()).filter(|&k| self.ids[k] > 0 && self.details.as_ref().is_none_or(|d| d.get(k).is_none_or(|w| w.is_none()))).collect()
+    }
+
+    /// How the item records read, for the log and the self-check: "read", "not read (why)", or for a partial read
+    /// "read, 14 of 15 (missing: Face: other flags)". Slot names and the check that failed; nothing from memory.
+    pub fn records_text(&self) -> String {
+        if self.details.is_none() {
+            return format!("not read ({})", self.details_missing.unwrap_or("no reason"));
+        }
+        if self.details_unread.is_empty() {
+            return "read".into();
+        }
+        let worn = self.ids.iter().filter(|&&i| i > 0).count();
+        let missing: Vec<String> = self.details_unread.iter().map(|&(k, why)| format!("{}: {why}", super::client_reader::SLOT_NAMES.get(k).copied().unwrap_or("?"))).collect();
+        format!("read, {} of {worn} (missing: {})", worn.saturating_sub(self.details_unread.len()), missing.join(", "))
+    }
 }
 
 /// C# `record SetRecord(int Id, int[] Pieces, int[] Tokusei)`: one equipment set (pieces) and the effects it gives.
