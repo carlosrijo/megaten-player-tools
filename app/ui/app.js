@@ -8387,20 +8387,33 @@
         for (const [sid, variant] of sp.src) {
           const sd = E.byId.get(sid), c = variant ? (sd ? byBase.get(sd.base) : null) : (way.has(sid) && sd && !sd.mitamaFused ? [sd] : null);
           if (!c || !c.length) return;
-          opts.push(must ? [...new Set(c.filter(must).slice(0, 3).concat(c.slice(0, 3)))] : c.slice(0, 3));
+          // the list of other ways shows every version that can be had (the plain demon, Lucky, Inexperienced ...), not only the easiest
+          const n = every ? 8 : 3;
+          opts.push(must ? [...new Set(c.filter(must).slice(0, n).concat(c.slice(0, n)))] : c.slice(0, n));
         }
         // the easiest version of each demon; when the game makes something else of those, the next easiest
-        let best = null;
-        const tryAll = (k, picked) => {
-          if (k < opts.length) { opts[k].forEach((d) => tryAll(k + 1, picked.concat(d))); return; }
-          if (must && !picked.some(must)) return;
-          const cost = picked.reduce((s2, d) => s2 + costOf(d), 0) + STEP + pluginCost(sp);
-          if (cost >= (best ? best.cost : cap)) return;
-          const parts = picked.map((d, i) => ({ d, lvl: d.lvl, exact: !sp.src[i][1] }));
-          if (check(parts, T, (r) => r.special === sp)) best = { kind: 'special', cost, parts, sp };
+        const search = (os) => {
+          let best = null;
+          const tryAll = (k, picked) => {
+            if (k < os.length) { os[k].forEach((d) => tryAll(k + 1, picked.concat(d))); return; }
+            if (must && !picked.some(must)) return;
+            const cost = picked.reduce((s2, d) => s2 + costOf(d), 0) + STEP + pluginCost(sp);
+            if (cost >= (best ? best.cost : cap)) return;
+            const parts = picked.map((d, i) => ({ d, lvl: d.lvl, exact: !sp.src[i][1] }));
+            if (check(parts, T, (r) => r.special === sp)) best = { kind: 'special', cost, parts, sp };
+          };
+          tryAll(0, []);
+          return best;
         };
-        tryAll(0, []);
-        if (best) keep(best);
+        const first = search(opts);
+        if (!first) return;
+        keep(first);
+        // the list of other ways: one more for every other version of every ingredient (the easiest way that uses it)
+        if (every) opts.forEach((vs, k) => vs.forEach((d) => {
+          if (first.parts[k].d === d) return;
+          const w = search(opts.map((os, i) => (i === k ? [d] : os)));
+          if (w && !out.some((x) => x.sp === sp && x.parts.every((p, i) => p.d === w.parts[i].d))) keep(w);
+        }));
       });
       // two demons of the same race make an elemental
       (sameFor.get(T.id) || []).forEach((r) => {
@@ -8747,12 +8760,11 @@
           const kindOf = (r) => { const f = E.fuse(r.map(at), { log: false, plugins: false }); return f.elemental ? { kind: 'rank', dir: f.elemental } : { kind: d.race === 57 ? 'mitama' : E.isElemental(d) ? 'same' : 'two' }; };
           const cost = (x) => x.parts.reduce((s2, p) => s2 + Q.cost(p.d), 0), lv = (x) => x.parts.reduce((s2, p) => s2 + p.d.lvl, 0);
           every = [
-            // a special fusion as the game lists it (the demons named in it), and also with the easiest version of each
-            // demon when the planner found one that differs
+            // a special fusion as the game lists it (the demons named in it), and also with the versions of its demons
+            // the planner found (the easiest, and one more for each other version) when they differ
             ...R.special.flatMap((sp) => {
               const written = { kind: 'special', sp, parts: sp.src.map(([id, variant]) => ({ d: E.byId.get(id), exact: !variant })).filter((p) => p.d).map((p) => Object.assign(p, { lvl: p.d.lvl })) };
-              const easy = best.find((x) => x.sp === sp);
-              return easy && ftSig(easy) !== ftSig(written) ? [written, easy] : [written];
+              return [written, ...best.filter((x) => x.sp === sp && ftSig(x) !== ftSig(written))];
             }),
             ...R.two.map((r) => Object.assign(kindOf(r), { parts: r.map(at) })),
             ...R.three.map((r) => ({ kind: 'tri', parts: r.map(at) })),
