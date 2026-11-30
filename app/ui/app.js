@@ -2737,7 +2737,8 @@
   /**
    * The game-style tooltip of an expertise skill's icon (the Expertise page's summary and closed groups): icon and name,
    * which expertise and rank give it, then the game's own description (skill-db.json, loaded on first use); until that
-   * is in, or for a skill it lacks, the effects the reader counted. s: { id, name, icon, rank, active, off, expertise, effects, counted }.
+   * is in, or for a skill it lacks, the effects the reader counted. s: { id, name, icon, rank, active, off, expertise, effects, counted,
+   * note (a last line: what a click on the icon does) }.
    */
   function expSkillTip(el, s) {
     loadSkillData();
@@ -2748,6 +2749,7 @@
       return h('div', { class: 'tt' },
         tipHead(s.icon || !x ? skillIcon(s) : sklIcon(x), s.name || '—', [x && x.type === 'passive' || !s.active ? 'Passive skill' : 'Active skill', where].filter(Boolean).join(' · ')),
         ...(x && x.desc ? tipLines(x.desc) : fx.map((t) => h('div', { class: 'tt-line', text: t }))),
+        s.note ? h('div', { class: 'tt-line tt-gap', text: s.note }) : null,
         s.off ? h('div', { class: 'tt-line tt-gap tt-why', text: 'Toggle switched off: its effects are not counted.' })
           : s.counted === false ? h('div', { class: 'tt-line tt-gap tt-why', text: 'Not counted.' }) : null);
     });
@@ -2942,14 +2944,14 @@
     const capOf = () => (X.cap === null || X.cap === undefined ? X.init.result.expertise.cap : X.cap);
     const drawReset = () => {
       const dirty = xpChanged().length > 0 || (X.cap !== null && X.cap !== undefined);
-      const allOpen = defs.filter((d) => !d.chain).every((d) => X.open.has(d.id));
+      const allOpen = defs.every((d) => X.open.has(d.id));
       simFill(resetBox,
-        h('button', { type: 'button', class: 'btn btn-sm', 'data-tip': allOpen ? 'Hide what each expertise’s ranks unlock' : 'Show what every rank of every expertise unlocks',
-          onclick: () => { defs.filter((d) => !d.chain).forEach((d) => (allOpen ? X.open.delete(d.id) : X.open.add(d.id))); render(); } }, allOpen ? 'Collapse all' : 'Expand all'),
+        h('button', { type: 'button', class: 'btn btn-sm', 'data-tip': allOpen ? 'Hide what each expertise’s ranks unlock' : 'Show what every rank of every expertise, chains included, unlocks',
+          onclick: () => { defs.forEach((d) => (allOpen ? X.open.delete(d.id) : X.open.add(d.id))); render(); } }, allOpen ? 'Collapse all' : 'Expand all'),
         h('button', { type: 'button', class: 'btn btn-sm', disabled: dirty ? null : true, 'data-tip': 'Back to your ranks and cap as last read',
           onclick: () => { clearTimeout(X.timer); X.seq++; X.working = false; X.points = simClone(I.build.points); X.cap = null; xpSave(); X.cur = I.result; render(); } }, 'Reset to your ranks'));
     };
-    const ed = expEditor({ defs, P: X.points, P0: I.build.points, cap0: I.result.expertise.cap, RP: (S.data.ranks && S.data.ranks.points) || {}, open: X.open,
+    const ed = expEditor({ defs, P: X.points, P0: I.build.points, cap0: I.result.expertise.cap, RP: (S.data.ranks && S.data.ranks.points) || {}, open: X.open, chainsFirst: true,
       cap: capOf, setCap: (v) => { X.cap = v; xpSave(); },
       ranksNow: () => X.cur.expertise.ranks, ranksBefore: () => I.result.expertise.ranks,
       onRank: () => { drawReset(); xpRunSoon(); }, onCap: () => drawReset() });
@@ -2981,14 +2983,17 @@
       simFill(out, h('section', { class: 'card sim-card' },
         h('div', { class: 'card-head' }, h('h3', { class: 'card-title', text: changed.length ? `With your ${changed.length} change${changed.length === 1 ? '' : 's'}` : 'As you are now' }),
           h('span', { class: 'card-sub', role: 'status', text: X.working ? 'working it out…' : '' })),
-        !changed.length ? h('p', { class: 'note', text: 'Move a rank on the left: the skills it unlocks or loses and what it does to your numbers are listed here.' }) : null,
-        skillRows.length ? [h('h4', { class: 'list-head', text: 'Skills' }), h('div', { class: 'xp-unlocks' }, skillRows)] : null,
-        diff.length ? [h('h4', { class: 'list-head', text: 'Numbers' }), list] : changed.length && !X.working ? h('p', { class: 'note', text: 'These ranks move none of your numbers.' }) : null),
+        !changed.length ? h('p', { class: 'note', text: 'Unlock a chain or move a rank above: the skills it unlocks or loses and what it does to your numbers are listed here.' }) : null,
+        // the card is as wide as the page: the skills and the numbers side by side
+        h('div', { class: 'xp-out-cols' },
+          skillRows.length ? h('div', null, h('h4', { class: 'list-head', text: 'Skills' }), h('div', { class: 'xp-unlocks' }, skillRows)) : null,
+          diff.length ? h('div', null, h('h4', { class: 'list-head', text: 'Numbers' }), list) : changed.length && !X.working ? h('p', { class: 'note', text: 'These ranks move none of your numbers.' }) : null)),
         h('p', { class: 'note', text: `Starts from your gear and ranks as last read (${when(I.meta.stats_at)}, level ${I.meta.level}). As everywhere in the app: no buffs and nothing from the partner demon. Ranks with a choice count the skill you learned in game.` }));
     }
     X.redraw = () => { if (S.page !== 'expertise' || !out.isConnected) return; ed.live(); drawOut(); drawReset(); };
     drawReset(); drawOut();
-    return sect('Expertise planner', null, resetBox, h('div', { class: 'sim-layout xp-layout' }, ed.box, out));
+    // the points, then the chains (left) and the other expertises (right), then what the plan does at the bottom
+    return sect('Expertise planner', null, resetBox, h('div', { class: 'xp-stack xp-layout' }, ed.box, out));
   }
 
   function pageExpertise() {
@@ -5216,6 +5221,20 @@
     return expSkillTip(el, { id: x ? x.id : null, name: s.name, active: !s.passive, expertise: exp, rank: `Class ${Math.floor(rank / 10)} Rank ${rank % 10}`,
       effects: x ? '' : (s.passive ? '' : 'An active skill: it adds no stats by itself') });
   }
+  /** One skill of an expertise rank as its picture alone, for a collapsed row: the game-style tooltip, greyed out (`off`) while the rank isn't reached. */
+  function unlockIcon(s, exp, rank, off, act) {   // act: { tip, run? }: what a click does (a button when there is `run`), told at the end of the tooltip
+    const x = sklByExp(exp, rank, s.name);
+    const ic = x ? sklIcon(x) : h('span', { class: 'skill-ico', 'aria-hidden': 'true' });
+    if (off) ic.classList.add('off');
+    const el = expSkillTip(ic, { id: x ? x.id : null, name: s.name, active: !s.passive, expertise: exp, rank: `Class ${Math.floor(rank / 10)} Rank ${rank % 10}`,
+      effects: x ? '' : (s.passive ? '' : 'An active skill: it adds no stats by itself'), note: act && act.tip });
+    if (act && act.run) {
+      el.classList.add('can-click'); el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', `${s.name}. ${act.tip}`);
+      el.addEventListener('click', (ev) => { ev.stopPropagation(); act.run(); });
+      el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); act.run(); } });
+    }
+    return el;
+  }
   /** skill id -> the compendium demons that learn it or have it as a feature (from the Demon Database's data), made once. */
   function sklDemons() {
     const D = S.skl, dd = S.ddb.data;
@@ -6724,7 +6743,8 @@
   function expEditor(c) {
     const { defs, P, P0, cap0 } = c, RP = c.RP || {};
     const baseRank = (id) => Math.floor(n0(P0[id]) / 10000), rankOf = (id) => Math.floor(n0(P[id]) / 10000);
-    const box = h('div', { class: 'sim-exp' });
+    const box = h('div', { class: c.chainsFirst ? 'xp-editor' : 'sim-exp' });   // chains first: the points bar, then two columns (chains | the other expertises), each its own card
+    const paints = new Map();   // expertise id -> repaint of its row: a chain that raises the expertises it is made of refreshes their sliders
     // The line is built once and only its texts are refreshed, so the box being typed in is never replaced under the cursor.
     const spent = h('span', { class: 'card-sub' }), freeTag = h('span', { class: 'tag' }), meter = h('span', { class: 'exp-bar' }, h('i')), capNote = h('p', { class: 'note' });
     const capIn = h('input', { class: 'input sim-cap-in', type: 'number', min: 0, step: 1000, inputmode: 'numeric', placeholder: 'no cap', 'aria-label': 'Expertise point cap, in pt' });
@@ -6786,6 +6806,7 @@
         P[d.id] = v === base ? n0(P0[d.id]) : v * 10000;   // untouched: the exact points as read (part of a rank counts toward chains)
         paint(); c.onRank();
       };
+      paints.set(d.id, paint);
       slider.addEventListener('input', () => set(Number(slider.value)));
       const step = (by, text, tip) => h('button', { type: 'button', class: 'btn btn-ghost btn-square btn-sm', 'aria-label': tip, 'data-tip': tip, onclick: () => set(rankOf(d.id) + by) }, text);
       el.append(h('button', { type: 'button', class: 'sim-exp-name', 'aria-expanded': String(open), 'data-tip': 'What its ranks unlock',
@@ -6799,9 +6820,126 @@
     };
     const regular = defs.filter((d) => !d.chain), chains = defs.filter((d) => d.chain);
     const trained = regular.filter((d) => baseRank(d.id) > 0), rest = regular.filter((d) => baseRank(d.id) === 0);
-    const chainBox = h('div', { class: 'sim-chains' });
+    const chainBox = h('div', { class: c.chainsFirst ? 'sim-chain-rows' : 'sim-chains' });
+
+    // ---- chains first (the Expertise page's planner): every chain there is, grey until reached; a click raises what it needs ----
+    const byNum = new Map(defs.map((d) => [Number(d.id), d]));
+    const shortRank = (r) => `${Math.floor(r / 10)}-${r % 10}`;
+    /** How a chain is worked out (the reader's `chain_ranks`, same arithmetic): each source at the rank the chain asks for, and the sources' shares of their points add up to its points. */
+    const chainSum = (d, pts) => d.needs.reduce((s, x) => s + Math.trunc(n0(pts.get(Number(x.id))) * x.share), 0);
+    /**
+     * The lowest ranks that reach a chain, from the ranks in the plan now: every source at the rank the chain asks for,
+     * and when that does not give it a first rank yet (Mastery of Three Forms of Life asks for rank 0 of each), whole
+     * ranks more on the source that gives it the most per point. Only ever raises. Returns the new points of the
+     * sources that change (id -> points), an empty map when it is reached already, or null when it can't be reached.
+     */
+    const chainPlan = (d, rank = 1) => {
+      if (!d.needs.length) return null;
+      const need = Math.max(1, rank) * 10000;   // the chain's points: 10000 per rank, and it takes at least one rank to be unlocked at all
+      const want = new Map(d.needs.map((x) => [Number(x.id), n0(P[x.id])]));
+      for (const x of d.needs) {
+        const sd = byNum.get(Number(x.id));
+        if (!sd) return null;   // a source with no slider here
+        if (Math.floor(want.get(Number(x.id)) / 10000) < x.rank) want.set(Number(x.id), Math.min(x.rank, sd.max) * 10000);
+      }
+      if (d.needs.some((x) => Math.floor(want.get(Number(x.id)) / 10000) < x.rank)) return null;
+      for (let guard = 0; chainSum(d, want) < need && guard < 2000; guard++) {
+        const room = d.needs.filter((x) => Math.floor(want.get(Number(x.id)) / 10000) < byNum.get(Number(x.id)).max);
+        if (!room.length) return null;
+        room.sort((p, q) => q.share - p.share || n0(P[q.id]) - n0(P[p.id]));
+        const id = Number(room[0].id);
+        want.set(id, (Math.floor(want.get(id) / 10000) + 1) * 10000);
+      }
+      if (chainSum(d, want) < need) return null;
+      const raise = new Map();
+      want.forEach((pts, id) => { if (pts > n0(P[id])) raise.set(id, pts); });
+      return raise;
+    };
+    /** Unlock a chain up to `rank` (default: its first rank): raise the expertises it is made of as `chainPlan` says. */
+    const fillChain = (d, rank) => {
+      const raise = chainPlan(d, rank);
+      if (!raise || !raise.size) return;
+      raise.forEach((pts, id) => {
+        const r = Math.floor(pts / 10000);
+        P[id] = r === baseRank(id) ? n0(P0[id]) : pts;   // back at the rank as read: the exact points as read
+        const paint = paints.get(id);
+        if (paint) paint();
+      });
+      if (c.fold) drawRest();
+      drawBar();
+      c.onRank();
+    };
+    /** The expertises a chain is made of that the plan has moved off the ranks as read. */
+    const chainMoved = (d) => d.needs.filter((x) => n0(P[x.id]) !== n0(P0[x.id]));
+    /** "Reset" on a chain that is unlocked: the expertises it is made of go back to your ranks as read (nothing else moves). */
+    const resetChain = (d) => {
+      const back = chainMoved(d);
+      if (!back.length) return;
+      back.forEach((x) => {
+        P[x.id] = n0(P0[x.id]);
+        const paint = paints.get(Number(x.id));
+        if (paint) paint();
+      });
+      if (c.fold) drawRest();
+      drawBar();
+      c.onRank();
+    };
+    /**
+     * A closed chain's pictures: every skill its ranks give, grey where the chain hasn't got to that rank. A click on a grey
+     * one unlocks the chain up to it (`fillChain` with that skill's rank); hovering one lights the pictures that click
+     * would unlock. A skill the chain can't get to (what it is made of tops out below it) says so and does nothing.
+     */
+    const iconLine = (d, have, planFor, stepsOf) => {
+      const line = h('div', { class: 'sim-chain-icons' });
+      const light = (rank) => line.querySelectorAll('.skill-ico').forEach((i) => i.classList.toggle('will', rank !== null && i.classList.contains('off') && Number(i.dataset.rank) <= rank));
+      d.unlocks.forEach((u) => u.skills.forEach((s) => {
+        const off = u.rank > have, p = off ? planFor(u.rank) : null;
+        const act = !off ? null
+          : p && p.size ? { run: () => fillChain(d, u.rank), tip: `Click to unlock ${d.name} up to this skill (${shortRank(Math.max(1, u.rank))}): raises ${stepsOf(p)}.` }
+          : p === null ? { tip: `${d.name} can’t get this far: what it is made of tops out below it.` } : null;
+        const ic = unlockIcon(s, d.name, u.rank, off, act);
+        ic.dataset.rank = String(u.rank);
+        line.append(ic);
+      }));
+      line.addEventListener('pointerover', (ev) => { const i = ev.target.closest('.can-click'); light(i ? Number(i.dataset.rank) : null); });
+      line.addEventListener('pointerleave', () => light(null));
+      return line;
+    };
+    const chainRow = (d, a, b) => {
+      // plan: what a click raises; none for a chain reached, one the plan has just made reachable (the reader's answer is on its way) or one that can't be
+      const plans = new Map(), planFor = (r) => { const k = Math.max(1, r); if (!plans.has(k)) plans.set(k, chainPlan(d, k)); return plans.get(k); };
+      const open = c.open.has(d.id), plan0 = b ? undefined : planFor(1), plan = plan0 && plan0.size ? plan0 : null;
+      const stepsOf = (p) => [...p].map(([id, pts]) => `${byNum.get(id).name} to ${shortRank(Math.floor(pts / 10000))}`).join(', ');
+      // unlocked as the plan stands: the reader's answer says so (b), or the plan already holds everything the chain needs and the answer is on its way: Reset is there at once, with no "working" text
+      const ready = !!b || (!!plan0 && plan0.size === 0);
+      const moved = ready ? chainMoved(d) : [];
+      const made = d.needs.map((x) => `${Math.round(x.share * 100)}% of ${x.name}${x.rank ? ` (from ${simRank(x.rank)})` : ''}`).join(' + ');
+      const detail = h('div', { class: 'sim-exp-detail' });
+      const have = b || -1;   // a chain that isn't unlocked gives nothing, not even what its rank 0 would
+      if (open) detail.append(made ? h('p', { class: 'note sim-chain-made', text: `Made of ${made}. It costs no points of its own.` }) : null, unlockList(d, have));
+      const el = h('div', { class: 'sim-exp-row sim-chain-row' + (a !== b ? ' changed' : '') + (b ? '' : ' off') + (plan ? ' can-fill' : ''),
+          onclick: (ev) => { if (plan && !ev.target.closest('button, .sim-exp-detail, .sim-chain-icons')) fillChain(d); } },
+        h('button', { type: 'button', class: 'sim-exp-name', 'aria-expanded': String(open), 'data-tip': 'What its ranks unlock',
+          onclick: () => { if (c.open.has(d.id)) c.open.delete(d.id); else c.open.add(d.id); drawChains(); } },
+          h('span', { class: 'chev' }, icon('chevron')), h('span', { text: d.name }), a === b ? null : chgDot(!a ? 'new' : !b ? 'gone' : 'upd')),
+        h('span', { class: 'sim-exp-val' }, h('span', { class: 'sim-exp-rank', text: b ? simRank(b) : 'Not reached' }), a && a !== b ? h('span', { class: 'sim-exp-was', text: `was ${shortRank(a)}` }) : null),
+        plan ? h('button', { type: 'button', class: 'btn btn-sm sim-chain-fill',
+          'data-tip': `Raises ${stepsOf(plan)}: the lowest ranks that unlock ${d.name}.`,
+          onclick: () => fillChain(d) }, 'Unlock')
+          : ready ? h('button', { type: 'button', class: 'btn btn-sm sim-chain-fill', disabled: moved.length ? null : true,
+            'data-tip': moved.length ? `Puts ${moved.map((x) => x.name).join(', ')} back to your ranks as last read.` : `${d.name} is made of expertises that are at your ranks as last read: nothing to reset.`,
+            onclick: () => resetChain(d) }, 'Reset')
+          : plan0 === null ? h('span', { class: 'note', text: made ? 'Can’t be unlocked' : 'The game data has no recipe for it' })
+          : h('span'),
+        // closed: the pictures of every skill its ranks give, in a line under the name (grey where the chain hasn't got to that rank); open: the full list below
+        // a click on one unlocks the chain up to that skill (the lowest ranks of what it is made of that get it that far); hovering shows how far that goes
+        open ? null : iconLine(d, have, planFor, stepsOf),
+        detail);
+      return el;
+    };
     const drawChains = () => {
       const now = c.ranksNow(), before = c.ranksBefore();
+      if (c.chainsFirst) { chainBox.replaceChildren(...chains.map((d) => chainRow(d, n0(before[d.id]), n0(now[d.id])))); return; }
       chainBox.replaceChildren(...chains.map((d) => {
         const a = n0(before[d.id]), b = n0(now[d.id]);
         if (!a && !b && !c.open.has('chains')) return null;
@@ -6822,10 +6960,16 @@
         shown ? 'Hide them' : `Show all ${rest.length}`) : null;
       simFill(restBox, h('h3', { class: 'list-head sim-list-head' }, 'Not trained yet', h('small', { text: c.fold ? 'raise one to plan it' : '' }), btn), shown ? rest.map(row) : null);
     };
-    simFill(box, bar,
-      trained.length ? [h('h3', { class: 'list-head', text: 'Your expertise' }), trained.map(row)] : null,
-      h('h3', { class: 'list-head sim-list-head' }, 'Chain expertise', h('small'), allChains), chainBox,
-      rest.length ? restBox : null);
+    const trainedList = trained.length ? [h('h3', { class: 'list-head', text: 'Your expertise' }), trained.map(row)] : null;
+    if (c.chainsFirst) {
+      simFill(box, h('div', { class: 'sim-exp' }, bar),
+        h('div', { class: 'xp-cols' },
+          h('div', { class: 'sim-exp' }, h('h3', { class: 'list-head', text: 'Chain expertise' }),
+            h('p', { class: 'note', text: 'Grey ones aren’t unlocked. Unlock raises what a chain is made of to the lowest ranks that unlock it; Reset puts that back to your ranks.' }), chainBox),
+          h('div', { class: 'sim-exp' }, trainedList, rest.length ? restBox : null)));
+    } else {
+      simFill(box, bar, trainedList, h('h3', { class: 'list-head sim-list-head' }, 'Chain expertise', h('small'), allChains), chainBox, rest.length ? restBox : null);
+    }
     if (rest.length) drawRest();
     drawChains();
     return { box, live: () => { drawBar(); drawChains(); } };
