@@ -1517,6 +1517,36 @@ body.has-assistant .toast:last-child::after { content: ""; position: absolute; r
 .sim-chains { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 28px; }
 .sim-chain { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
 .sim-chain.off { color: var(--text-3); }
+/* the Expertise page's planner: every chain as a row like the sliders' (name, class and rank, then what a click does); grey until reached */
+.sim-chain-row.off .sim-exp-name, .sim-chain-row.off .sim-exp-rank { color: var(--text-3); }
+.sim-chain-row.can-fill { cursor: pointer; }
+.sim-chain-row.can-fill:hover .sim-exp-name, .sim-chain-row.can-fill:hover .sim-exp-rank { color: var(--text-2); }
+.sim-chain-row .note { margin: 0; font-size: 12px; }
+.sim-chain-fill { justify-self: end; width: 64px; padding: 0; justify-content: center; }   /* Unlock and Reset are the same size, so the button doesn't change width when it swaps */
+/* the Expertise page's planner, top to bottom: the points, two columns (chains | the other expertises), then what the plan does */
+.xp-stack { display: grid; gap: 14px; min-width: 0; }
+.xp-stack > .xp-out { display: grid; gap: 12px; }   /* (the narrow-window rule for the Build Planner's result would flatten it) */
+.xp-editor { display: grid; gap: 14px; min-width: 0; }
+.xp-cols { display: grid; grid-template-columns: minmax(0, 6fr) minmax(460px, 5fr); gap: 14px; align-items: start; }   /* the chains a little wider than the rest; the sliders keep room to be used */
+.xp-cols > .sim-exp { min-width: 0; }
+.xp-cols .sim-exp-row { grid-template-columns: minmax(70px, 1fr) 100px minmax(120px, 1.2fr) 44px; gap: 4px; }
+.xp-cols .sim-chain-row { grid-template-columns: minmax(110px, 1fr) 118px 70px; }
+.xp-cols .sim-exp-ctl { gap: 0; }
+.xp-cols .sim-range { margin: 0 2px; min-width: 24px; }
+.xp-out-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0 36px; align-items: start; }
+.xp-out-cols:empty { display: none; }
+@media (max-width: 1180px) { .xp-cols { grid-template-columns: minmax(0, 1fr); } }
+.sim-chain-made { margin: 2px 0 4px 20px; }
+/* a closed chain: its skills' pictures under the name, grey while the chain hasn't got to the rank that gives them */
+.sim-chain-icons { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; margin: -4px 0 6px 20px; }
+.sim-chain-icons:empty { display: none; }
+.sim-chain-icons .skill-ico { width: 20px; height: 20px; border-radius: 3px; }
+.sim-chain-icons .skill-ico img { width: 20px; height: 20px; }
+.sim-chain-icons .skill-ico.off { opacity: .35; filter: grayscale(1); }
+/* a grey one can be clicked: the chain is unlocked up to it; hovering lights it and every grey one before it (what the click unlocks) */
+.sim-chain-icons .skill-ico.can-click { cursor: pointer; }
+.sim-chain-icons .skill-ico.will { opacity: .9; filter: none; outline: 1px solid var(--exp); outline-offset: 0; }
+.sim-chain-icons .skill-ico.can-click:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
 /* the result */
 .sim-card { gap: 10px; }
