@@ -18,10 +18,10 @@ use crate::calc::gear_effects::GearResult;
 use crate::calc::tooltip_parser::TooltipParser;
 use crate::context::Context;
 use crate::data::json::{self, At};
-use crate::data::store::{CachedTip, Store};
+use crate::data::store::{CachedTip, SlotTip, Store};
 use crate::diag::log;
 use crate::fmt;
-use crate::game::{WornItem, client_reader, demon_reader};
+use crate::game::{GearGrid, WornItem, client_reader, demon_reader};
 use crate::memory::GameMemory;
 use crate::user_error;
 
@@ -142,11 +142,7 @@ impl Snapshot {
         let mut win = log::timed("snapshot: Information window", || client_reader::read_info_window(&mem, name, |id| known_items.contains_key(&id)), |w| if w.is_some() { "open".into() } else { "not open".into() });
         // A closed window's block can linger; only trust it if its items match the live gear grid.
         let grid = log::timed("snapshot: worn gear", || client_reader::live_gear(&mem), |g| match g {
-            Some(g) => format!(
-                "found, {} of 15 slots worn, item records {}",
-                g.ids.iter().filter(|&&i| i > 0).count(),
-                if g.details.is_some() { "read".to_string() } else { format!("not read ({})", g.details_missing.unwrap_or("no reason")) }
-            ),
+            Some(g) => format!("found, {} of 15 slots worn, item records {}", g.ids.iter().filter(|&&i| i > 0).count(), g.records_text()),
             None => "not found".into(),
         });
         let live: Option<Vec<i32>> = grid.as_ref().map(|g| g.ids.clone());
@@ -310,27 +306,11 @@ impl Snapshot {
 
         // Tarot/soul enchant ids come from the live gear grid (same items as the window when the window is trusted).
         // Each worn item's record (when read): its bonuses then come from ids and server data, not its tooltip.
-        let mut tarot: Option<Vec<i32>> = None;
-        let mut soul: Option<Vec<i32>> = None;
-        let mut details: Option<Vec<Option<WornItem>>> = None;
-        if let Some(g) = &grid {
-            if g.ids == r.items {
-                if !g.tarot.is_empty() {
-                    tarot = Some(g.tarot.clone());
-                    soul = Some(g.soul.clone());
-                }
-                details = g.details.clone();
-            }
-        }
-        // Not read this time: keep the last snapshot's records while the same items (and enchants) are worn.
-        if details.is_none()
-            && store.tooltips_path().exists()
-            && let Ok(prev) = store.load_tooltips()
-        {
-            details = Store::keep_details(&prev, &r.items, tarot.as_deref(), soul.as_deref());
-            if details.is_some() {
-                log::write(log::Level::Info, "snapshot: item records not read; kept the last snapshot's (same items worn)");
-            }
+        let WornRead { tarot, soul, details, kept } = worn_records(grid.as_ref(), &r.items, || {
+            if store.tooltips_path().exists() { store.load_tooltips().ok() } else { None }
+        });
+        if kept > 0 {
+            crate::log_info!("snapshot: item records not read for {kept} slot{}; kept the last snapshot's (same items worn)", if kept == 1 { "" } else { "s" });
         }
         store.save_tooltips(&r.items, &r.texts, tarot.as_deref(), soul.as_deref(), details.as_deref(), r.level)?;
         // Missing = no way to know the item's bonuses: neither its record nor its tooltip.
@@ -418,7 +398,13 @@ impl Snapshot {
             t.rows.push(snap);
             t.save(csv_path)?;
         }
-        crate::log_info!("snapshot: done in {} ms: stats from {}, level {}, gear with no saved bonuses: {}", started.elapsed().as_millis(), r.source, r.level, if r.missing.is_empty() { 0 } else { r.missing.split(", ").count() });
+        crate::log_info!(
+            "snapshot: done in {} ms: stats from {}, level {}, gear with no saved bonuses: {}",
+            started.elapsed().as_millis(),
+            r.source,
+            r.level,
+            if r.missing.is_empty() { "0".to_string() } else { format!("{} ({})", r.missing.split(", ").count(), r.missing) }
+        );
         Ok(r)
     }
 
@@ -492,8 +478,11 @@ impl Snapshot {
             let texts: Vec<String> = ids.iter().map(|id| if *id > 0 { tip_text(&tips, *id) } else { String::new() }).collect();
             // Rows that saved the items' records are worked out from ids; older rows from the tooltips.
             let mut details = Store::parse_items(Some(&t.get(&t.rows[ri], GEAR_RECORDS_COLUMN)));
+            // A worn slot whose record wasn't read is saved as "-", like an empty one: its tooltip then stands in for it.
             if let Some(d) = &details {
-                if !d.iter().map(|w| w.as_ref().map_or(0, |w| w.id)).eq(ids.iter().copied()) {
+                let same_items = d.len() == ids.len() && d.iter().zip(&ids).all(|(w, &id)| w.as_ref().is_none_or(|w| w.id == id));
+                let none_read = d.iter().all(|w| w.is_none()) && ids.iter().any(|&i| i > 0);
+                if !same_items || none_read {
                     details = None;
                 }
             }
@@ -617,5 +606,150 @@ fn item_ids_by_name(items: &IndexMap<i32, Value>) -> IndexMap<String, Vec<i32>> 
 /// The cached tooltip text of an item id ("" when none).
 fn tip_text(tips: &IndexMap<i32, CachedTip>, id: i32) -> String {
     if id > 0 { tips.get(&id).and_then(|t| t.text.clone()).unwrap_or_default() } else { String::new() }
+}
+
+/// What a snapshot knows of the worn items' enchants and records.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct WornRead {
+    /// The tarot / soul enchant ids of the 15 slots, when they were read.
+    tarot: Option<Vec<i32>>,
+    soul: Option<Vec<i32>>,
+    /// The item records, slot by slot: a worn slot whose record isn't known is None, like an empty slot.
+    details: Option<Vec<Option<WornItem>>>,
+    /// How many slots' records come from the last snapshot instead of the game.
+    kept: usize,
+}
+
+/// The enchants and item records of the worn `items`, from the live gear reading (`grid`, when it shows the same items;
+/// the Information window is trusted only then), with the gaps filled from the last snapshot's saved records
+/// (`prev`, asked for only when there are gaps) while the same items (and enchants) are worn. A slot whose record was
+/// left out because its copies disagreed is not filled: the item may have just changed.
+fn worn_records(grid: Option<&GearGrid>, items: &[i32], prev: impl FnOnce() -> Option<Vec<SlotTip>>) -> WornRead {
+    let mut read = WornRead { tarot: None, soul: None, details: None, kept: 0 };
+    let mut unread: Vec<(usize, &'static str)> = Vec::new();
+    if let Some(g) = grid.filter(|g| g.ids == items) {
+        if !g.tarot.is_empty() {
+            read.tarot = Some(g.tarot.clone());
+            read.soul = Some(g.soul.clone());
+        }
+        read.details = g.details.clone();
+        unread = g.details_unread.clone();
+    }
+    let gaps = |d: &Option<Vec<Option<WornItem>>>| (0..15).any(|k| items.get(k).is_some_and(|&i| i > 0) && d.as_ref().is_none_or(|d| d.get(k).is_none_or(|w| w.is_none())));
+    if !gaps(&read.details) {
+        return read;
+    }
+    let Some(prev) = prev() else { return read };
+    match read.details.as_mut() {
+        Some(have) => {
+            let skip: Vec<usize> = unread.iter().filter(|u| u.1 == client_reader::UNREAD_COPIES).map(|u| u.0).collect();
+            read.kept = Store::fill_details(&prev, items, read.tarot.as_deref(), read.soul.as_deref(), have, &skip);
+        }
+        None => {
+            read.details = Store::keep_details(&prev, items, read.tarot.as_deref(), read.soul.as_deref());
+            read.kept = read.details.as_ref().map_or(0, |d| d.iter().flatten().count());
+        }
+    }
+    read
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn items() -> Vec<i32> {
+        (0..15).map(|k| if k == 3 { 0 } else { 100 + k }).collect()
+    }
+
+    fn record(id: i32, tarot: i32) -> WornItem {
+        WornItem { id, tarot, soul: 0, basic: 7, special: 8, mods: vec![1, 2, 3, 4, 5], fuse: vec![0; 3], durability: 9, max_durability: 10 }
+    }
+
+    /// The live reading: records for every worn slot except those in `gaps`.
+    fn live(gaps: &[(usize, &'static str)]) -> GearGrid {
+        let ids = items();
+        let details: Vec<Option<WornItem>> = (0..15).map(|k| (ids[k] > 0 && !gaps.iter().any(|g| g.0 == k)).then(|| record(ids[k], 64))).collect();
+        GearGrid {
+            ids: ids.clone(),
+            tarot: vec![64; 15],
+            soul: vec![0; 15],
+            matched: 14,
+            details: Some(details),
+            details_unread: gaps.to_vec(),
+            ..Default::default()
+        }
+    }
+
+    /// The last snapshot's saved slots, with records for every worn slot except those in `gaps`.
+    fn saved(ids: &[i32], gaps: &[usize]) -> Vec<SlotTip> {
+        (0..15)
+            .map(|k| SlotTip {
+                index: k as i32,
+                id: ids[k],
+                text: String::new(),
+                tarot: Some(64),
+                soul: Some(0),
+                detail: (ids[k] > 0 && !gaps.contains(&k)).then(|| record(ids[k], 64)),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_partial_reading_keeps_the_slots_it_read() {
+        let grid = live(&[(6, "other flags")]);
+        let r = worn_records(Some(&grid), &items(), || None);
+        let d = r.details.expect("details");
+        assert!(d[6].is_none() && d[5].is_some() && d[14].is_some() && d[3].is_none());
+        assert_eq!(d.iter().flatten().count(), 13);
+        assert_eq!(r.tarot, Some(vec![64; 15]));
+        assert_eq!(r.kept, 0);
+    }
+
+    #[test]
+    fn the_gap_is_filled_from_the_last_snapshot_while_the_same_items_are_worn() {
+        let grid = live(&[(6, "not found")]);
+        let r = worn_records(Some(&grid), &items(), || Some(saved(&items(), &[])));
+        assert_eq!(r.kept, 1);
+        assert_eq!(r.details.as_ref().map(|d| d.iter().flatten().count()), Some(14));
+        // another item worn in some slot: the old records no longer describe the gear
+        let mut other = items();
+        other[2] = 999;
+        let mut grid2 = live(&[(6, "not found")]);
+        grid2.ids = other.clone();
+        let r = worn_records(Some(&grid2), &other, || Some(saved(&items(), &[])));
+        assert_eq!(r.kept, 0);
+        assert!(r.details.expect("details")[6].is_none());
+        // a slot left out because its copies disagreed is not filled
+        let grid3 = live(&[(6, client_reader::UNREAD_COPIES)]);
+        let r = worn_records(Some(&grid3), &items(), || Some(saved(&items(), &[])));
+        assert_eq!(r.kept, 0);
+        assert!(r.details.expect("details")[6].is_none());
+    }
+
+    #[test]
+    fn nothing_read_keeps_the_whole_last_reading_or_nothing() {
+        // the gear is known, its records not (an older client, or no record found at all)
+        let grid = GearGrid { ids: items(), matched: 14, details_missing: Some("no item record found"), ..Default::default() };
+        let r = worn_records(Some(&grid), &items(), || Some(saved(&items(), &[])));
+        assert_eq!((r.kept, r.details.as_ref().map(|d| d.iter().flatten().count())), (14, Some(14)));
+        let r = worn_records(Some(&grid), &items(), || None);
+        assert_eq!((r.kept, r.details), (0, None));
+        // the last reading had gaps of its own: they stay gaps
+        let r = worn_records(Some(&grid), &items(), || Some(saved(&items(), &[6])));
+        assert_eq!((r.kept, r.details.as_ref().map(|d| d.iter().flatten().count())), (13, Some(13)));
+        // a window's gear that is not what the live reading shows is not trusted
+        let mut other = items();
+        other[0] = 5;
+        let r = worn_records(Some(&live(&[])), &other, || None);
+        assert_eq!((r.tarot, r.details), (None, None));
+    }
+
+    #[test]
+    fn a_full_reading_asks_for_nothing() {
+        let grid = live(&[]);
+        let r = worn_records(Some(&grid), &items(), || panic!("the last snapshot is not needed"));
+        assert_eq!(r.kept, 0);
+        assert_eq!(r.details.as_ref().map(|d| d.iter().flatten().count()), Some(14));
+    }
 }
 

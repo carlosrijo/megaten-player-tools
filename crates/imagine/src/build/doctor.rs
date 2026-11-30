@@ -774,8 +774,16 @@ fn check_client(p: &ClientProcess) -> (Vec<Check>, Option<(String, i32)>) {
             let records = g.details.as_ref().map(|d| d.iter().filter(|x| x.is_some()).count()).unwrap_or(0);
             let grids = format!("{} gear-grid candidate{}", r.1, if r.1 == 1 { "" } else { "s" });
             let why = g.details_missing.unwrap_or("no reason");
-            if g.details.is_some() {
+            if g.details.is_some() && g.details_unread.is_empty() {
                 ck(sec, "Gear", Status::Pass, format!("Found: {worn} of 15 slots worn, each item's own record read ({records}); {grids} ({})", took(ms)), "")
+            } else if g.details.is_some() {
+                ck(
+                    sec,
+                    "Gear",
+                    Status::Warn,
+                    format!("Found: {worn} of 15 slots worn; item records {}; {grids} ({})", g.records_text(), took(ms)),
+                    "Those pieces' own records could not be read: their bonuses come from the tooltips saved earlier, and the Build Planner shows them without mods. Open the Information window in game once and take a snapshot, and please send this through Send feedback with the diagnostics files attached.",
+                )
             } else if r.1 > 0 {
                 ck(
                     sec,

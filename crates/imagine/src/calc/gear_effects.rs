@@ -341,7 +341,8 @@ impl GearEffects {
         let mut res = GearResult { items: parsed.iter().flatten().cloned().collect(), ..Default::default() };
         if let (Some(ids), Some(_), Some(details)) = (ids, &self.set_table, details) {
             let (tarot_v, soul_v): (Vec<i32>, Vec<i32>);
-            let (tarot, soul) = if tarot.is_none() || soul.is_none() {
+            let enchants_from_records = tarot.is_none() || soul.is_none();
+            let (tarot, soul) = if enchants_from_records {
                 tarot_v = details.iter().map(|d| d.as_ref().map_or(0, |d| d.tarot)).collect();
                 soul_v = details.iter().map(|d| d.as_ref().map_or(0, |d| d.soul)).collect();
                 (Some(&tarot_v[..]), Some(&soul_v[..]))
@@ -402,7 +403,18 @@ impl GearEffects {
                 }
             }
             Self::add_active_sets(&mut res, &use_data);
-            let fusion_sets = self.fusion_sets(&self.worn_enchants(tooltips, ids, tarot, soul)?)?;
+            let mut enchants = self.worn_enchants(tooltips, ids, tarot, soul)?;
+            if enchants_from_records {
+                // The enchant ids above came from the records: a worn piece whose record wasn't read has none there, so
+                // the crystals its tooltip names stand in for it.
+                for k in (0..ids.len()).filter(|&k| ids[k] > 0 && details.get(k).is_none_or(|d| d.is_none())) {
+                    let Some(ti) = parsed.get(k).and_then(|p| p.as_ref()) else { continue };
+                    for n in [&ti.tarot, &ti.soul].into_iter().flatten() {
+                        enchants.extend(self.data.enchant_ids_by_crystal(n)?);
+                    }
+                }
+            }
+            let fusion_sets = self.fusion_sets(&enchants)?;
             Self::add_fusion_sets(&mut res, fusion_sets);
             return Ok(res);
         }

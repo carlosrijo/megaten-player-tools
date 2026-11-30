@@ -297,6 +297,79 @@ fn snapshot_keeps_item_records_while_the_same_items_are_worn() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 15 slots (slot 3 empty) with records for the worn slots listed in `have`; no tooltips.
+fn partial_records(ids: &[i32], have: &[usize]) -> Vec<Option<WornItem>> {
+    (0..15)
+        .map(|k| (ids[k] > 0 && have.contains(&k)).then(|| WornItem { id: ids[k], tarot: 0, soul: 0, basic: 7, special: 8, mods: vec![1, 2, 3, 4, 5], fuse: vec![0, 0, 0], durability: 9, max_durability: 10 }))
+        .collect()
+}
+
+#[test]
+fn item_records_saved_slot_by_slot() {
+    let dir = temp("partialdet");
+    let st = Store::new(&dir);
+    let ids: Vec<i32> = (0..15).map(|i| if i == 3 { 0 } else { 100 + i }).collect();
+    let texts = vec![String::new(); 15];
+    // 12 worn slots with a record, slots 6 and 11 worn without one, slot 3 empty
+    let have: Vec<usize> = (0..15).filter(|k| ![3, 6, 11].contains(k)).collect();
+    let det = partial_records(&ids, &have);
+    st.save_tooltips(&ids, &texts, None, None, Some(&det), 95).unwrap();
+    let recs = st.load_tooltips().unwrap();
+    // the records survive the file, and the slots without one are listed (not hidden as empty)
+    assert_eq!(Store::unpack_details(&recs), Some(det.clone()));
+    assert_eq!(Store::slots_without_record(&recs), vec![6, 11]);
+    // packed in the spreadsheet row, a worn slot without a record is "-" like an empty one
+    let packed = Store::pack_items(Some(&det));
+    assert_eq!(packed.split(' ').filter(|p| *p == "-").count(), 3);
+    assert_eq!(Store::parse_items(Some(&packed)), Some(det.clone()));
+    // nothing read at all (something worn): no details, every worn slot listed
+    st.save_tooltips(&ids, &texts, None, None, None, 95).unwrap();
+    let none = st.load_tooltips().unwrap();
+    assert_eq!(Store::unpack_details(&none), None);
+    assert_eq!(Store::slots_without_record(&none), (0..15).filter(|&k| k != 3).collect::<Vec<_>>());
+    // nothing worn: nothing to read
+    let bare = vec![0; 15];
+    st.save_tooltips(&bare, &texts, None, None, None, 95).unwrap();
+    let bare_recs = st.load_tooltips().unwrap();
+    assert_eq!(Store::unpack_details(&bare_recs).map(|d| d.iter().flatten().count()), Some(0));
+    assert!(Store::slots_without_record(&bare_recs).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_snapshot_fills_its_gaps_from_the_last_one_only_for_the_same_items() {
+    let dir = temp("fillgaps");
+    let st = Store::new(&dir);
+    let ids: Vec<i32> = (0..15).map(|i| if i == 3 { 0 } else { 100 + i }).collect();
+    let texts = vec![String::new(); 15];
+    let all: Vec<usize> = (0..15).collect();
+    let full = partial_records(&ids, &all);
+    st.save_tooltips(&ids, &texts, None, None, Some(&full), 95).unwrap();
+    let prev = st.load_tooltips().unwrap();
+
+    // this snapshot read all but slots 6 and 11: they come back from the last one
+    let mut now = partial_records(&ids, &(0..15).filter(|k| ![6, 11].contains(k)).collect::<Vec<_>>());
+    assert_eq!(Store::fill_details(&prev, &ids, None, None, &mut now, &[]), 2);
+    assert_eq!(now, full);
+    // a slot that was left out for a reason (its copies disagreed) is not filled
+    let mut now = partial_records(&ids, &(0..15).filter(|k| ![6, 11].contains(k)).collect::<Vec<_>>());
+    assert_eq!(Store::fill_details(&prev, &ids, None, None, &mut now, &[11]), 1);
+    assert!(now[6].is_some() && now[11].is_none());
+    // another item worn: nothing is filled
+    let mut other = ids.clone();
+    other[2] = 999;
+    let mut now = partial_records(&other, &(0..15).filter(|k| ![6, 11].contains(k)).collect::<Vec<_>>());
+    assert_eq!(Store::fill_details(&prev, &other, None, None, &mut now, &[]), 0);
+    assert!(now[6].is_none());
+    // the last snapshot's own gaps stay gaps
+    st.save_tooltips(&ids, &texts, None, None, Some(&partial_records(&ids, &(0..15).filter(|k| *k != 6).collect::<Vec<_>>())), 95).unwrap();
+    let prev_gap = st.load_tooltips().unwrap();
+    let mut now = partial_records(&ids, &(0..15).filter(|k| ![6, 11].contains(k)).collect::<Vec<_>>());
+    assert_eq!(Store::fill_details(&prev_gap, &ids, None, None, &mut now, &[]), 1);
+    assert!(now[6].is_none() && now[11].is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn expertise_files_like_csharp() {
     let dir = temp("exp");

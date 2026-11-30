@@ -426,9 +426,11 @@ impl Store {
         })
     }
 
-    /// Item records from saved slots: `None` unless every worn slot has one.
+    /// Item records from saved slots, slot by slot: `None` when the 15 slots aren't there, or when something is worn
+    /// and not one worn slot has a record. Otherwise one entry per slot in slot order: the record, or `None` for an
+    /// empty slot and for a worn slot whose record wasn't read ([`Store::slots_without_record`] lists those).
     pub fn unpack_details(recs: &[SlotTip]) -> Option<Vec<Option<WornItem>>> {
-        if recs.len() != 15 || recs.iter().any(|r| r.id > 0 && r.detail.is_none()) {
+        if recs.len() != 15 || (recs.iter().any(|r| r.id > 0) && recs.iter().all(|r| r.id <= 0 || r.detail.is_none())) {
             return None;
         }
         let mut v: Vec<&SlotTip> = recs.iter().collect();
@@ -436,11 +438,19 @@ impl Store {
         Some(v.into_iter().map(|r| if r.id > 0 { r.detail.clone() } else { None }).collect())
     }
 
+    /// The worn slots (slot index) of saved slots whose item record wasn't saved, in slot order.
+    pub fn slots_without_record(recs: &[SlotTip]) -> Vec<usize> {
+        let mut v: Vec<usize> = recs.iter().filter(|r| r.id > 0 && r.detail.is_none() && r.index >= 0).map(|r| r.index as usize).collect();
+        v.sort();
+        v
+    }
+
     /// The item records of an earlier snapshot (`prev`, as [`Store::load_tooltips`] gives them), for a snapshot that
     /// couldn't read them, when they still describe what is worn: the same item id in every slot and, where the
     /// tarot/soul enchants were read now, the same enchants. Otherwise None. Without this, one snapshot that misses the
     /// records wrote tooltips.txt without them, and the simulator refused to import until the next good snapshot.
     /// Mods and fuse can't be checked against anything; only durability is known to go stale.
+    /// The earlier snapshot's own gaps stay gaps.
     pub fn keep_details(prev: &[SlotTip], items: &[i32], tarot: Option<&[i32]>, soul: Option<&[i32]>) -> Option<Vec<Option<WornItem>>> {
         let det = Store::unpack_details(prev)?;
         if items.len() != 15 {
@@ -458,6 +468,21 @@ impl Store {
             }
         }
         Some(det)
+    }
+
+    /// For a snapshot that read some of the worn items' records and not others: fills `have`'s gaps (worn slots without
+    /// a record, except those in `skip`) from the earlier snapshot's records, under the same conditions as
+    /// [`Store::keep_details`]. Returns how many slots were filled.
+    pub fn fill_details(prev: &[SlotTip], items: &[i32], tarot: Option<&[i32]>, soul: Option<&[i32]>, have: &mut [Option<WornItem>], skip: &[usize]) -> usize {
+        let Some(old) = Store::keep_details(prev, items, tarot, soul) else { return 0 };
+        let mut n = 0;
+        for k in 0..have.len().min(15) {
+            if items[k] > 0 && have[k].is_none() && !skip.contains(&k) && old[k].is_some() {
+                have[k] = old[k].clone();
+                n += 1;
+            }
+        }
+        n
     }
 
     /// Compute arguments from saved slots (texts, ids, tarot, soul); enchant ids only when every slot has them.
