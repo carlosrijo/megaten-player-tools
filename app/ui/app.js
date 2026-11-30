@@ -709,7 +709,7 @@
       // the Fusion tree: the demon wanted (undefined until the saved one is looked up), what it may start from, the demons the player has,
       // the way picked for a demon (by demon id), the clicked demon (its place in the tree) and the folded repeats opened
       tree: { target: undefined, pg: store.get('fus-tree-pg') !== '0', events: store.get('fus-tree-events') === '1', zoom: [0.75, 0.5].includes(Number(store.get('fus-tree-zoom'))) ? Number(store.get('fus-tree-zoom')) : 1, sel: null, over: new Map(), open: new Set(),
-        wq: '', wmode: 'best', wst: { pg: 0 },   // the clicked demon's list of ways: the search, which list (best | all), its page
+        wq: '', wst: { pg: 0 },   // the clicked demon's list of ways: the search, its page
         have: (() => { try { const v = JSON.parse(store.get('fus-have') || '[]'); return new Set(Array.isArray(v) ? v.filter((x) => Number.isInteger(x)) : []); } catch (e) { return new Set(); } })() } },
     rbp: { state: 'idle', P: null, src: store.get('rbp-src') === 'comp' ? 'comp' : 'db', demonId: num(store.get('rbp-demon')), compKey: store.get('rbp-comp') || null, compSnap: (() => { try { const v = JSON.parse(store.get('rbp-snap') || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } })(), comp: null, compState: 'idle', plan: null, openSteps: false,
       view: 'home', id: null, name: '', builds: null, naming: false, confirmDel: false, saveState: '', navOpen: store.get('rbp-nav') !== '0' },   // view: the page of builds ('home') or the planner ('edit'), for the saved build `id` (null: the unsaved plan)   // Rebirth Planner: the plan is rbpPlan() (kept in storage)
@@ -8669,7 +8669,7 @@
    *  every way to make it (the old "Find a recipe"). */
   function fusOpenTree(d) {
     const U = S.fus;
-    Object.assign(U.tree, { target: d, sel: '0', shownFor: d.id, open: new Set(), wq: '', wmode: 'best', wst: { pg: 0 } });
+    Object.assign(U.tree, { target: d, sel: '0', shownFor: d.id, open: new Set(), wq: '', wst: { pg: 0 } });
     store.set('fus-tree-target', String(d.id)); U.view = 'tree'; store.set('fus-view', 'tree');
   }
 
@@ -8690,7 +8690,7 @@
       const T = V.target;
       const chip = (on, label, tip, fn) => h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(on), 'data-tip': tip, onclick: fn }, label);
       kids.push(h('div', { class: 'toolbar' },
-        demonCombo(E, T, 'Which demon do you want?', (d) => { V.target = d; V.sel = null; V.open = new Set(); V.wq = ''; V.wmode = 'best'; V.wst.pg = 0; centred = false; store.set('fus-tree-target', d ? String(d.id) : ''); draw(); }, P.listable()),
+        demonCombo(E, T, 'Which demon do you want?', (d) => { V.target = d; V.sel = null; V.open = new Set(); V.wq = ''; V.wst.pg = 0; centred = false; store.set('fus-tree-target', d ? String(d.id) : ''); draw(); }, P.listable()),
         h('span', { class: 'q-key', text: 'Start from' }),
         h('div', { class: 'chips', role: 'group', 'aria-label': 'Demons the tree may start from' },
           h('span', { class: 'chip-btn ft-fixed', 'data-tip': 'Demons a spawn lets you contract all year: always used', text: 'Contracts' }),
@@ -8751,27 +8751,27 @@
           if (plug) panel.append(plug);
         }
 
-        // every recipe at base levels as ways the tree can take, easiest ingredients first; a special fusion is shown
-        // with the easiest version of each demon when the planner found one
+        // every way to make it as ways the tree can take, easiest ingredients first: the engine's sweep at base levels
+        // (every special fusion, two-demon fusion and tri-fusion) and the planner's own ways (getting it directly, pairs
+        // with levels raised where that helps, every version of a special fusion's demons); a way both have is listed once
         let every = null;
+        const cost = (x) => x.parts.reduce((s2, p) => s2 + Q.cost(p.d), 0), lv = (x) => x.parts.reduce((s2, p) => s2 + p.d.lvl, 0);
+        const merged = (lists) => {
+          const seen = new Set(), out = [];
+          lists.forEach((l) => l.forEach((x) => { const k = ftSig(x); if (seen.has(k) || !x.parts.every((p) => p.d.id !== d.id)) return; seen.add(k); x.ease = cost(x); x.lv = lv(x); out.push(x); }));
+          return out.sort((x, y) => (x.ease === y.ease ? 0 : x.ease - y.ease) || x.lv - y.lv);
+        };
         const allRecipes = () => {
           if (every) return every;
-          const R = E.recipes(d), at = (x) => ({ d: x, lvl: x.lvl }), best = Q.ways(d);
+          const R = E.recipes(d), at = (x) => ({ d: x, lvl: x.lvl });
           const kindOf = (r) => { const f = E.fuse(r.map(at), { log: false, plugins: false }); return f.elemental ? { kind: 'rank', dir: f.elemental } : { kind: d.race === 57 ? 'mitama' : E.isElemental(d) ? 'same' : 'two' }; };
-          const cost = (x) => x.parts.reduce((s2, p) => s2 + Q.cost(p.d), 0), lv = (x) => x.parts.reduce((s2, p) => s2 + p.d.lvl, 0);
-          every = [
-            // a special fusion as the game lists it (the demons named in it), and also with the versions of its demons
-            // the planner found (the easiest, and one more for each other version) when they differ
-            ...R.special.flatMap((sp) => {
-              const written = { kind: 'special', sp, parts: sp.src.map(([id, variant]) => ({ d: E.byId.get(id), exact: !variant })).filter((p) => p.d).map((p) => Object.assign(p, { lvl: p.d.lvl })) };
-              return [written, ...best.filter((x) => x.sp === sp && ftSig(x) !== ftSig(written))];
-            }),
-            ...R.two.map((r) => Object.assign(kindOf(r), { parts: r.map(at) })),
-            ...R.three.map((r) => ({ kind: 'tri', parts: r.map(at) })),
-          ].filter((x) => x.parts.every((p) => p.d.id !== d.id));
-          every.forEach((x) => { x.ease = cost(x); x.lv = lv(x); });
-          every.sort((x, y) => (x.ease === y.ease ? 0 : x.ease - y.ease) || x.lv - y.lv);
-          return every;
+          return (every = merged([
+            Q.ways(d),
+            // a special fusion as the game lists it (the demons named in it)
+            R.special.map((sp) => ({ kind: 'special', sp, parts: sp.src.map(([id, variant]) => ({ d: E.byId.get(id), exact: !variant })).filter((p) => p.d).map((p) => Object.assign(p, { lvl: p.d.lvl })) })),
+            R.two.map((r) => Object.assign(kindOf(r), { parts: r.map(at) })),
+            R.three.map((r) => ({ kind: 'tri', parts: r.map(at) })),
+          ]));
         };
         const startTag = (x) => { const y = Q.way(x); return y && !y.parts.length ? h('span', { class: 'tag tag-digi', 'data-tip': ftSource(y.src), text: y.kind === 'pg' ? 'PG' : ftKind(y) }) : null; };
         const wayCard = (way) => {
@@ -8789,35 +8789,27 @@
               : lost.length ? h('span', { class: 'ft-lost', tabindex: '0', 'data-tip': `Nothing you can contract or get from a Summon PG leads to ${lost.map((p) => p.d.label).join(' or ')} with the starts chosen above, so the tree can’t take this recipe.`, text: `No way to ${lost[0].d.label}` })
                 : h('button', { type: 'button', class: 'btn btn-sm ft-use', onclick: () => pick(way) }, 'Use this'));
         };
-        // a demon nothing leads to has no "easiest" list: its recipes are what there is to show
-        if (V.wmode !== 'all' && !Q.ways(d).length) V.wmode = 'all';
         const list = h('div', { class: 'fus-body' }), pager = h('nav', { class: 'pager', 'aria-label': 'Pages' }), count = h('span', { class: 'src-count' });
         const drawWays = () => {
           const q = (V.wq || '').trim().toLowerCase(), must = q ? (x) => x.label.toLowerCase().includes(q) || x.raceName.toLowerCase().includes(q) : null;
-          let ways;
-          if (V.wmode === 'all') {
-            if (!E.built()) {
-              list.replaceChildren(h('p', { class: 'note', role: 'status' }, h('span', { class: 'spin ink', style: 'margin-right:8px;vertical-align:-2px' }), 'Working out every fusion once (a second or two)…'));
-              pager.replaceChildren(); count.textContent = '';
-              setTimeout(() => { E.build(); if (list.isConnected) drawWays(); }, 30);
-              return;
-            }
-            ways = allRecipes();
-            if (must) ways = ways.filter((x) => x.parts.some((p) => must(p.d)));
-          } else ways = Q.ways(d, must);
+          if (!E.built()) {
+            list.replaceChildren(h('p', { class: 'note', role: 'status' }, h('span', { class: 'spin ink', style: 'margin-right:8px;vertical-align:-2px' }), 'Working out every fusion once (a second or two)…'));
+            pager.replaceChildren(); count.textContent = '';
+            setTimeout(() => { E.build(); if (list.isConnected) drawWays(); }, 30);
+            return;
+          }
+          let ways = allRecipes();
+          // a typed demon or race: the ways with it, and the planner's own best ways with it (levels raised where that helps)
+          if (must) ways = merged([ways.filter((x) => x.parts.some((p) => must(p.d))), Q.ways(d, must)]);
           count.textContent = fmt(ways.length);
           const pg = pageOf(V.wst, ways);
           list.replaceChildren(ways.length ? h('ul', { class: 'fus-recipes' }, pg.rows.map(wayCard))
-            : h('p', { class: 'note', text: q ? `None with “${V.wq.trim()}”.` : V.wmode === 'all' ? `No fusion makes ${d.label}.` : 'No other way.' }));
-          if (ways.length > pg.per) drawPager(pager, V.wst, ways.length, pg, drawWays, () => list, V.wmode === 'all' ? 'recipes' : 'ways'); else pager.replaceChildren();
+            : h('p', { class: 'note', text: q ? `None with “${V.wq.trim()}”.` : `No fusion makes ${d.label}.` }));
+          if (ways.length > pg.per) drawPager(pager, V.wst, ways.length, pg, drawWays, () => list, 'recipes'); else pager.replaceChildren();
         };
-        const modes = [['best', 'Easiest of each kind', 'The best pair of each two races, with levels raised where that helps, each special fusion, and getting it directly'],
-          ['all', 'Every recipe', 'Every special fusion, two-demon fusion and tri-fusion that makes it at base levels, the ones from demons that are easy to get first']];
         panel.append(h('div', { class: 'card-head' }, h('h3', { class: 'card-title' }, 'Every way to get it', count),
-            h('span', { class: 'card-sub', text: V.wmode === 'all' ? 'At base levels, tri-fusions included; easiest demons first.' : 'Easiest first, with levels raised where that helps.' })),
-          h('div', { class: 'toolbar' }, searchBox(V.wq || '', 'Only ways with this demon or race', (v) => { V.wq = v; V.wst.pg = 0; drawWays(); }),
-            h('div', { class: 'chips', role: 'group', 'aria-label': 'Which ways' }, modes.map(([id, label, tip]) =>
-              h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(V.wmode === id), 'data-tip': tip, onclick: () => { V.wmode = id; V.wst.pg = 0; draw(); } }, label)))),
+            h('span', { class: 'card-sub', text: 'Tri-fusions included; easiest demons first, levels raised where that helps.' })),
+          h('div', { class: 'toolbar' }, searchBox(V.wq || '', 'Only ways with this demon or race', (v) => { V.wq = v; V.wst.pg = 0; drawWays(); })),
           list, pager);
         drawWays();
         return panel;
@@ -8905,7 +8897,7 @@
         const w = n.w, start = !w.parts.length, folded = foldedAt.has(n.path);
         const btn = h('button', { type: 'button', class: 'ft-node' + (start ? ' start' : '') + (w.kind === 'have' ? ' have' : '') + (V.sel === n.path ? ' on' : ''), 'aria-pressed': String(V.sel === n.path),
           'data-tip': `${n.d.label}: ${start ? ftSource(w.src) : w.parts.map((p) => `${p.d.label} (Lv ${p.lvl})`).join(' + ')}. Click for other ways.`,
-          onclick: () => { V.sel = V.sel === n.path ? null : n.path; V.wq = ''; V.wmode = 'best'; V.wst.pg = 0; draw(); if (V.sel) { const p = box.querySelector('.ft-panel'); if (p) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } } },
+          onclick: () => { V.sel = V.sel === n.path ? null : n.path; V.wq = ''; V.wst.pg = 0; draw(); if (V.sel) { const p = box.querySelector('.ft-panel'); if (p) p.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } } },
           demonPic(E, n.d), h('span', { class: 'fus-chip-text' }, h('span', { class: 'fus-chip-name', text: n.d.label }), h('span', { class: 'fus-chip-sub', text: `Lv ${n.d.lvl} · ${ftKind(w)}` })));
         const marks = [n.need ? h('span', { class: 'tag ft-raise', 'data-tip': `Raise it to level ${n.need} before this fusion (it starts at ${n.d.lvl})`, text: `Raise to Lv ${n.need}` }) : null,
           w.sp && w.sp.plugin ? h('span', { class: 'tag tag-warn', 'data-tip': 'This special fusion needs a plugin (a key item): see “Get these first”', text: 'Plugin' }) : null,

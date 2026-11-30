@@ -399,19 +399,18 @@ Under **Tools** in the left bar. Two views:
   - **Click a demon** in the tree for where to get it, why the fusion gives it, and every way to get it: **Use this
     way** changes the tree, **Back to the easiest way** undoes it. **I already have it** stops the tree there for one of
     them (it is remembered) and uses that demon where it helps.
-  - **Every way to get it** has two lists (this is what the separate "Find a recipe" view used to be). **Easiest of each
-    kind**: the best pair of each two races with levels raised where that helps, each special fusion, and getting it
-    directly. **Every recipe**: every special fusion, two-demon fusion and tri-fusion that makes it at base levels, the
-    ones from demons that are easy to get first, in pages. Demons you can simply go and get are marked **Contract** or
-    **PG**; a special fusion that needs a plugin says which key item (hover it for how to get it); a recipe with a demon
-    no start leads to says so and can't be used.
-  - **Only ways with this demon or race** narrows either list. Type a demon you already hold (say "Jack Frost") and the
-    first list shows the best ways that use it, with the levels to raise to.
+  - **Every way to get it** is one list, easiest first, in pages (this is what the separate "Find a recipe" view used to
+    be): getting the demon directly, every special fusion (with every version of its demons that can be had), every
+    two-demon fusion and tri-fusion that makes it, and the tree's own pairs with levels raised where that helps. Demons
+    you can simply go and get are marked **Contract** or **PG**; a special fusion that needs a plugin says which key item
+    (hover it for how to get it); a recipe with a demon no start leads to says so and can't be used.
+  - **Only ways with this demon or race** narrows the list. Type a demon you already hold (say "Jack Frost") and it
+    also shows the best ways that use it, with the levels to raise to.
   - A demon made the same way twice is drawn in full once; the other gets a small card with only the pictures of what
     it is fused from (hover it for the names, click it to show them in full there too, **Fold** to put it back). Big trees:
     drag to move around, and pick 75% or 50%.
   - The tree itself never picks a normal tri-fusion (two demons can make every race); special fusions of three are
-    used. A normal tri-fusion from **Every recipe** can be picked by clicking it (or **Use this**).
+    used. A normal tri-fusion from the list can be picked by clicking it (or **Use this**).
   - A demon no start leads to can still be picked: the page says so and lists its recipes.
 
 Mitama-fused demons are not in the lists: the game won't fuse them. The Fusion tree offers the demons some fusion makes
