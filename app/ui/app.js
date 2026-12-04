@@ -618,7 +618,18 @@
     return kinds.length ? kinds.join(' + ') : 'Expertise';
   };
   /** "Alilat (summoned)": the summoned demon's name as its bonus parts carry it (empty when it gives nothing). */
-  const summonedName = () => { for (const r of (S.data.bonuses || [])) { const p = (r.parts || []).find((x) => x.kind === 'summoned' || OWN_KINDS.has(x.kind)); if (p) return String(p.source); } return ''; };
+  // "Alilat (summoned)". Only a "summoned" part's source is the demon: the partner's own parts are named by what gives them
+  // (an epitaph such as God's Majesty, a trait, a skill), so when a partner has only those, its name comes from the demon list.
+  const summonedName = () => {
+    let own = false;
+    for (const r of (S.data.bonuses || [])) for (const p of (r.parts || [])) {
+      if (p.kind === 'summoned') return String(p.source);
+      if (OWN_KINDS.has(p.kind)) own = true;
+    }
+    if (!own) return '';
+    const d = S.demons ? S.demons.find((x) => x.summoned) : S.data.summoned;
+    return d && d.name ? `${d.name} (summoned)` : 'Partner';
+  };
   const TOP_CHANGES = 5;   // the Overview lists this many changes until "Show all"
   const PAGES = [['overview', 'Overview', 'grid'], ['bonuses', 'Bonuses', 'list'], ['gear', 'Gear', 'shield'], ['expertise', 'Expertise', 'star'], ['digitalize', 'Digitalize', 'bolt'], ['history', 'History', 'chart']];
   // Tools: pages about the game itself, not about the character (they work before the first snapshot too).
