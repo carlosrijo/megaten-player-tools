@@ -694,9 +694,7 @@ fn loads_without_website_folder() {
     assert!(d.tokusei_xml_text("tokusei_00010000.xml").unwrap().is_some(), "the server's tokusei XML is bundled");    for content in [None, Some(r"Z:\no\such\folder".to_string())] {
         let d = GameData::with_paths(content, None);
         assert!(d.items().is_ok());
-        assert!(d.tokusei().is_ok());
         assert!(d.expertises().is_ok());
-        assert!(d.rank_skills().is_ok());
         assert!(d.passives().is_ok());
         assert!(d.skill_names().is_ok());
         assert!(d.skill_icon_asset(1).is_ok());
@@ -770,9 +768,7 @@ pub struct GameData {
     trait_text: OnceLock<HashMap<i32, String>>,
     constants: OnceLock<HashMap<String, String>>,
     items: OnceLock<ItemsData>,
-    tokusei: OnceLock<Value>,
     expertises: OnceLock<Value>,
-    rank_skills: OnceLock<Value>,
     passives: OnceLock<Map<String, Value>>,
     tokusei_owner: OnceLock<HashMap<i32, TokuseiOwner>>,
     exp_client: OnceLock<IndexMap<i32, ExpertiseDef>>,
@@ -938,7 +934,7 @@ impl GameData {
     /// Every item. The website's items.json gives the base (icons); reference\items-game.tsv, flattened from the
     /// client's current ItemData / CItemData, then overrides each item's name (when the client's is English; the
     /// website's is kept as "webName"), stats (its correct table), equip type and weapon type, and adds the items the
-    /// website file does not have. The website file can lag the client by months: on
+    /// website file does not have; an item only the website file has is dropped. The website file can lag the client by months: on
     /// 2026-11-23 it had 32 items with old stats and lacked 951 (HANDOVER, section 15).
     pub fn items(&self) -> Result<&IndexMap<i32, Value>> {
         Ok(&self.items_data()?.items)
@@ -956,11 +952,14 @@ impl GameData {
             let mut subcats_game = HashMap::new();
             let mut fuse_game = HashMap::new();
             let mut mod_slots_game = HashMap::new();
-            for p in reference_tsv("items-game.tsv")?.rows() {
+            let mut in_game: HashSet<i32> = HashSet::new();
+            let game = reference_tsv("items-game.tsv")?;
+            for p in game.rows() {
                 if p.len() < 7 {
                     continue;
                 }
                 let Some(id) = crate::fmt::parse_i32(p[0]) else { continue };
+                in_game.insert(id);
                 let mut correct = Vec::new();
                 for c in split_nonempty(p[6], ';') {
                     let q: Vec<&str> = c.split(':').collect();
@@ -1011,6 +1010,11 @@ impl GameData {
                 if let Some(n) = p.get(9).and_then(|s| crate::fmt::parse_i32(s.trim())) {
                     mod_slots_game.insert(id, n);
                 }
+            }
+            // The client's item table lists every item NewMoon has: an item only the website lists is not one (on
+            // 2026-12-04: 900001 "AI Test Token" and two "Golden Apple" items).
+            if game.0.is_some() {
+                items.retain(|id, _| in_game.contains(id));
             }
             Ok(ItemsData { items, subcats_game, fuse_game, mod_slots_game })
         })
@@ -1063,22 +1067,24 @@ impl GameData {
         })
     }
 
-    /// The website's tokusei-effects.json "tokusei" object.
-    pub fn tokusei(&self) -> Result<&Value> {
-        self.website_object(&self.tokusei, "tokusei-effects.json", "tokusei")
+    /// An expertise's name: IMAGINE's own (reference\expertise-imagine.tsv, every expertise the client has); the website's
+    /// only when that table is missing, never to add an id the client doesn't have.
+    pub fn expertise_name(&self, id: i32) -> Result<Option<String>> {
+        let client = self.expertises_client()?;
+        if !client.is_empty() {
+            return Ok(client.get(&id).map(|d| d.name.clone()));
+        }
+        Ok(json::str(self.expertises()?.at(&id.to_string()).at("name")))
     }
 
     pub fn expertises(&self) -> Result<&Value> {
         self.website_object(&self.expertises, "expertises.json", "expertises")
     }
 
-    pub fn rank_skills(&self) -> Result<&Value> {
-        self.website_object(&self.rank_skills, "expertise-rank-skills.json", "expertises")
-    }
-
     /// Passive and switch skills' effects, id -> {id, mainCategory, correctTbl [{id,type,value}], tokuseiIds}. From the
-    /// server's own SkillData (reference\skills-game.tsv, IMAGINE skills included); the website's passive-skills.json
-    /// only fills skills that table doesn't have (it lags IMAGINE and differs for some, e.g. Bullet Friend).
+    /// server's own SkillData (reference\skills-game.tsv, IMAGINE skills included), which lists every passive and switch
+    /// skill. The website's passive-skills.json is not used: the skills only it lists (Rally, Improved Mass Taunt, the
+    /// four Blasts) are actives in NewMoon's SkillData, and it made Rally and Improved Mass Taunt show as switched-off toggles.
     pub fn passives(&self) -> Result<&Map<String, Value>> {
         once(&self.passives, || {
             let mut res = Map::new();
@@ -1097,10 +1103,6 @@ impl GameData {
                 let id = int_parse(col(&r, 0)?)?;
                 let main = int_parse(col(&r, 1)?)?;
                 res.insert(r[0].to_string(), json!({ "id": id, "mainCategory": main, "correctTbl": ct, "tokuseiIds": tok, "source": "server" }));
-            }
-            let root = self.load_content_json(&["armory", "passive-skills.json"], json!({ "skills": {} }))?;
-            for (k, v) in take_map(root, "skills")? {
-                res.entry(k).or_insert(v);
             }
             Ok(res)
         })
@@ -1780,7 +1782,8 @@ impl GameData {
     }
 
     /// Everything a tokusei does and needs, or `None` when no source has it. Order: the sealed tokusei, comp_hack's
-    /// file for the id's range, the website file, the client's text (reference\tokusei-missing.tsv).
+    /// file for the id's range, the client's text (reference\tokusei-missing.tsv). The website's tokusei-effects.json is
+    /// not used: every tokusei it has is in the server's files, and two of them (530018, 530030) lack a part there.
     pub fn tokusei_full(&self, id: i32) -> Result<Option<Arc<TokuseiDef>>> {
         let mut st = lock(&self.defs);
         if let Some(d) = st.defs.get(&id) {
@@ -1802,36 +1805,7 @@ impl GameData {
         if let Some(d) = st.defs.get(&id) {
             return Ok(d.clone());
         }
-        let d = if let Some(j) = self.tokusei()?.at(&id.to_string()) {
-            let v = |c: &Value, id_field: &str| TokValue {
-                id: json::str(c.at(id_field)),
-                r#type: json::int(c.at("type")),
-                value: json::num(c.at("value")).unwrap_or(0.0),
-                mult: json::str(c.at("attr").at("mult")).unwrap_or_else(|| "NONE".into()),
-                mult_value: json::int(c.at("attr").at("value")),
-                precision: json::int(c.at("attr").at("precision")),
-                modifier: None,
-            };
-            Some(Arc::new(TokuseiDef {
-                id,
-                target: json::str(j.at("target")).unwrap_or_else(|| "SELF".into()),
-                conditions: json::arr(j.at("conditions"))
-                    .map(|c| TokCond {
-                        r#type: json::str(c.at("type")),
-                        value: json::int(c.at("value")),
-                        cmp: json::str(c.at("cmp")).unwrap_or_else(|| "EQUALS".into()),
-                        group: json::int(c.at("group")),
-                    })
-                    .collect(),
-                skill_conditions: Vec::new(),
-                target_conditions: json::truthy(j.at("skill")),
-                correct: json::arr(j.at("correct")).chain(json::arr(j.at("tokuseiCorrect"))).map(|c| v(c, "id")).collect(),
-                aspects: json::arr(j.at("aspects")).map(|c| v(c, "type")).collect(),
-                from_client_text: false,
-            }))
-        } else {
-            self.client_tokusei(id)?
-        };
+        let d = self.client_tokusei(id)?;
         st.defs.insert(id, d.clone());
         Ok(d)
     }

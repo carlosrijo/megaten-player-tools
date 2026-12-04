@@ -95,9 +95,11 @@ fn aspect_to_col(id: &str) -> Option<&'static str> {
 
 /// A server-XML value with its multiplier applied, the way the server does it (TokuseiManager::CalculateAttributeValue,
 /// as `ItemEffects::scaled`): (value, how it was made, countable). CORRECT_TABLE multiplies by one of the character's
-/// final stats (MultiplierValue = its CorrectTbl index) and CORRECT_TABLE_DIVIDE divides by it, cut to a whole number;
-/// a multiplier the page can't work out (level, the partner's Mitama rank...) gives the base number, not countable.
-fn scale_value(v: &crate::data::game_data::TokValue, c: &SkillCtx) -> (f64, String, bool) {
+/// final stats (MultiplierValue = its CorrectTbl index) and CORRECT_TABLE_DIVIDE divides by it. A correct value is cut to a
+/// whole number (whole); an aspect is not: the server keeps each tokusei's share as a decimal and cuts only the total
+/// (GetAspectSum, then floor in SkillManager: Pursuit Chance 0.1 x SPD at 265 SPD is 26.5). A multiplier the page can't
+/// work out (level, the partner's Mitama rank...) gives the base number, not countable.
+fn scale_value(v: &crate::data::game_data::TokValue, c: &SkillCtx, whole: bool) -> (f64, String, bool) {
     let stats = &c.stat_by_tbl;
     if matches!(v.mult.as_str(), "CORRECT_TABLE" | "CORRECT_TABLE_DIVIDE") {
         c.used_stats.set(true);
@@ -106,15 +108,16 @@ fn scale_value(v: &crate::data::game_data::TokValue, c: &SkillCtx) -> (f64, Stri
     // the ten stats the page has (from the last snapshot); another table (Max HP, Max MP, defence...) is named, not used
     let known = stats.get(&v.mult_value).copied();
     let stat = known.unwrap_or(0.0);
+    let cut = |x: f64| if whole { x.trunc() } else { fmt::round(x, 2) };
     let tbl = match tbl_name(v.mult_value) {
         "" => stat_labels::name(&crate::calc::digitalize::correct_id(v.mult_value.max(0) as usize), 0),
         s => s.to_string(),
     };
     match v.mult.as_str() {
         "" | "NONE" => (base, String::new(), true),
-        "CORRECT_TABLE" if known.is_some() => ((base * stat).trunc(), format!(" ({} x {tbl})", n(base)), true),
+        "CORRECT_TABLE" if known.is_some() => (cut(base * stat), format!(" ({} x {tbl})", n(base)), true),
         "CORRECT_TABLE" => (base, format!(" (× {tbl})"), false),
-        "CORRECT_TABLE_DIVIDE" if stat > 0.0 => ((base / stat).trunc(), format!(" ({} ÷ {tbl})", n(base)), true),
+        "CORRECT_TABLE_DIVIDE" if stat > 0.0 => (cut(base / stat), format!(" ({} ÷ {tbl})", n(base)), true),
         "CORRECT_TABLE_DIVIDE" => (base, format!(" (÷ {tbl})"), false),
         "LEVEL" => (base, " (× level)".to_string(), false),
         m => (base, format!(" (× {})", crate::build::xml::title(m)), false),
@@ -671,15 +674,6 @@ impl Expertise {
                 from_expertise.extend(skills.iter().copied());
             }
         }
-        if let Some(m) = data.rank_skills()?.as_object() {
-            for arr in m.values() {
-                for en in json::arr(Some(arr)) {
-                    for s in json::arr(en.at("skills")) {
-                        from_expertise.insert(json::int(Some(s)));
-                    }
-                }
-            }
-        }
         let from_levels: HashSet<i32> = data.demons()?.levels.values().flat_map(|l| l.iter().map(|x| x.extend_skill_id)).collect();
         let passives = data.passives()?;
         let mut res: Vec<i32> = learned
@@ -702,18 +696,13 @@ impl Expertise {
         item_icons::skill_asset(self.store(), self.data(), sid, 0)
     }
 
-    /// Skills per rank of an expertise: IMAGINE's own table (client ExpertClassData), the website's when that's
-    /// missing; None when neither has it. Rank = class x 10 + rank.
+    /// Skills per rank of an expertise: IMAGINE's own table (client ExpertClassData), which lists every rank that gives
+    /// a skill; None when it lists none for the expertise. Rank = class x 10 + rank. The website's
+    /// expertise-rank-skills.json is not used: it has the old layout, where Guard, Counter and Dodge (moved to Survival
+    /// Techniques), Talk, Threaten and Taunt (moved to Psychology) and Conditions of Ranged Combat (moved to
+    /// Sharpshooter) still have their own ranks.
     fn rank_entries(&self, id: i32) -> Result<Option<Vec<(i32, Vec<i32>)>>> {
-        let data = self.data();
-        if let Some(client_ranks) = data.rank_skills_client()?.get(&id) {
-            return Ok(Some(client_ranks.clone()));
-        }
-        Ok(data
-            .rank_skills()?
-            .get(id.to_string())
-            .filter(|v| v.is_array())
-            .map(|js| json::arr(Some(js)).map(|en| (json::int(en.at("rank")), json::arr(en.at("skills")).map(|s| json::int(Some(s))).collect())).collect()))
+        Ok(self.data().rank_skills_client()?.get(&id).cloned())
     }
 
     /// The skills an expertise at rank `rank_idx` (class x 10 + rank) gives the character, rank by rank.
@@ -1058,96 +1047,9 @@ impl Expertise {
             if t == 0 {
                 continue;
             }
-            let d = data.tokusei()?.get(t.to_string()).filter(|v| !v.is_null());
-            if let Some(d) = d {
-                let who = match json::str(d.at("target")).as_deref() {
-                    Some("PARTNER") => "Partner's",
-                    Some("PARTY") => "Party's",
-                    _ => "",
-                };
-                let cond = if json::truthy(d.at("conditions")) {
-                    condition_text(json::arr(d.at("conditions")).map(|c| (json::str(c.at("type")).unwrap_or_default(), json::int(c.at("value")))))
-                } else if json::truthy(d.at("skill")) {
-                    " (certain skills)".to_string()
-                } else {
-                    String::new()
-                };
-                let cond = cond.as_str();
-                for cc in json::arr(d.at("correct")) {
-                    let cid = json::str(cc.at("id"));
-                    let v = json::num(cc.at("value")).unwrap_or(0.0);
-                    if is_stale(t, cid.as_deref(), v) {
-                        continue;
-                    }
-                    fx.push(fmt_correct(cc, who) + cond);
-                    let pct = correct_is_pct(cid.as_deref().unwrap_or(""), json::int(cc.at("type")));
-                    let (label, shown) = shown_stat(cid.as_deref(), json::int(cc.at("type")), v);
-                    push_fx(&mut sfx, who, &label, shown, pct, if cond.is_empty() { "always" } else { "situational" }, &trim_cond(cond));
-                    if (who.is_empty() || who == "Party's") && cond.is_empty() {
-                        if let Some(col) = cid.as_deref().and_then(correct_to_col) {
-                            sums.add(col, v);
-                        }
-                    }
-                }
-                for a in json::arr(d.at("aspects")) {
-                    let typ = json::str(a.at("type"));
-                    let mut v = json::num(a.at("value")).unwrap_or(0.0);
-                    if is_stale(t, typ.as_deref(), v) {
-                        continue;
-                    }
-                    let attr = a.at("attr");
-                    let scaled = attr.is_some() && json::str(attr.at("mult")).as_deref() == Some("CORRECT_TABLE");
-                    let mut tbl = 0;
-                    let mut factor = 0.0;
-                    if scaled {
-                        let prec = json::int(attr.at("precision"));
-                        tbl = json::int(attr.at("tbl_index"));
-                        tbl = match json::str(attr.at("tbl")).as_deref() {
-                            Some("STR") => 0,
-                            Some("MAGIC") => 1,
-                            Some("VIT") => 2,
-                            Some("INT") => 3,
-                            Some("SPEED") => 4,
-                            Some("LUCK") => 5,
-                            Some("CLSR") => 12,
-                            Some("LNGR") => 13,
-                            Some("SPELL") => 14,
-                            Some("SUPPORT") => 15,
-                            _ => tbl,
-                        };
-                        factor = v / 10f64.powf(prec as f64);
-                        c.used_stats.set(true);
-                        v = fmt::round(factor * c.stat_by_tbl.get(&tbl).copied().unwrap_or(0.0), 2);
-                    }
-                    if typ.as_deref() == Some("SKILL_ADD") {
-                        // grants another skill (the value is its id), not a number
-                        fx.push(format!("Adds skill {}", data.skill_names()?.get(&(v as i32)).cloned().flatten().unwrap_or_else(|| n(v))));
-                        continue;
-                    }
-                    if typ.as_deref() == Some("AFFINITY_CAP_MAX") {
-                        // the value is the element; the amount (Modifier) is only in the server XML
-                        let modifier = data
-                            .tokusei_full(t)?
-                            .and_then(|f| f.aspects.iter().find(|x| x.id.as_deref() == typ.as_deref() && x.value as i32 == v as i32).and_then(|x| x.modifier));
-                        add_cap(&mut fx, &mut sfx, v as i32, modifier, if who.is_empty() { "self" } else { "partner" }, "always", "", false);
-                        continue;
-                    }
-                    let nice = label_of(typ.as_deref());
-                    let unit = if typ.as_deref() == Some("LIMIT_BREAK_MAX") { "" } else { "%" };
-                    let who_text = if who.is_empty() { String::new() } else { format!("{who} ") };
-                    fx.push(if scaled {
-                        format!("{who_text}{nice} +{}{unit} ({} x {})", n(v), n(factor), tbl_name(tbl))
-                    } else {
-                        format!("{who_text}{nice} +{}{unit}", n(v))
-                    });
-                    if who.is_empty() {
-                        if let Some(col) = typ.as_deref().and_then(aspect_to_col) {
-                            sums.add(col, v);
-                        }
-                    }
-                    sfx.push(fx_row(&nice, v, typ.as_deref() != Some("LIMIT_BREAK_MAX"), if who.is_empty() { "self" } else { "partner" }, "always", None));
-                }
-            } else {
+            // Every tokusei from the server's own XML (`tokusei_full`), never the website's tokusei-effects.json: that file
+            // lacks 758 of the tokusei NewMoon's passives list and parts of others (530018's Skill power +40)
+            {
                 let raw = data.raw_tokusei_types(t)?;
                 let skill_name_s = skill_name.clone().unwrap_or_default();
                 if let Some(am) = raw.as_deref().and_then(|r| rx::m(r, r"PURSUIT_AFFINITY_OVERRIDE=(\d+)")) {
@@ -1167,7 +1069,7 @@ impl Expertise {
                         .tokusei_full(t)?
                         .filter(|f| f.correct.len() + f.aspects.len() > 0);
                     if let Some(full) = full {
-                        // Not in the website data: the server XML, else the client's own text for it (GameData.ClientTokusei)
+                        // the server XML, else the client's own text for it (GameData.ClientTokusei)
                         let who2 = match full.target.as_str() {
                             "PARTNER" => "Partner's",
                             "PARTY" => "Party's",
@@ -1185,14 +1087,24 @@ impl Expertise {
                             || full.skill_conditions.iter().any(|s| s.0.as_deref() != Some("ACTION_TYPE") && !crate::data::stat_labels::is_linked_condition(s.0.as_deref()));
                         let src = if full.from_client_text { " (from the client's text)" } else { "" };
                         let cond_txt = {
+                            // what the tokusei asks (conditions), what the skill or target must be (the words gear uses:
+                            // "vs Fairy-family demons", "only with Rally"), and the switch it needs
                             let base = condition_text(full.conditions.iter().map(|c| (c.r#type.clone().unwrap_or_default(), c.value)));
-                            let dep = needs.wording(|id| Some(c.active_toggles.contains(&id)));
-                            match (base.is_empty(), dep.is_empty()) {
-                                (_, true) => base,
-                                (true, false) => format!(" ({dep})"),
-                                (false, false) => format!(" ({}, {dep})", trim_cond(&base)),
+                            let mut parts: Vec<String> = vec![trim_cond(&base).to_string()];
+                            let words = crate::calc::item_effects::skill_condition_words(data, &full.skill_conditions, None)?;
+                            if words.is_empty() && full.target_conditions {
+                                parts.push("depends on the enemy".into());
                             }
+                            parts.extend(words);
+                            parts.push(needs.wording(|id| Some(c.active_toggles.contains(&id))));
+                            let parts: Vec<String> = parts.into_iter().filter(|p| !p.is_empty()).collect();
+                            if parts.is_empty() { String::new() } else { format!(" ({})", parts.join(", ")) }
                         };
+                        // limited to an action type (Quick Load: Incantation -10% for Shot skills, -10% for Rapid): only
+                        // those skills, as gear says it, so it is not a total
+                        const ACT: [&str; 12] = ["Attack", "Spin", "Rush", "Shot", "Rapid", "Guard", "Counter", "Dodge", "Talk", "Intimidate", "Taunt", "Support"];
+                        let only: Vec<&str> = actions.iter().filter_map(|&a| ACT.get(a as usize).copied()).collect();
+                        let act_note = if only.is_empty() { String::new() } else { format!("{} skills only", only.join("/")) };
                         let note = [trim_cond(src), trim_cond(&cond_txt)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ");
                         let who2_text = if who2.is_empty() { String::new() } else { format!("{who2} ") };
                         let fx_before = fx.len();
@@ -1203,7 +1115,7 @@ impl Expertise {
                             if is_stale(t, cc.id.as_deref(), cc.value) {
                                 continue;
                             }
-                            let (v, how, countable) = scale_value(cc, c);
+                            let (v, how, countable) = scale_value(cc, c, true);
                             let cid = cc.id.as_deref().unwrap_or("");
                             let typ = if cc.r#type >= 100 { cc.r#type - 100 } else { cc.r#type };
                             if cid.starts_with("NRA_") && !(3..=5).contains(&typ) {
@@ -1229,10 +1141,12 @@ impl Expertise {
                             let pct_fx = correct_is_pct(cid, cc.r#type);
                             let pct = pct_fx || cid.starts_with("RATE_");
                             let (label, shown) = shown_stat(cc.id.as_deref(), cc.r#type, v);
-                            let sit_c = situational || !countable;
+                            let sit_c = situational || !countable || !act_note.is_empty();
+                            let how_txt = trim_cond(&how);
                             // a multiplier the page can't work out goes in the note ("× level"), and the row isn't counted
-                            let row_note = if countable { note.clone() } else { [note.as_str(), how.trim()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ") };
-                            fx.push(format!("{who2_text}{label} {}{}{}{how}{src}{cond_txt}", sign(shown), n(shown), if pct { "%" } else { "" }));
+                            let row_note = [note.as_str(), act_note.as_str(), if countable { "" } else { how_txt.as_str() }].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ");
+                            let act_txt = if act_note.is_empty() { String::new() } else { format!(" ({act_note})") };
+                            fx.push(format!("{who2_text}{label} {}{}{}{how}{act_txt}{src}{cond_txt}", sign(shown), n(shown), if pct { "%" } else { "" }));
                             push_fx(&mut sfx, who2, &label, shown, pct_fx, if sit_c { "situational" } else { "always" }, &row_note);
                             if (who2.is_empty() || who2 == "Party's") && !sit_c {
                                 if let Some(col) = correct_to_col(cid) {
@@ -1244,9 +1158,8 @@ impl Expertise {
                             if is_stale(t, a.id.as_deref(), a.value) {
                                 continue;
                             }
-                            let (v, how, countable) = scale_value(a, c);
+                            let (v, how, countable) = scale_value(a, c, false);
                             let aid = a.id.as_deref().unwrap_or("");
-                            const ACT: [&str; 12] = ["Attack", "Spin", "Rush", "Shot", "Rapid", "Guard", "Counter", "Dodge", "Talk", "Intimidate", "Taunt", "Support"];
                             let nice = match aid {
                                 "EFFECT_POWER" if actions.len() == 1 && (actions[0] as usize) < ACT.len() => format!("{} damage", ACT[actions[0] as usize]),
                                 "EFFECT_POWER" => "Skill power".to_string(),
@@ -1289,13 +1202,13 @@ impl Expertise {
                             // a stack count is a number of stacks, not a percent ("+5 Skill stack", Extended Scope's text)
                             let pct = aid != "LIMIT_BREAK_MAX" && !aid.ends_with("STACK_ADJUST");
                             // limited to an action type (Extended Scope: one tokusei for Rapid, one for Shot): only those
-                            // skills, like gear (item_effects), so two of them are not one total
-                            let only: Vec<&str> = actions.iter().filter_map(|&a| ACT.get(a as usize).copied()).collect();
+                            // skills, like gear (item_effects), so two of them are not one total; EFFECT_POWER names it instead
                             let by_action = aid != "EFFECT_POWER" && !only.is_empty();
                             let sit = situational || (aid == "EFFECT_POWER" && actions.len() != 1) || by_action || !countable;
-                            let act_note = if by_action { format!("{} skills only", only.join("/")) } else { String::new() };
-                            let how_note = if countable { "" } else { how.trim() };
-                            let row_note = [note.as_str(), act_note.as_str(), how_note].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ");
+                            let act_note = if by_action { act_note.as_str() } else { "" };
+                            let how_txt = trim_cond(&how);
+                            let how_note = if countable { "" } else { how_txt.as_str() };
+                            let row_note = [note.as_str(), act_note, how_note].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ");
                             let act_txt = if by_action { format!(" ({act_note})") } else { String::new() };
                             fx.push(format!("{who2_text}{nice} {}{}{}{how}{act_txt}{src}{cond_txt}", sign(v), n(v), if pct { "%" } else { "" }));
                             sfx.push(fx_row(&nice, v, pct, if who2.is_empty() { "self" } else { "partner" }, if sit { "situational" } else { "always" }, Some(&row_note)));
@@ -1565,12 +1478,9 @@ fn add_cap(fx: &mut Vec<String>, sfx: &mut Vec<Row>, element: i32, amount: Optio
     sfx.push(fx_row(&label, m, true, target, cond, Some(note)));
 }
 
-/// NameOf(id): IMAGINE's own name, else the website's.
+/// NameOf(id): IMAGINE's own name ([`GameData::expertise_name`]).
 pub(super) fn name_of(data: &GameData, id: i32) -> Result<Option<String>> {
-    if let Some(d) = data.expertises_client()?.get(&id) {
-        return Ok(Some(d.name.clone()));
-    }
-    Ok(json::str(data.expertises()?.at(&id.to_string()).at("name")))
+    data.expertise_name(id)
 }
 
 /// "Quest bonus 20: Strength/Magic/Speed +" -> "20 quests: Strength/Magic/Speed +"

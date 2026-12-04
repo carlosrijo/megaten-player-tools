@@ -30,8 +30,8 @@ Copy-Item $Constants "$out\constants.xml"
 
 # The website's files whose data no game table in reference\ has yet. Sub-categories and special effects are left
 # out: reference\items-game.tsv and sitem-game.tsv have them all.
-foreach ($f in 'armory\tokusei-effects.json', 'armory\passive-skills.json', 'armory\enchant-sets.json',
-               'armory\mod-effects.json', 'armory\expertises.json', 'armory\expertise-rank-skills.json',
+foreach ($f in 'armory\enchant-sets.json',
+               'armory\mod-effects.json', 'armory\expertises.json',
                'wiki\enchants.json') {
     Copy-Item "$Website\$f" "$out\website\$f"
 }
