@@ -504,8 +504,8 @@ fn stat_codes_the_client_words_for_the_summoner_are_not_shown_raw() {
 
 /// Lord of Victory (5549): the game's text says "Close-Range Damage +15%, FCC +5%, Healing received -25%". The skill's table has the
 /// first and last, and the tokusei it lists (520061) is the public server's old "+25% Close-Range Damage, Critical +100 with a
-/// melee weapon", which the page must not show. Run through both ways a tokusei reaches the page: the website's tokusei-effects.json
-/// (the reader's usual) and the server XML alone (the portable app's bundled copy).
+/// melee weapon", which the page must not show. Run with a website folder and without one (the portable app's bundled copy);
+/// either way the tokusei comes from the server XML, never from the website's old tokusei-effects.json.
 #[test]
 fn lord_of_victory_shows_what_the_game_says() {
     let rows_for = |content: Option<String>, name: &str, toggle_on: bool| {
@@ -523,7 +523,6 @@ fn lord_of_victory_shows_what_the_game_says() {
         let _ = std::fs::remove_dir_all(&dir);
         rows.into_iter().find(|r| r.get("skill_id").and_then(|s| s.as_i64()) == Some(5549)).expect("Lord of Victory is a row")
     };
-    // the website's file, with 520061 as comp_hack has it (conditions on four weapon classes)
     let site = temp("lov-site");
     // a website folder must hold every file the reader asks for; empty ones stand in for those this test does not use
     for (dir, file, empty) in [
@@ -531,8 +530,6 @@ fn lord_of_victory_shows_what_the_game_says() {
         ("wiki", "skills.json", r#"{"skills":[]}"#),
         ("wiki", "enchants.json", r#"{"enchants":{}}"#),
         ("armory", "expertises.json", r#"{"expertises":{}}"#),
-        ("armory", "expertise-rank-skills.json", r#"{"expertises":{}}"#),
-        ("armory", "passive-skills.json", r#"{"skills":{}}"#),
         ("armory", "enchant-sets.json", r#"{"sets":{}}"#),
         ("armory", "item-subcategories.json", r#"{"items":{}}"#),
         ("armory", "sitem-tokusei.json", r#"{"items":{}}"#),
@@ -542,11 +539,6 @@ fn lord_of_victory_shows_what_the_game_says() {
         std::fs::create_dir_all(site.join(dir)).unwrap();
         std::fs::write(site.join(dir).join(file), empty).unwrap();
     }
-    std::fs::write(
-        site.join("armory").join("tokusei-effects.json"),
-        r#"{"tokusei":{"520061":{"conditions":[{"type":"EQUIPPED_WEAPON_TYPE","value":23,"group":1},{"type":"EQUIPPED_WEAPON_TYPE","value":24,"group":1}],"correct":[{"id":"RATE_CLSR","type":1,"value":25},{"id":"CRITICAL","type":0,"value":100}]}}}"#,
-    )
-    .unwrap();
     let want = "Toggle skill, switched on: Close-Range Damage +15%; Curative Received -25%; Final Crit +5% (from the game's description)";
     for (label, content) in [("website", Some(site.to_string_lossy().into_owned())), ("xml", None)] {
         let row = rows_for(content, &format!("lov-{label}"), true);
@@ -633,6 +625,43 @@ fn a_passive_with_no_stat_effect_is_still_passive() {
     assert!(gd.passives().unwrap().get("5133").is_none_or(|p| p.is_null()));
     assert!(gd.skill_is_passive(5821).unwrap()); // Speed UP1: a passive with an effect
     assert!(!gd.skill_is_passive(7).unwrap()); // category 1: an active skill
+}
+
+#[test]
+fn rally_and_improved_mass_taunt_are_actives_not_toggles() {
+    // Vanguard's Rally (5509) and Improved Mass Taunt (5543) are actives in NewMoon's SkillData (category 1). Another
+    // server's passive-skills.json had them as switch skills, and the Overview showed them as switched-off toggles.
+    let gd = GameData::with_paths(None, None);
+    for id in [5509, 5543, 5149, 5164, 5165, 5166] {
+        assert!(!gd.skill_is_passive(id).unwrap(), "{id}");
+        assert!(gd.passives().unwrap().get(&id.to_string()).is_none(), "{id}");
+    }
+}
+
+#[test]
+fn only_the_clients_items_are_items() {
+    // the website's items.json has three items NewMoon's client doesn't (900001 "AI Test Token", two Golden Apples)
+    let gd = GameData::with_paths(None, None);
+    for id in [900001, 900002, 900003] {
+        assert!(gd.items().unwrap().get(&id).is_none(), "{id}");
+    }
+    assert!(gd.item_name(25509).unwrap().is_some(), "a client item is still there");
+}
+
+#[test]
+fn moved_expertises_give_no_skills_of_their_own() {
+    // NewMoon moved Guard (5), Counter (6), Dodge (7), Talk (12) and Conditions of Ranged Combat (42) into Survival
+    // Techniques, Psychology and Sharpshooter; the website still gives them ranks of their own (Guard 0-5: Vitality UP1)
+    let dir = temp("moved-exp");
+    let st = Store::new(&dir);
+    std::fs::write(st.expertise_ranks_path(), "{\"ranks\":[{\"id\":5,\"name\":\"Guard\",\"class\":9,\"rank\":9},{\"id\":42,\"name\":\"Conditions of Ranged Combat\",\"class\":9,\"rank\":9}]}").unwrap();
+    let ctx = std::sync::Arc::new(imagine::context::Context::new(Store::new(&dir), GameData::with_paths(None, None)));
+    let exp = imagine::build::expertise::Expertise::new(ctx);
+    let ranks = vec![serde_json::json!({ "id": 5, "name": "Guard", "class": 9, "rank": 9 }), serde_json::json!({ "id": 42, "name": "Conditions of Ranged Combat", "class": 9, "rank": 9 })];
+    let rows = exp.rows(None, &ranks, false).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    let skills: Vec<i64> = rows.iter().filter_map(|r| r.get("skill_id").and_then(|s| s.as_i64())).collect();
+    assert!(skills.is_empty(), "{skills:?}");
 }
 
 /// The compendium mask's bits (shiftValues) become DCM item ids (entry ids) through reference\devil-book.tsv: Pixie's two

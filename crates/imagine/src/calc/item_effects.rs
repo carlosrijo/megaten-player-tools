@@ -23,7 +23,6 @@ use super::enchant_text;
 use super::gear_effects;
 use crate::Result;
 use crate::data::game_data::{EnchantSide, GameData, TokCond, TokValue};
-use crate::data::json::{self, At};
 use crate::data::stat_labels;
 use crate::fmt;
 use crate::game::WornItem;
@@ -147,6 +146,89 @@ fn uniq(texts: impl Iterator<Item = String>) -> Vec<String> {
         }
         v
     })
+}
+
+/// What a tokusei's skill conditions other than ACTION_TYPE ask of the skill or the target, in words ("only with Rally", "vs
+/// Fairy-family demons"), each once; `linked` is the wording of its linked conditions, put where gear has always shown it.
+/// Shared by gear (ItemEffects::tokusei) and the Expertise rows, so both say the same.
+pub fn skill_condition_words(data: &GameData, skill_conditions: &[(Option<String>, i32)], linked: Option<String>) -> Result<Vec<String>> {
+    // Named skills (EXPLICIT_SKILL, one or several in an option group: any of them) by the game's names
+    let skill_names = data.skill_names()?;
+    let named = uniq(skill_conditions.iter().filter(|s| s.0.as_deref() == Some("EXPLICIT_SKILL")).filter_map(|s| skill_names.get(&s.1).cloned().flatten()));
+    let explicit = skill_conditions.iter().any(|s| s.0.as_deref() == Some("EXPLICIT_SKILL"));
+    let mut other_skill: Vec<String> = Vec::new();
+    if explicit {
+        other_skill.push(match named.len() {
+            0 => "certain skills only".to_string(),
+            1..=4 => format!("only with {}", word_list(&named, "or")),
+            n => format!("only with {}, {} and {} more skills", named[0], named[1], n - 2),
+        });
+    }
+    // The target demon's race or kind (SkillManager.cpp: DEMON_RACE / DEMON_TYPE), several = any of them
+    let races = uniq(skill_conditions.iter().filter(|s| s.0.as_deref() == Some("DEMON_RACE")).map(|s| race_text(data, s.1)));
+    if !races.is_empty() {
+        other_skill.push(format!("vs {} demons", word_list(&races, "or")));
+    }
+    let demon_names = uniq(
+        skill_conditions
+            .iter()
+            .filter(|s| s.0.as_deref() == Some("DEMON_TYPE"))
+            .map(|s| data.demons().ok().and_then(|t| t.devils.get(&s.1).map(|v| v.name.clone())).unwrap_or_else(|| "a certain demon".into())),
+    );
+    if !demon_names.is_empty() {
+        other_skill.push(format!("vs {}", word_list(&demon_names, "or")));
+    }
+    // a linked condition ("while tokusei N applies"), worded by the caller: gear can't tell whether a switch is on, the Expertise rows can
+    if let Some(w) = linked {
+        other_skill.push(w);
+    }
+    other_skill.extend(skill_conditions
+        .iter()
+        .filter(|s| !matches!(s.0.as_deref(), Some("ACTION_TYPE") | Some("EXPLICIT_SKILL") | Some("DEMON_RACE") | Some("DEMON_TYPE")) && !stat_labels::is_linked_condition(s.0.as_deref()))
+        .map(|s| match s.0.as_deref() {
+            // SkillManager.cpp: 0 = the target is of another faction, 1 = the same faction
+            Some("ENEMY_FACTION") => if s.1 == 1 { "on allies".to_string() } else { "on enemies".to_string() },
+            Some("ENEMY_STATUS_ACTIVE") => format!("vs enemies under {}", crate::data::game_data::status_target(s.1)),
+            // the skill's expertise (TokuseiManager, SKILL_EXPERTISE: the skill belongs to that expertise)
+            Some("SKILL_EXPERTISE") => match data.expertise_name(s.1).ok().flatten() {
+                Some(name) => format!("{name} skills only"),
+                None => "skills of a certain expertise only".to_string(),
+            },
+            Some("ENEMY_LNC") => format!(
+                "vs {} enemies",
+                match s.1 {
+                    0 => "LAW".to_string(),
+                    2 => "NEUTRAL".to_string(),
+                    4 => "CHAOS".to_string(),
+                    v => format!("alignment {v}"),
+                }
+            ),
+            // the target demon's family (SkillManager.cpp: DEMON_FAMILY = MiDCategoryData family, libcomp devildata.xml;
+            // checked on Epitaph Parts [Demoniac-Slayer Fruit], whose game text says "the Magica family" for family 7)
+            Some("DEMON_FAMILY") if demon_family_name(s.1).is_some() => format!("vs {}-family demons", demon_family_name(s.1).unwrap_or_default()),
+            // the target demon's title (DEMON_TITLE: DevilData basic.title), named by the demons that carry it
+            Some("DEMON_TITLE") if demon_title_names(s.1).is_some() => {
+                let names = demon_title_names(s.1).unwrap_or_default();
+                if names.len() > 4 { format!("vs {}, {}, {} and {} more", names[0], names[1], names[2], names.len() - 3) } else { format!("vs {}", word_list(&names, "or")) }
+            }
+            Some("DEMON_TITLE") => "vs certain demons (no demon in the game data has that title)".to_string(),
+            // SkillManager.cpp SKILL_CLASS: 1 magic (spell and support), 2 physical (close and long range), 3 the rest
+            Some("SKILL_CLASS") if (1..=3).contains(&s.1) => ["Magic skills only", "Physical skills only", "Skills that are neither magic nor physical"][(s.1 - 1) as usize].to_string(),
+            // ENEMY_GENDER: MiNPCBasicData gender MALE 0, FEMALE 1, NONE 2
+            Some("ENEMY_GENDER") if (0..=2).contains(&s.1) => ["vs male enemies", "vs female enemies", "vs enemies without a gender"][s.1 as usize].to_string(),
+            Some("AFFINITY") if affinity_name(s.1).is_some() => format!("{} skills only", affinity_name(s.1).unwrap_or_default()),
+            t => stat_labels::sealed_skill_condition(t.unwrap_or(""), s.1).unwrap_or_else(|| format!("skill: {} {}", title(t.unwrap_or("")), s.1)),
+        }));
+    other_skill.dedup();
+    Ok(other_skill)
+}
+
+/// A race by the game's name ("Foul"), else its DevilData name in words.
+fn race_text(data: &GameData, race_id: i32) -> String {
+    match data.demons() {
+        Ok(d) => d.game_race_name(race_id).unwrap_or_else(|| crate::build::xml::title(&d.race_name(race_id))),
+        Err(_) => "certain race".into(),
+    }
 }
 
 /// What a tokusei's linked skill conditions ([`stat_labels::linked_condition`]: "tokusei N applies") depend on: each N is named by
@@ -478,7 +560,7 @@ impl ItemEffects {
             100..=158 => {
                 let id = typ - 100;
                 let have = self.expertise_ranks.get(&id).copied().unwrap_or(0);
-                let name = json::str(self.data.expertises()?.at(&id.to_string()).at("name")).unwrap_or_else(|| format!("expertise {id}"));
+                let name = self.data.expertise_name(id)?.unwrap_or_else(|| format!("expertise {id}"));
                 (Some(have >= p1), format!("needs Class {} {name} (you have {})", p1 / 10, have / 10))
             }
             _ => {
@@ -601,78 +683,9 @@ impl ItemEffects {
             .filter(|s| s.0.as_deref() == Some("ACTION_TYPE"))
             .map(|s| if s.1 >= 0 && (s.1 as usize) < ACTION_NAMES.len() { ACTION_NAMES[s.1 as usize].to_string() } else { format!("action {}", s.1) })
             .collect();
-        // Named skills (EXPLICIT_SKILL, one or several in an option group: any of them) by the game's names
-        let skill_names = self.data.skill_names()?;
-        let named = uniq(d.skill_conditions.iter().filter(|s| s.0.as_deref() == Some("EXPLICIT_SKILL")).filter_map(|s| skill_names.get(&s.1).cloned().flatten()));
-        let explicit = d.skill_conditions.iter().any(|s| s.0.as_deref() == Some("EXPLICIT_SKILL"));
-        let mut other_skill: Vec<String> = Vec::new();
-        if explicit {
-            other_skill.push(match named.len() {
-                0 => "certain skills only".to_string(),
-                1..=4 => format!("only with {}", word_list(&named, "or")),
-                n => format!("only with {}, {} and {} more skills", named[0], named[1], n - 2),
-            });
-        }
-        // The target demon's race or kind (SkillManager.cpp: DEMON_RACE / DEMON_TYPE), several = any of them
-        let races = uniq(d.skill_conditions.iter().filter(|s| s.0.as_deref() == Some("DEMON_RACE")).map(|s| self.race_text(s.1)));
-        if !races.is_empty() {
-            other_skill.push(format!("vs {} demons", word_list(&races, "or")));
-        }
-        let demon_names = uniq(
-            d.skill_conditions
-                .iter()
-                .filter(|s| s.0.as_deref() == Some("DEMON_TYPE"))
-                .map(|s| self.data.demons().ok().and_then(|t| t.devils.get(&s.1).map(|v| v.name.clone())).unwrap_or_else(|| "a certain demon".into())),
-        );
-        if !demon_names.is_empty() {
-            other_skill.push(format!("vs {}", word_list(&demon_names, "or")));
-        }
-        // A linked condition ("while tokusei N applies"): worded by the skill that lists it, a switch as "while Radiant Hands is on".
-        // Gear can't tell whether the switch is on (the Expertise rows can), so the effect stays situational.
+        // what the skill or the enemy must be (shared with the Expertise rows: skill_condition_words)
         let needs = ActiveNeeds::of(&self.data, &d.skill_conditions)?;
-        if !needs.is_empty() {
-            other_skill.push(needs.wording(|_| None));
-        }
-        let expertises = self.data.expertises().ok();
-        other_skill.extend(d
-            .skill_conditions
-            .iter()
-            .filter(|s| !matches!(s.0.as_deref(), Some("ACTION_TYPE") | Some("EXPLICIT_SKILL") | Some("DEMON_RACE") | Some("DEMON_TYPE")) && !stat_labels::is_linked_condition(s.0.as_deref()))
-            .map(|s| match s.0.as_deref() {
-                // SkillManager.cpp: 0 = the target is of another faction, 1 = the same faction
-                Some("ENEMY_FACTION") => if s.1 == 1 { "on allies".to_string() } else { "on enemies".to_string() },
-                Some("ENEMY_STATUS_ACTIVE") => format!("vs enemies under {}", crate::data::game_data::status_target(s.1)),
-                // the skill's expertise (TokuseiManager, SKILL_EXPERTISE: the skill belongs to that expertise)
-                Some("SKILL_EXPERTISE") => match expertises.as_ref().and_then(|e| json::str(e.at(&s.1.to_string()).at("name"))) {
-                    Some(name) => format!("{name} skills only"),
-                    None => "skills of a certain expertise only".to_string(),
-                },
-                Some("ENEMY_LNC") => format!(
-                    "vs {} enemies",
-                    match s.1 {
-                        0 => "LAW".to_string(),
-                        2 => "NEUTRAL".to_string(),
-                        4 => "CHAOS".to_string(),
-                        v => format!("alignment {v}"),
-                    }
-                ),
-                // the target demon's family (SkillManager.cpp: DEMON_FAMILY = MiDCategoryData family, libcomp devildata.xml;
-                // checked on Epitaph Parts [Demoniac-Slayer Fruit], whose game text says "the Magica family" for family 7)
-                Some("DEMON_FAMILY") if demon_family_name(s.1).is_some() => format!("vs {}-family demons", demon_family_name(s.1).unwrap_or_default()),
-                // the target demon's title (DEMON_TITLE: DevilData basic.title), named by the demons that carry it
-                Some("DEMON_TITLE") if demon_title_names(s.1).is_some() => {
-                    let names = demon_title_names(s.1).unwrap_or_default();
-                    if names.len() > 4 { format!("vs {}, {}, {} and {} more", names[0], names[1], names[2], names.len() - 3) } else { format!("vs {}", word_list(&names, "or")) }
-                }
-                Some("DEMON_TITLE") => "vs certain demons (no demon in the game data has that title)".to_string(),
-                // SkillManager.cpp SKILL_CLASS: 1 magic (spell and support), 2 physical (close and long range), 3 the rest
-                Some("SKILL_CLASS") if (1..=3).contains(&s.1) => ["Magic skills only", "Physical skills only", "Skills that are neither magic nor physical"][(s.1 - 1) as usize].to_string(),
-                // ENEMY_GENDER: MiNPCBasicData gender MALE 0, FEMALE 1, NONE 2
-                Some("ENEMY_GENDER") if (0..=2).contains(&s.1) => ["vs male enemies", "vs female enemies", "vs enemies without a gender"][s.1 as usize].to_string(),
-                Some("AFFINITY") if affinity_name(s.1).is_some() => format!("{} skills only", affinity_name(s.1).unwrap_or_default()),
-                t => stat_labels::sealed_skill_condition(t.unwrap_or(""), s.1).unwrap_or_else(|| format!("skill: {} {}", title(t.unwrap_or("")), s.1)),
-            }));
-        other_skill.dedup();
+        let other_skill = skill_condition_words(&self.data, &d.skill_conditions, (!needs.is_empty()).then(|| needs.wording(|_| None)))?;
         if !other_skill.is_empty() || d.target_conditions {
             if cond != "inactive" {
                 cond = "situational".into();
@@ -884,14 +897,6 @@ impl ItemEffects {
         mk(stat_labels::name(id, 0), Some(value), typ == 1 || gear_effects::is_pct_correct(id))
     }
 
-    /// A race by the game's name ("Foul"), else its DevilData name in words.
-    fn race_text(&self, race_id: i32) -> String {
-        match self.data.demons() {
-            Ok(d) => d.game_race_name(race_id).unwrap_or_else(|| crate::build::xml::title(&d.race_name(race_id))),
-            Err(_) => "certain race".into(),
-        }
-    }
-
     /// A tokusei condition the reader can decide (true/false), or `None` when it depends on the fight or partner.
     fn condition(&self, c: &TokCond) -> (Option<bool>, String) {
         let eq = matches!(c.cmp.as_str(), "EQUALS" | "");
@@ -926,7 +931,7 @@ impl ItemEffects {
                 // the character's (TokuseiManager.cpp, TokuseiConditionType::EXPERTISE): 9035 = Pursuit at Class 9
                 let id = c.value % 100;
                 let want = c.value / 100;
-                let name = self.data.expertises().ok().and_then(|e| json::str(e.at(&id.to_string()).at("name"))).unwrap_or_else(|| "a certain expertise".into());
+                let name = self.data.expertise_name(id).ok().flatten().unwrap_or_else(|| "a certain expertise".into());
                 let rank = |r: i32| if r % 10 == 0 { format!("Class {}", r / 10) } else { format!("Class {} Rank {}", r / 10, r % 10) };
                 // comparators: EQUALS, NOT_EQUAL, GTE, LTE (comp_hack libcomp\schema\tokusei.xml)
                 let what = match c.cmp.as_str() {
@@ -982,7 +987,7 @@ impl ItemEffects {
                 )
             }
             Some("PARTNER_RACE") => {
-                let race = self.race_text(c.value);
+                let race = race_text(&self.data, c.value);
                 (None, if eq { format!("with a {race} partner") } else { format!("unless the partner is a {race}") })
             }
             Some("PARTNER_FAMILY") => (None, "with a partner of a certain family".into()),

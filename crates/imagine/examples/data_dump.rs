@@ -429,11 +429,7 @@ fn game_misc(d: &mut Dumper, gd: &GameData) -> Result<()> {
     }
     l!(d, "enchantTable", reference_file("enchants-game.tsv").and_then(|f| f.disk_path().map(|p| d.pp(p))));
     l!(d, "refFile", reference_file("devils-game.tsv").and_then(|f| f.disk_path().map(|p| d.pp(p))), reference_file("nope.tsv").and_then(|f| f.disk_path().map(|p| d.pp(p))));
-    let tok = gd.tokusei()?.as_object().unwrap();
-    l!(d, "tokusei-count", tok.len());
-    l!(d, "tokusei-first", tok.keys().next().cloned());
-    l!(d, "tokusei-last", tok.keys().last().cloned());
-    for (name, v) in [("expertises", gd.expertises()?), ("rankSkills", gd.rank_skills()?)] {
+    for (name, v) in [("expertises", gd.expertises()?)] {
         let o = v.as_object().unwrap();
         l!(d, name, o.len(), o.keys().cloned().collect::<Vec<_>>().join(","));
     }
@@ -556,11 +552,6 @@ fn tv(v: &TokValue) -> String {
 
 fn game_tokusei(d: &mut Dumper, gd: &GameData) -> Result<()> {
     let mut ids: BTreeSet<i32> = [-1, 0, 1, 2, 999999999].into_iter().collect();
-    for k in gd.tokusei()?.as_object().unwrap().keys() {
-        if let Some(id) = imagine::fmt::parse_i32(k) {
-            ids.insert(id);
-        }
-    }
     let mut xml_ids: Vec<i32> = Vec::new();
     let re = regex::Regex::new("<member name=\"ID\">(\\d+)</member>")?;
     let mut files: Vec<PathBuf> = std::fs::read_dir(gd.tokusei_xml_dir.as_deref().unwrap())?
