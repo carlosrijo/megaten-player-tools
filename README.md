@@ -622,6 +622,17 @@ race and alignment (Law, Neutral, Chaos); sort by level, name or race. Untick "S
 compendium's demons (the page remembers the choice). Demons, stats, skills, tarot and soul are the IMAGINE client's; spawns are the
 public server data, so IMAGINE may have changed them.
 
+**Plugins** (under Demons in the left bar): every demon you can only fuse while you have a plugin (the key item a special
+fusion needs), one row each: its picture, name, race and level, the plugin, and the easiest way to get it in one short
+line with a badge (Quest, Hand over, Talk, Exchange…) and "+N more". Click a row for every way to get the plugin (a
+quest has a button to the Quest Database), the demons to fuse, and buttons to the Demon Database and the Fusion
+Planner. 192 rows, 155 plugins. The ways the game's own events and NPC trades give come first; ways from a limited-time
+event in the public server data come last, tagged "Limited-time event" (it may not run on NewMoon now). Where no event
+or NPC trade in the data gives a plugin, it says "Not known", and a "Hint" line says what the game's item descriptions
+or NPC lines point to (for example the One-Way Ticket to Hell's description names the Station Staff in Shibuya Metro).
+Search by demon, plugin, NPC, place or item; filter by how you get it (Quest, Hand over an item, Talk to someone,
+Exchange, Defeat a boss, Field object, Automatic, Not known); sort by demon level or plugin name.
+
 ### Tools: Skill Database
 
 Under **Tools** in the left bar. Every skill in the game, separated by action type: Attack, Spin, Rush, Shot, Rapid,
