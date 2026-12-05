@@ -2784,3 +2784,26 @@ html.web [data-desktop] { display: none !important; }
 .pm-setlist .rbp-set-req { margin-top: 1px; }
 .pm-setlist b { color: var(--text); }
 .pm-cols .pm-gives { padding-left: 0; border-left: none; }
+
+/* Demon Plugins (under the Demon Database): one row per demon; a click opens every way and the recipe */
+.dplug-tbl td { vertical-align: middle; }
+.dplug-tbl .row-btn { gap: 10px; }
+.dplug-tbl .dcm-icon { width: 32px; height: 32px; margin: -2px 0; }
+.dplug-tbl .dcm-icon img { width: 32px; height: 32px; }
+.dplug-who { display: grid; line-height: 1.25; }
+.dplug-name { font-weight: 600; color: var(--text); }
+.dplug-sub { font-size: 12px; color: var(--text-3); }
+.dplug-plug { white-space: nowrap; color: var(--text-2); }
+.dplug-best { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 560px; color: var(--text-2); }
+.dplug-best .dplug-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.dplug-best .tag { flex: none; }
+.dplug-more { flex: none; font-size: 12px; color: var(--text-3); }
+.dplug-detail { display: grid; gap: 12px; padding-top: 6px; }
+.dplug-h { font-size: 12px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+.dplug-ways { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; color: var(--text-2); max-width: 820px; }
+.dplug-ways li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.dplug-ways .tag { flex: none; }
+.dplug-recipe { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.dplug-plus { color: var(--text-3); font-weight: 600; }
+.dplug-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.page-dplug .tag-hint { border-style: dashed; font-style: italic; cursor: help; }

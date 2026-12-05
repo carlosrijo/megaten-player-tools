@@ -633,7 +633,7 @@
   const TOP_CHANGES = 5;   // the Overview lists this many changes until "Show all"
   const PAGES = [['overview', 'Overview', 'grid'], ['bonuses', 'Bonuses', 'list'], ['gear', 'Gear', 'shield'], ['expertise', 'Expertise', 'star'], ['digitalize', 'Digitalize', 'bolt'], ['history', 'History', 'chart']];
   // Tools: pages about the game itself, not about the character (they work before the first snapshot too).
-  const TOOLS = [['skills', 'Skill Database', 'bolt'], ['ddb', 'Demon Database', 'horns'], ['geardb', 'Item Database', 'shield'], ['quests', 'Quest Database', 'book'], ['keys', 'Key Items', 'key'], ['dcm', 'DCM Locator', 'search'], ['dcmtrack', 'DCM Tracker', 'check'],['rank', 'Demon Ranking', 'podium'],['dungeons', 'Dungeon Database', 'gate'], ['guides', 'Dungeon Guides', 'map'], ['tracker', 'Quest Tracker', 'flag'], ['fusion', 'Fusion Planner', 'fuse'], ['dplan', 'Digitalize Planner', 'route'], ['rebirth', 'Demon Planner', 'horns'], ['sim', 'Character Planner', 'flask'], ['cbdemon', 'Demon Builds', 'horns'], ['cbplayer', 'Character Builds', 'flask']];
+  const TOOLS = [['skills', 'Skill Database', 'bolt'], ['ddb', 'Demon Database', 'horns'], ['dplug', 'Demon Plugins', 'key'], ['geardb', 'Item Database', 'shield'], ['quests', 'Quest Database', 'book'], ['keys', 'Key Items', 'key'], ['dcm', 'DCM Locator', 'search'], ['dcmtrack', 'DCM Tracker', 'check'],['rank', 'Demon Ranking', 'podium'],['dungeons', 'Dungeon Database', 'gate'], ['guides', 'Dungeon Guides', 'map'], ['tracker', 'Quest Tracker', 'flag'], ['fusion', 'Fusion Planner', 'fuse'], ['dplan', 'Digitalize Planner', 'route'], ['rebirth', 'Demon Planner', 'horns'], ['sim', 'Character Planner', 'flask'], ['cbdemon', 'Demon Builds', 'horns'], ['cbplayer', 'Character Builds', 'flask']];
   const isTool = (page) => TOOLS.some((t) => t[0] === page);
   const BONUS_GROUPS = [
     ['Combat', 'Combat', 'You · combat'], ['Stats', 'Stats', 'You · stats'], ['Affinity', 'Affinity', 'You · affinity'], ['Other', 'Other', 'You · other'],
@@ -712,6 +712,7 @@
  hideBag: store.get('dcm-hide-bag') === '1', open: new Set() },   // the DCM Tracker's own filters (its list is S.dcm.data)
     quest: { q: '', type: 'available', open: new Set(), data: null, state: 'idle', live: null, liveRaw: null, typeTouched: false },
     keys: { q: '', cat: 'all', held: 'all', open: new Set(), pg: 0, data: null, state: 'idle', busy: false },
+    dplug: { q: '', kind: 'all', pg: 0, open: new Set() },   // Demon Plugins (fusion-data.json's plugins and special fusions)
     guides: { q: '', tag: 'all', open: new Set(), outOpen: new Set(), data: null, state: 'idle' },   // Dungeon Guides: filters, opened dungeons, opened outcomes
     gdb: { q: '', kind: 'all', cls: 'all', known: true, gender: '', align: '', src: [], range: '', aff: [], maxLv: '', sort: 'name', dir: 1, fopen: false, open: new Set(), pg: 0, data: null, state: 'idle' },
     // Fusion Planner: the engine once loaded, which view, the picked demons (forward), the demon wanted and the ones planned before it (reverse)
@@ -994,15 +995,21 @@
       g.box.hidden = !S.navOpen[g.id];
       g.head.setAttribute('aria-expanded', S.navOpen[g.id] ? 'true' : 'false');
       // folded away while you are on one of them: the entry says so, since the page's own button is out of sight
-      g.head.classList.toggle('has-current', !S.navOpen[g.id] && g.ids.includes(S.page));
+      g.head.classList.toggle('has-current', !S.navOpen[g.id] && g.ids.includes(NAV_SUB_OF[S.page] || S.page));
     });
   }
   const looseTools = [];
+  // a page that belongs to another one sits under it in the left bar (Plugins under Demons), not as its own entry
+  const NAV_SUBS = { ddb: [['dplug', 'Plugins']] };
+  const NAV_SUB_OF = Object.fromEntries(Object.entries(NAV_SUBS).flatMap(([parent, subs]) => subs.map(([id]) => [id, parent])));
   TOOLS.forEach(([id, fullLabel, ic]) => {
+    if (NAV_SUB_OF[id]) return;
     const g = groupOf(id), label = g ? g.short(fullLabel) : fullLabel;
     const btn = h('button', { type: 'button', class: 'nav-item', 'data-page': id, 'data-tip': label, onclick: () => (id === 'sim' ? simGoHome() : id === 'rebirth' ? rbpGoHome() : go(id)) },
       icon(ic), h('span', { class: 'nav-label', text: label }));
-    const entry = id === 'sim' ? [h('div', { class: 'nav-group' }, btn, simNavToggle), simNavBox] : id === 'rebirth' ? [h('div', { class: 'nav-group' }, btn, rbpNavToggle), rbpNavBox] : [btn];
+    const entry = id === 'sim' ? [h('div', { class: 'nav-group' }, btn, simNavToggle), simNavBox] : id === 'rebirth' ? [h('div', { class: 'nav-group' }, btn, rbpNavToggle), rbpNavBox]
+      : NAV_SUBS[id] ? [btn, h('div', { class: 'nav-sub' }, NAV_SUBS[id].map(([sub, subLabel]) =>
+        h('button', { type: 'button', class: 'nav-subitem', 'data-page': sub, 'data-tip': subLabel, onclick: () => go(sub) }, subLabel)))] : [btn];
     if (g) g.box.append(...entry); else looseTools.push(...entry);
   });
   // (a group marked last, Community Builds, goes after the loose tools)
@@ -1038,6 +1045,7 @@
     dungeons: { dun: ['q', 'kind', 'open', 'mob', 'shown'] },
     guides: { guides: ['q', 'tag', 'open', 'outOpen'] },
     quests: { quest: ['q', 'type', 'open'] },
+    dplug: { dplug: ['q', 'kind', 'pg', 'sort', 'dir', 'open'] },
   };
   const keepCopy = (v) => (v instanceof Set ? new Set(v) : v);
   const NAV_MAX = 50;
@@ -1110,7 +1118,7 @@
     const al = S.meta.alignment ? S.meta.alignment.charAt(0) + S.meta.alignment.slice(1).toLowerCase() + (S.meta.alignmentKnown === false ? ' (assumed)' : '') : '';
     $('#who-sub').textContent = L ? [`Level ${fmt(L.level)}`, al].filter(Boolean).join(' · ') : (who ? 'No snapshot yet' : 'Log in to the game');
     $('#page-title').textContent = (PAGES.concat(TOOLS).find((p) => p[0] === S.page) || [])[1] || '';   // the page's name, in the middle of the top bar
-    document.querySelectorAll('.nav-item').forEach((b) => { if (b.dataset.page === S.page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    document.querySelectorAll('.nav-item, .nav-subitem[data-page]').forEach((b) => { if (b.dataset.page === S.page) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     drawSimNav();
     drawRbpNav();
     drawGroupNav();
@@ -4173,6 +4181,139 @@
     page.append(wrap, pager);
     page.append(h('p', { class: 'note', text: `${fmt(items.length)} key items the game shows (its hidden progress flags are left out). English names come from the game’s own English text where it has one; the rest are translations, marked. Data made on ${D.data.generatedAt}.` }));
     drawChips(); draw();
+    return page;
+  }
+
+  // ---------- Tools: Demon Plugins (under the Demon Database) ----------
+  // Some special fusions only work while you have a plugin, a key item. fusion-data.json has them (made by
+  // tools\fusionexport): the special fusions (the NewMoon client's TriUnionSpecialData) and each plugin's name (the
+  // client's key item) and ways to get it (reference\fusion-plugins.tsv, traced through the server's events and NPC
+  // trades). One row per plugin; the "Pursuit of the Inexperienced" ones each let you fuse three demons.
+  const DPLUG_KINDS = [['all', 'All'], ['quest', 'Quest'], ['hand', 'Hand over an item'], ['talk', 'Talk to someone'], ['trade', 'Exchange'], ['defeat', 'Defeat a boss'], ['object', 'Field object'], ['auto', 'Automatic'], ['unknown', 'Not known']];
+  /** What kind of way a "how to get it" line is (fusion-plugins.tsv's wording). */
+  const DPLUG_HINT = "Hint from the game's text: ";
+  const dplugKind = (w) => (w.startsWith(DPLUG_HINT) ? 'unknown' : /^Quest /.test(w) ? 'quest' : /^Hand over /.test(w) ? 'hand' : /^Talk to /.test(w) ? 'talk' : /^Defeat /.test(w) ? 'defeat'
+    : /^Interact with /.test(w) ? 'object' : /^Awarded automatically /.test(w) ? 'auto' : /^(Exchange|also exchangeable)/.test(w) ? 'trade' : 'unknown');
+  // a limited-time event of the public server's data: it may not run on NewMoon now, so it comes after the game's own ways
+  const dplugEvent = (w) => /limited-time event/.test(w);
+  /** One row per demon a plugin lets you fuse (a demon two plugins make has two rows). */
+  function dplugRows(E) {
+    const plugs = new Map(), rows = [];
+    const plugOf = (id) => {
+      if (!plugs.has(id)) {
+        const p = E.F.plugins[String(id)] || {};
+        const ways = (p.how ? p.how.split(' · ') : ['The data does not say where to get it.']);
+        ways.sort((a, b) => dplugEvent(a) - dplugEvent(b));   // (a stable sort: the game's ways keep their order)
+        plugs.set(id, { id, name: p.name || 'A fusion plugin', ways, kinds: new Set(ways.map(dplugKind)) });
+      }
+      return plugs.get(id);
+    };
+    const seen = new Set();
+    E.F.specials.filter((sp) => sp.plugin).forEach((sp) => {
+      const d = E.byId.get(sp.result), key = `${sp.result}-${sp.plugin}`;
+      if (!d || seen.has(key)) return;
+      seen.add(key);
+      const p = plugOf(sp.plugin), src = sp.src.map(([s]) => E.byId.get(s)).filter(Boolean);
+      rows.push({ key, d, p, src, hay: [d.label, d.raceName, p.name, ...p.ways, ...src.map((s) => s.label)].join(' ').toLowerCase() });
+    });
+    return rows;
+  }
+  // a way, short: its kind as a badge and the rest of the line without the words the badge already says
+  const DPLUG_BADGE = { quest: 'Quest', hand: 'Hand over', talk: 'Talk', trade: 'Exchange', defeat: 'Defeat', object: 'Field object', auto: 'Automatic', unknown: 'Not known' };
+  function dplugWay(w, short) {
+    if (w.startsWith(DPLUG_HINT)) {
+      const t = w.slice(DPLUG_HINT.length);
+      return [h('span', { class: 'tag tag-hint', tabindex: '0', 'data-tip': 'From an item description or an NPC’s lines in the game, not from an event or NPC trade in the data. Not checked in game.', text: 'Hint' }),
+        h('span', { class: 'dplug-text', text: t.charAt(0).toUpperCase() + t.slice(1) })];
+    }
+    const k = dplugKind(w);
+    // (the badge says the verb: the text starts after it)
+    let t = w.replace(/^(Hand over|Talk to|Exchange|Defeat|Interact with|Quest) /, '').replace(/^\w/, (c) => c.toUpperCase());
+    if (short) {
+      const q = /^Quest “([^”]+)”/.exec(w);
+      t = q ? q[1] : w.replace(/^(Hand over|Talk to|Exchange|Defeat|Interact with) /, '').replace(/^also exchangeable for /, '');
+      t = t.replace(/ \(limited-time event “[^”]*”\)/, '');
+      t = t.charAt(0).toUpperCase() + t.slice(1);
+    }
+    return [h('span', { class: 'tag dplug-k-' + k + (k === 'unknown' ? ' tag-off' : ''), text: DPLUG_BADGE[k] }),
+      dplugEvent(w) ? h('span', { class: 'tag tag-warn', 'data-tip': 'From the public server data: this event may not run on NewMoon now.', text: 'Limited-time event' }) : null,
+      h('span', { class: 'dplug-text', text: t }), short ? null : (() => { const ql = questLine(w); return Array.isArray(ql) ? ql[1] : null; })()];
+  }
+  /** The way the row shows: the first one the data knows, else the hint, else "not known". */
+  const dplugBest = (p) => p.ways.find((w) => !/^The data does not say/.test(w) && !w.startsWith(DPLUG_HINT)) || p.ways.find((w) => w.startsWith(DPLUG_HINT)) || p.ways[0];
+  const dplugReal = (p) => p.ways.filter((w) => !/^The data does not say/.test(w) && !w.startsWith(DPLUG_HINT)).length;
+  function pageDemonPlugins() {
+    const D = S.dplug, F = S.fus, page = h('div', { class: 'page page-dcm page-dplug' });
+    loadFusion(); loadDemonDb();
+    page.append(pageHead('Demons you can only fuse while you have a plugin (a key item), and how to get each plugin. Click a demon for every way and its recipe.'));
+    if (F.state !== 'ready' || !F.eng) {
+      page.append(h('p', { class: 'note', text: F.state === 'failed' ? 'The plugin list could not be loaded (fusion-data.json is missing beside the page).' : 'Loading the plugins…' }));
+      return page;
+    }
+    const E = F.eng;
+    if (!D.rows) D.rows = dplugRows(E);
+    if (!D.open) D.open = new Set();
+    const rows = D.rows;
+    page.append(h('div', { class: 'notice' }, icon('info'), h('span', null, h('b', { text: 'Read from game data, not checked on IMAGINE. ' }),
+      '“Limited-time event” ways come from the public server data and may not run on NewMoon now. “Hint” is what the game’s item or NPC text says where no event or NPC trade in the data gives the plugin.')));
+    const inKind = (r, k) => k === 'all' || r.p.kinds.has(k);
+    const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter by how you get the plugin' });
+    const body = h('tbody'), pager = h('nav', { class: 'pager', 'aria-label': 'Pages' }), wrap = h('div', { class: 'tbl-wrap' });
+    const match = (r) => D.q.trim().toLowerCase().split(/\s+/).filter(Boolean).every((w) => r.hay.includes(w));
+    const drawChips = () => chips.replaceChildren(...DPLUG_KINDS.filter(([id]) => id === 'all' || rows.some((r) => r.p.kinds.has(id))).map(([id, label]) =>
+      h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(D.kind === id), onclick: () => { D.kind = id; D.pg = 0; drawChips(); draw(); } },
+        label, h('span', { class: 'count', text: fmt(rows.filter((r) => inKind(r, id) && match(r)).length) }))));
+    const openInDb = (d) => {
+      const inDb = S.ddb.data && S.ddb.data.demons.some((x) => x.id === d.id);
+      if (inDb) { S.ddb.only = d.id; S.ddb.q = ''; S.ddb.open = new Set([d.id]); go('ddb'); } else { fusOpenTree(d); go('fusion'); }
+    };
+    const COLS = [['demon', 'Demon'], ['plugin', 'Plugin'], [null, 'How to get it']];
+    if (!D.sort || !['demon', 'name', 'plugin'].includes(D.sort)) { D.sort = 'demon'; D.dir = 1; }
+    const SORTS = { demon: (a, b) => a.d.lvl - b.d.lvl || a.d.label.localeCompare(b.d.label), plugin: (a, b) => a.p.name.localeCompare(b.p.name) || a.d.lvl - b.d.lvl };
+    const head = h('tr');
+    const drawHead = () => head.replaceChildren(...COLS.map(([id, label]) => {
+      if (!id) return h('th', { scope: 'col', text: label });
+      const on = D.sort === id;
+      return h('th', { scope: 'col', 'aria-sort': on ? (D.dir === 1 ? 'ascending' : 'descending') : null },
+        h('button', { type: 'button', class: 'th-btn', 'data-tip': `Sort by ${id === 'demon' ? 'demon level' : 'plugin name'}${on ? ' the other way' : ''}.`, onclick: () => { if (on) D.dir = -D.dir; else { D.sort = id; D.dir = 1; } D.pg = 0; drawHead(); draw(); } },
+          h('span', { text: label }), on ? h('span', { class: 'sort-mark', text: D.dir === 1 ? '▲' : '▼' }) : null));
+    }));
+    const detail = (r) => {
+      const real = dplugReal(r.p);
+      return h('div', { class: 'dplug-detail' },
+        h('div', { class: 'dplug-sec' }, h('div', { class: 'dplug-h', text: real > 1 ? `How to get “${r.p.name}” (any one of these)` : `How to get “${r.p.name}”` }),
+          h('ul', { class: 'dplug-ways' }, r.p.ways.map((w) => h('li', null, dplugWay(w, false))))),
+        r.src.length ? h('div', { class: 'dplug-sec' }, h('div', { class: 'dplug-h', text: 'Then fuse' }),
+          h('div', { class: 'dplug-recipe' }, r.src.flatMap((s, i) => [i ? h('span', { class: 'dplug-plus', text: '+' }) : null, demonChip(E, s)]))) : null,
+        h('div', { class: 'dplug-actions' },
+          h('button', { type: 'button', class: 'btn btn-sm', onclick: () => openInDb(r.d) }, `Open ${r.d.label} in the Demon Database`),
+          h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { fusOpenTree(r.d); go('fusion'); } }, 'Open in Fusion Planner')));
+    };
+    const draw = () => {
+      body.replaceChildren();
+      const shown = rows.filter((r) => inKind(r, D.kind) && match(r)).sort((a, b) => D.dir * SORTS[D.sort](a, b));
+      const pg = pageOf(D, shown);
+      pg.rows.forEach((r) => {
+        const open = D.open.has(r.key);
+        const toggle = () => { if (D.open.has(r.key)) D.open.delete(r.key); else D.open.add(r.key); draw(); };
+        const more = dplugReal(r.p) - 1;
+        body.append(h('tr', { class: 'row-click' + (open ? ' open' : ''), onclick: (ev) => { if (!ev.target.closest('button')) toggle(); } },
+          h('td', null, h('button', { type: 'button', class: 'row-btn', 'aria-expanded': String(open), onclick: (ev) => { ev.stopPropagation(); toggle(); } },
+            h('span', { class: 'chev' }, icon('chevron')), demonPic(E, r.d),
+            h('span', { class: 'dplug-who' }, h('span', { class: 'dplug-name', text: r.d.label }), h('span', { class: 'dplug-sub', text: `${r.d.raceName} · Lv ${r.d.lvl}` })))),
+          h('td', { class: 'dplug-plug', text: r.p.name }),
+          h('td', null, h('div', { class: 'dplug-best' }, dplugWay(dplugBest(r.p), true), more > 0 ? h('span', { class: 'dplug-more', text: `+${more} more` }) : null))));
+        if (open) body.append(h('tr', { class: 'detail-row' }, h('td', { colspan: 3 }, detail(r))));
+      });
+      if (!shown.length) body.append(h('tr', null, h('td', { colspan: 3, class: 'empty-row', text: D.q.trim() ? `Nothing matches “${D.q.trim()}”.` : 'No demon in this group.' })));
+      drawPager(pager, D, shown.length, pg, draw, () => wrap, 'demons');
+    };
+    page.append(h('div', { class: 'toolbar' }, searchBox(D.q, 'Search a demon, plugin, NPC, place or item', (v) => { D.q = v; D.pg = 0; drawChips(); draw(); })));
+    page.append(h('div', { class: 'toolbar' }, chips));
+    wrap.append(h('table', { class: 'tbl dplug-tbl' }, h('thead', null, head), body));
+    page.append(wrap, pager);
+    page.append(h('p', { class: 'note', text: `${fmt(rows.length)} demons need one of ${fmt(new Set(rows.map((r) => r.p.id)).size)} plugins.` }));
+    drawHead(); drawChips(); draw();
     return page;
   }
 
@@ -8063,7 +8204,7 @@
     fetch('fusion-data.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
       S.fus.eng = d ? fusionEngine(d) : null;
       S.fus.state = d ? 'ready' : 'failed';
-      if (S.page === 'fusion' || S.page === 'ddb' || S.page === 'rebirth') render();   // the Demon Database's "Where to get it" and the Rebirth Planner use it too
+      if (S.page === 'fusion' || S.page === 'ddb' || S.page === 'dplug' || S.page === 'rebirth') render();   // the Demon Database's "Where to get it" and the Rebirth Planner use it too
     });
   }
 
@@ -10932,7 +11073,7 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
     return box;
   }
 
-  const RENDER = { tracker: pageTracker, sim: pageSim, overview: pageOverview, bonuses: pageBonuses, gear: pageGear, expertise: pageExpertise, digitalize: pageDigitalize, history: pageHistory, dcm: () => pageDcm(false), dcmtrack: () => pageDcm(true), quests: pageQuests, keys: pageKeys, geardb: pageGearDb, dungeons: pageDungeons, guides: pageGuides, fusion: pageFusion, dplan: pageDigiPlan, rebirth: pageRebirth, ddb: pageDemonDb, rank: pageRank, skills: pageSkills, cbplayer: pageCb, cbdemon: pageCb };
+  const RENDER = { tracker: pageTracker, sim: pageSim, overview: pageOverview, bonuses: pageBonuses, gear: pageGear, expertise: pageExpertise, digitalize: pageDigitalize, history: pageHistory, dcm: () => pageDcm(false), dcmtrack: () => pageDcm(true), quests: pageQuests, keys: pageKeys, geardb: pageGearDb, dungeons: pageDungeons, guides: pageGuides, fusion: pageFusion, dplan: pageDigiPlan, rebirth: pageRebirth, ddb: pageDemonDb, dplug: pageDemonPlugins, rank: pageRank, skills: pageSkills, cbplayer: pageCb, cbdemon: pageCb };
   // On the website: the character pages, and the tools that need the reader or the game, point to the desktop app.
   const DESKTOP_TOOLS = new Set(['tracker', 'sim', 'dcmtrack']);
   function needsBabel() {
