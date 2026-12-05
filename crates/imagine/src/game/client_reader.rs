@@ -949,8 +949,10 @@ fn walk_equip_map(mem: &GameMemory, head: i64, size: i32) -> Option<Vec<i32>> {
 //       there instead (Rubito, 4 of 15 nodes), so the walk gave up. The walk now checks the node's own color/head bytes.
 //   item record (found by item id + object id; two copies, they agree from +20 on): the fields of comp_hack's
 //       objects::Item (libcomp schema item.xml) in order:
-//       +0 item id, +4 object id, +8 0, +12 flags (0x00000001 or 0x01010001),
-//       +17 durability as shown (only in the 0x01010001 copy), +20 max durability,
+//       +0 item id, +4 object id, +8 0, +12 stack count (u16) and two flag bytes (u16: 0x0101 in the copy that has the
+//       durability, 0 in the other): every worn piece is a stack of 1 (flags 0x00000001 or 0x01010001); only the worn
+//       Bullets are a bigger stack (Rubito's Bullets (Mind): 1,080 = 0x0438, so 0x00000438 / 0x01010438),
+//       +17 durability as shown (only in the 0x0101 copy), +20 max durability (0 for bullets),
 //       +26 tarot enchant id (int16), +28 soul enchant id (int16); 32767 = none,
 //       +30 five modification slot effect ids (int16; 0 = no slot, 255 = open slot),
 //       +44 basic effect item id (int32; the item whose stats it carries; -1 = none),
@@ -958,10 +960,56 @@ fn walk_equip_map(mem: &GameMemory, head: i64, size: i32) -> Option<Vec<i32>> {
 // Checked on Rubito: all 15 slots equal the enchants named in the item tooltips, including the two the grid had wrong;
 // and on Rokujuu (6 empty slots, no gear grid in that client). Sources, mods and fuse bonuses checked against Rubito's
 // tooltips (Spiral Ring License = Christmas Citrine Ring+5's stats; Levi Blaster fuse 50/50/50 = +45 LNG-R/Spell/Support).
+//
+// The Bullets (found 2026-12-05, issues #11 and #12: "item records read, 14 of 15 (missing: Bullets: other flags)").
+// Bullets are the one worn item that is a stack, and the word at +12 is the stack count in its low half
+// (`memmap` found the same field in the bag's nodes: node +40, `notes\memory-map\known.tsv`). Rubito wearing Bullets
+// (Mind) (2719): three copies, 0x01010438, 0x01010438 and 0x00000438 (1,080 bullets), everything else as for the gear:
+// tarot 0, soul 0, five mods 0, basic and special -1, fuse 0, max durability 0 (a bullet has none), item 2719's stack
+// size in the item data is 3000. Checked against the bag's nodes (same object id, same count): Bullets G worn = 2,998
+// in the record and "x2998" in the bag listing, Bullets (Mind) 1,080 both; Cursed Bullet (Buster), a stack of 1, read
+// before with the same zero fields. No other equipment has a stack size above 1 in the item data; the biggest bullets stack
+// is 50,000 (ItemData.xml `stackSize`). A stack count above 1 is therefore taken only in the Bullets slot, and only
+// when the rest of the record is in range ([`bullets_record_in_range`]).
+/// The Bullets' slot in SLOT_NAMES order.
+const BULLETS_SLOT: usize = 1;
+/// The biggest stack size of any bullets item in the game's item data (ItemData.xml, `stackSize`).
+const BULLETS_MAX_STACK: u32 = 50_000;
+
+/// The stack count of an item record (its flags word's low half) and the two flag bytes (its high half).
+fn stack_and_marks(flags: u32) -> (u32, u32) {
+    (flags & 0xFFFF, flags >> 16)
+}
+
+/// Whether the word at +12 of the record at `pp` is one of the known forms for the item worn in `slot`: a stack of 1
+/// with the flag bytes 0x0000 or 0x0101 (every worn item), or, for the Bullets only, a bigger stack with those flag
+/// bytes and a record whose other fields are in range.
+fn known_flags(buf: &[u8], pp: usize, slot: usize) -> bool {
+    let (count, marks) = stack_and_marks(u32_at(buf, pp + 12));
+    if marks != 0 && marks != 0x0101 {
+        return false;
+    }
+    count == 1 || (slot == BULLETS_SLOT && count <= BULLETS_MAX_STACK && count > 0 && bullets_record_in_range(buf, pp))
+}
+
+/// What a bullets record's other fields must look like (a bullets item has no tarot, soul, mod slots or fusion):
+/// tarot and soul ids not negative, the five mods 0 or an id up to 255, the two source items -1 or an item id, the
+/// three fusion bonuses not negative. Keeps an unrelated structure that happens to start with the same item id and
+/// object id from being taken for the record.
+fn bullets_record_in_range(buf: &[u8], pp: usize) -> bool {
+    i16_at(buf, pp + 26) >= 0
+        && i16_at(buf, pp + 28) >= 0
+        && (0..5).all(|i| u16_at(buf, pp + 30 + i * 2) <= 255)
+        && (-1..=1_000_000).contains(&i32_at(buf, pp + 44))
+        && (-1..=1_000_000).contains(&i32_at(buf, pp + 48))
+        && (0..3).all(|i| (buf[pp + 52 + i] as i8) >= 0)
+}
+
 /// Why a worn slot's record wasn't read: the check that failed, as a short phrase for the log (never anything from
 /// memory). The strongest one is kept per slot.
 const UNREAD_NOT_FOUND: &str = "not found";
-/// The item id and the full object id matched, but the flags word at +12 is neither of the two known values.
+/// The item id and the full object id matched, but the word at +12 (stack count and flag bytes) is not one of the
+/// known forms (see [`known_flags`]).
 const UNREAD_FLAGS: &str = "other flags";
 /// Two copies of the record in memory disagree on more than the durability (the old copy of a re-modded item, say).
 pub const UNREAD_COPIES: &str = "copies disagree";
@@ -1011,8 +1059,8 @@ impl<'a> RecordScan<'a> {
             }
             let obj = u32_at(buf, pp + 4) as u64 | (u32_at(buf, pp + 8) as u64) << 32;
             let Some(&k) = self.obj_of.get(&(i32_at(buf, pp), obj)) else { continue };
-            let flags = u32_at(buf, pp + 12);
-            if flags != 0x0000_0001 && flags != 0x0101_0001 {
+            let marks = stack_and_marks(u32_at(buf, pp + 12)).1;
+            if !known_flags(buf, pp, k) {
                 self.other_flags[k] = true; // this item's own record (item id and object id), in a form not known
                 continue;
             }
@@ -1028,7 +1076,7 @@ impl<'a> RecordScan<'a> {
                 special: src(i32_at(buf, pp + 48)),
                 mods: (0..5).map(|i| u16_at(buf, pp + 30 + i * 2) as i32).collect(),
                 fuse: (0..3).map(|i| buf[pp + 52 + i] as i8 as i32).collect(),
-                durability: if flags == 0x0101_0001 { buf[pp + 17] as i32 } else { -1 },
+                durability: if marks == 0x0101 { buf[pp + 17] as i32 } else { -1 },
                 max_durability: buf[pp + 20] as i8 as i32,
             };
             if let Some(old) = &self.res[k] {
@@ -1092,6 +1140,51 @@ fn read_worn_details(mem: &GameMemory, own: &IndexSet<i64>, worn: &[i32]) -> Res
         scan.feed(&buf);
     }
     accept(scan.finish(), worn)
+}
+
+/// One worn item's record exactly as it sits in memory: the first 64 bytes, every copy found.
+#[derive(Debug, Clone)]
+pub struct RawWornRecord {
+    /// This tool's slot (SLOT_NAMES order).
+    pub slot: usize,
+    pub item: i32,
+    pub address: i64,
+    pub bytes: Vec<u8>,
+}
+
+/// For tools that look at the record layout (`cargo run --release -p imagine --example worn_record_bytes`): every record
+/// whose item id and full object id match a worn item, whatever its flags word says, with its first 64 bytes. Read only,
+/// not used by the app.
+pub fn raw_worn_records(mem: &GameMemory) -> Result<Vec<RawWornRecord>, &'static str> {
+    let equips = own_equipment_objects(mem);
+    let worn = read_worn_items_in(mem, &equips).ok_or("worn items not found")?;
+    let mut obj_of = None;
+    let mut why = "no own equipment object";
+    for &equip in &equips {
+        match worn_object_ids(mem, equip, &worn) {
+            Ok(m) => obj_of = Some(m),
+            Err(e) => why = e,
+        }
+    }
+    let obj_of = obj_of.ok_or(why)?;
+    let mut res = Vec::new();
+    for (r, buf) in mem.scan() {
+        let buf: &[u8] = &buf;
+        let mut p = 0usize;
+        while p + 64 <= buf.len() {
+            let pp = p;
+            p += 4;
+            let id = i32_at(buf, pp);
+            if id <= 0 {
+                continue;
+            }
+            let obj = u32_at(buf, pp + 4) as u64 | (u32_at(buf, pp + 8) as u64) << 32;
+            if let Some(&slot) = obj_of.get(&(id, obj)) {
+                res.push(RawWornRecord { slot, item: id, address: r.base + pp as i64, bytes: buf[pp..pp + 64].to_vec() });
+            }
+        }
+    }
+    Ok(res)
 }
 
 /// A read with at least one record is kept, slot by slot. A read with none (while something is worn) is an error:
@@ -1530,6 +1623,164 @@ mod record_tests {
         assert!(r.unread.contains(&(0, UNREAD_COPIES)));
         assert!(r.read[2].is_some(), "the Ring's record is its own");
         assert_eq!(r.unread.len(), 2); // the Weapon (copies) and the Face (not found)
+    }
+
+    /// Weapon (100), Bullets (400, object 1004, slot 1) and Ring (200).
+    fn worn_with_bullets() -> Vec<i32> {
+        let mut w = vec![0; 15];
+        w[0] = 100;
+        w[1] = 400;
+        w[2] = 200;
+        w
+    }
+
+    fn objects_with_bullets() -> HashMap<(i32, u64), usize> {
+        HashMap::from([((100, 1001), 0), ((400, 1004), 1), ((200, 1002), 2)])
+    }
+
+    fn scan_with_bullets(buf: &[u8]) -> WornRecords {
+        let (w, o) = (worn_with_bullets(), objects_with_bullets());
+        let mut s = RecordScan::new(&w, &o);
+        s.feed(buf);
+        s.finish()
+    }
+
+    /// A worn Bullets record as Rubito's client holds it (Bullets (Mind), 1,080 of them): no tarot, soul, mods, sources
+    /// (-1) or fusion, no durability. `flags` is the whole word at +12.
+    fn put_bullets(buf: &mut Vec<u8>, id: i32, obj: u64, flags: u32) {
+        let mut r = [0u8; 64];
+        r[0..4].copy_from_slice(&id.to_le_bytes());
+        r[4..8].copy_from_slice(&(obj as u32).to_le_bytes());
+        r[8..12].copy_from_slice(&((obj >> 32) as u32).to_le_bytes());
+        r[12..16].copy_from_slice(&flags.to_le_bytes());
+        r[44..48].copy_from_slice(&(-1i32).to_le_bytes());
+        r[48..52].copy_from_slice(&(-1i32).to_le_bytes());
+        buf.extend_from_slice(&r);
+    }
+
+    /// Changes one field of the record written last (`at`: its offset in the record).
+    fn patch(buf: &mut [u8], at: usize, bytes: &[u8]) {
+        let start = buf.len() - 64 + at;
+        buf[start..start + bytes.len()].copy_from_slice(bytes);
+    }
+
+    #[test]
+    fn a_worn_stack_of_bullets_is_read() {
+        // the three copies Rubito's client holds: two with the flag bytes 0x0101, one without
+        let mut buf = vec![0u8; 64];
+        put_bullets(&mut buf, 400, 1004, 0x0101_0438);
+        put_bullets(&mut buf, 400, 1004, 0x0101_0438);
+        put_bullets(&mut buf, 400, 1004, 0x0000_0438);
+        put(&mut buf, 100, 1001, 0x0101_0001, 5, [1, 2, 3, 4, 5], 41);
+        let r = scan_with_bullets(&buf);
+        assert_eq!(r.unread, vec![(2, UNREAD_NOT_FOUND)], "only the Ring has no record");
+        let b = r.read[1].as_ref().expect("bullets");
+        assert_eq!((b.id, b.tarot, b.soul, b.basic, b.special), (400, 0, 0, 0, 0));
+        assert_eq!((b.mods.clone(), b.fuse.clone()), (vec![0; 5], vec![0; 3]));
+        assert_eq!((b.durability, b.max_durability), (0, 0));
+        assert!(r.read[0].is_some(), "the Weapon is read as before");
+    }
+
+    #[test]
+    fn a_stack_without_the_durability_flag_bytes_is_read_too() {
+        let mut buf = vec![0u8; 64];
+        put_bullets(&mut buf, 400, 1004, 0x0000_0438);
+        let r = scan_with_bullets(&buf);
+        assert_eq!(r.read[1].as_ref().map(|b| b.durability), Some(-1));
+        assert!(r.unread.iter().all(|u| u.0 != 1));
+    }
+
+    #[test]
+    fn copies_with_another_count_are_still_one_item() {
+        // a stale copy from before some shots: the count is not part of what the copies must agree on
+        let mut buf = vec![0u8; 64];
+        put_bullets(&mut buf, 400, 1004, 0x0101_0438);
+        put_bullets(&mut buf, 400, 1004, 0x0000_0430);
+        let r = scan_with_bullets(&buf);
+        assert!(r.read[1].is_some());
+        assert!(r.unread.iter().all(|u| u.0 != 1));
+    }
+
+    #[test]
+    fn the_stack_count_has_limits() {
+        for (flags, ok) in [
+            (0x0000_0001u32, true),
+            (0x0101_0001, true),
+            (0x0000_0002, true),
+            (0x0101_C350, true), // 50,000: the biggest bullets stack in the item data
+            (0x0101_C351, false),
+            (0x0101_FFFF, false),
+            (0x0101_0000, false), // a stack of 0 is no worn item
+            (0x0000_0000, false),
+        ] {
+            let mut buf = vec![0u8; 64];
+            put_bullets(&mut buf, 400, 1004, flags);
+            let r = scan_with_bullets(&buf);
+            assert_eq!(r.read[1].is_some(), ok, "flags {flags:#010X}");
+            if !ok {
+                assert!(r.unread.contains(&(1, UNREAD_FLAGS)), "flags {flags:#010X}");
+            }
+        }
+    }
+
+    #[test]
+    fn other_flag_bytes_are_refused_for_bullets_too() {
+        for flags in [0x0001_0438u32, 0x0100_0438, 0x0201_0438, 0x0301_0438, 0xFFFF_0438] {
+            let mut buf = vec![0u8; 64];
+            put_bullets(&mut buf, 400, 1004, flags);
+            let r = scan_with_bullets(&buf);
+            assert!(r.read[1].is_none(), "flags {flags:#010X}");
+            assert!(r.unread.contains(&(1, UNREAD_FLAGS)));
+        }
+    }
+
+    #[test]
+    fn a_bigger_stack_is_taken_for_the_bullets_slot_only() {
+        // every other worn piece is a stack of 1; a record with a bigger stack under its item id and object id is
+        // something else
+        let mut buf = vec![0u8; 64];
+        put(&mut buf, 100, 1001, 0x0000_0438, 5, [1, 2, 3, 4, 5], 0);
+        put(&mut buf, 200, 1002, 0x0101_0002, 7, [0; 5], 41);
+        let r = scan_with_bullets(&buf);
+        assert!(r.read[0].is_none() && r.read[2].is_none());
+        assert_eq!(r.unread, vec![(0, UNREAD_FLAGS), (1, UNREAD_NOT_FOUND), (2, UNREAD_FLAGS)]);
+    }
+
+    #[test]
+    fn a_bullets_stack_needs_the_rest_of_the_record_in_range() {
+        // (offset in the record, bytes): the same flags, one field that no bullets record has
+        let wrong: [(usize, &[u8]); 8] = [
+            (26, &(-5i16).to_le_bytes()),   // negative tarot
+            (28, &(-1i16).to_le_bytes()),   // negative soul
+            (30, &300u16.to_le_bytes()),    // a mod id past 255
+            (38, &1000u16.to_le_bytes()),   // the fifth mod
+            (44, &(-7i32).to_le_bytes()),   // basic effect item
+            (48, &2_000_000i32.to_le_bytes()), // special effect item
+            (52, &[0x80]),                  // fusion bonus -128
+            (54, &[0xFF]),                  // fusion bonus -1
+        ];
+        for (at, bytes) in wrong {
+            let mut buf = vec![0u8; 64];
+            put_bullets(&mut buf, 400, 1004, 0x0101_0438);
+            patch(&mut buf, at, bytes);
+            let r = scan_with_bullets(&buf);
+            assert!(r.read[1].is_none(), "field at +{at}");
+            assert!(r.unread.contains(&(1, UNREAD_FLAGS)), "field at +{at}");
+        }
+        // a stack of 1 keeps the old rule: only the flags word is looked at
+        let mut buf = vec![0u8; 64];
+        put_bullets(&mut buf, 400, 1004, 0x0101_0001);
+        patch(&mut buf, 26, &(-5i16).to_le_bytes());
+        assert!(scan_with_bullets(&buf).read[1].is_some());
+    }
+
+    #[test]
+    fn the_bullets_slot_without_a_record_is_still_not_found() {
+        // another bullets stack (other object id): not the worn one's record
+        let mut buf = vec![0u8; 64];
+        put_bullets(&mut buf, 400, 5555, 0x0101_0438);
+        let r = scan_with_bullets(&buf);
+        assert!(r.unread.contains(&(1, UNREAD_NOT_FOUND)));
     }
 
     #[test]
