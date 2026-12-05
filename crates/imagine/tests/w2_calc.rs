@@ -397,10 +397,14 @@ fn gear_database_matches_the_csharp_file() {
     // no item added or removed (17,963 items).
     let at = text.find(r#""generatedAt":""#).expect("the file says when it was made") + r#""generatedAt":""#.len();
     let body = format!("{}{}", &text[..at], &text[at + "yyyy-mm-dd".len()..]);
-    assert_eq!((text.len(), fnv(body.as_bytes())), (7108388, GEARDB_FNV));
+    // Since 2026-12-05 (client-text tokusei that boost several kinds of skill are counted): compared item by item with the
+    // file before, the effect lines of 16 items (the Azure Tears and Azure Sacred Earrings and their +1 to +3 versions) list
+    // "Attack / Spin / Rush / Shot / Rapid Damage +X%" as one line each instead of one text blob: -627 bytes, only in
+    // "effects"; no item added or removed (17,963 items).
+    assert_eq!((text.len(), fnv(body.as_bytes())), (7107761, GEARDB_FNV));
 }
 
 /// FNV-1a of the `geardb` output (the C# one, with all CorrectTbl lines in "stats", plus "mods", plus every non-gear item
 /// and the key items since the Item Database, plus the crystallize and craft lines, plus BABEL's English and Demon Force)
 /// with the date of its "generatedAt" cut out.
-const GEARDB_FNV: u64 = 16715123665198030046;
+const GEARDB_FNV: u64 = 12685228446816209602;
