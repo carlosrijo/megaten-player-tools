@@ -1088,6 +1088,7 @@ body.has-assistant .toast:last-child::after { content: ""; position: absolute; r
 .page-dcm { grid-template-columns: minmax(0, 1fr); }
 .page-dcm .hist-tbl td:first-child, .hist-tbl td.dim { white-space: nowrap; }
 .page-dcm .search { max-width: 300px; }
+.dcm-align { flex: none; margin-left: auto; }   /* the DCM demon's alignment, at the end of its name cell */
 .dcm-best { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: baseline; }
 .dcm-kind { color: var(--text-2); font-size: 12px; }
 .dcm-best .src-count { white-space: normal; }
