@@ -261,10 +261,10 @@ pub fn stale_effects(def: &TokuseiDef, text: &str) -> Vec<Stale> {
             continue;
         }
         // the power of one kind of skill is a family of its own; one that spans several kinds is not judged
-        let action = match def.skill_conditions.iter().filter(|s| s.0.as_deref() == Some("ACTION_TYPE")).collect::<Vec<_>>().as_slice() {
+        let action = if v.action.is_some() { v.action } else { match def.skill_conditions.iter().filter(|s| s.0.as_deref() == Some("ACTION_TYPE")).collect::<Vec<_>>().as_slice() {
             [one] if (0..ACTION_NAMES.len() as i32).contains(&one.1) => Some(one.1),
             _ => None,
-        };
+        } };
         let family = match (v.id.as_deref(), action) {
             (Some("EFFECT_POWER"), Some(a)) => FAMILIES.iter().map(|f| f.0).find(|f| *f == format!("EFFECT_POWER:{a}")),
             (Some(id), _) => FAMILIES.iter().map(|f| f.0).find(|f| *f == id),
