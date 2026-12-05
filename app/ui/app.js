@@ -707,8 +707,8 @@
     demons: null,   // the COMP demons as last listed (the picker shows these at once, then looks at the game again)
     bonus: { q: '', group: 'all', open: new Set() },
     gear: { view: 'pieces', sel: null, cols: {}, colq: '', sort: null, short: Q.has('short') ? Q.get('short') === '1' : store.get('short') === '1' },
-    dcm: { q: '', kind: 'all', open: new Set(), data: null, notes: {}, state: 'idle', busy: false, live: null },
-    dcmt: { q: '', kind: 'all', held: 'missing',   // (kind stays 'all': the Tracker has no source chips)
+    dcm: { q: '', kind: 'all', align: 'all', open: new Set(), data: null, notes: {}, state: 'idle', busy: false, live: null },
+    dcmt: { q: '', kind: 'all', align: 'all', held: 'missing',   // (kind stays 'all': the Tracker has no source chips)
  hideBag: store.get('dcm-hide-bag') === '1', open: new Set() },   // the DCM Tracker's own filters (its list is S.dcm.data)
     quest: { q: '', type: 'available', open: new Set(), data: null, state: 'idle', live: null, liveRaw: null, typeTouched: false },
     keys: { q: '', cat: 'all', held: 'all', open: new Set(), pg: 0, data: null, state: 'idle', busy: false },
@@ -1039,8 +1039,8 @@
     ddb: { ddb: ['q', 'kind', 'race', 'align', 'sort', 'open', 'mtView', 'only'] },
     geardb: { gdb: ['q', 'kind', 'cls', 'known', 'gender', 'align', 'src', 'range', 'aff', 'maxLv', 'sort', 'dir', 'fopen', 'open', 'pg'] },
     rank: { rank: ['q', 'kind', 'race', 'at', 'mt', 'sort', 'dir'] },
-    dcm: { dcm: ['q', 'kind', 'open'] },
-    dcmtrack: { dcmt: ['q', 'held', 'open'] },
+    dcm: { dcm: ['q', 'kind', 'align', 'open'] },
+    dcmtrack: { dcmt: ['q', 'held', 'align', 'open'] },
     rebirth: { rbp: ['openSteps'] },   // (which build is open is `rebirth` in here() and step())
     dungeons: { dun: ['q', 'kind', 'open', 'mob', 'shown'] },
     guides: { guides: ['q', 'tag', 'open', 'outOpen'] },
@@ -3450,6 +3450,7 @@
   // Which DCMs the character has: its Demonic Compendium (registered entries; an entry id is its DCM's item id) and the
   // DCMs in its bag, read from the game (page command dcmProgress) every few seconds while this page is open, and kept
   // per character (babel-dcm-held-<name>) so the page still says it with the game closed.
+  const DCM_ALIGN = [['all', 'All'], ['Law', 'Law'], ['Neutral', 'Neutral'], ['Chaos', 'Chaos']];   // the demon's alignment (demon-db.json "align")
   const DCM_HELD = [['all', 'All'], ['missing', 'Not registered'], ['have', 'Registered'], ['bag', 'In your bag']];
   const dcmHeldKey = (name) => 'dcm-held-' + name;
   /** { name, reg: Set of item ids, bag: Map item id -> count (empty when the bag wasn't read), at, live } or null. */
@@ -3498,6 +3499,7 @@
   function pageDcm(track) {
     const D = S.dcm, F = track ? S.dcmt : S.dcm, page = h('div', { class: 'page page-dcm' });
     loadDcm(); if (track) dcmTick();
+    loadDemonDb();   // each DCM's demon's alignment (Law / Neutral / Chaos) comes from the Demon Database; its chips show once it is loaded
     page.append(pageHead(track ? 'Which DCMs (Demon Compendium Memory) you still need: whether each one\'s demon is in your compendium and how many are in your bag, read from the game. Click a row for where it comes from.'
       : 'Every DCM (Demon Compendium Memory) and where the game data says it comes from. Click a row for all its sources.'));
     if (D.state !== 'ready') {
@@ -3518,6 +3520,10 @@
               : `As last read from the game (${new Date(held.at).toLocaleString()}) for ${simActive()}: ${counts} Log in to read them again.`)));
     }
     const inKind = (it, k) => k === 'all' ? true : k === 'none' ? !it.lines.length : k === 'present' ? it.lines.length > 0 && it.lines.every((l) => l.group === 'present') : it.kinds.has(k);
+    // the demon's alignment, by its compendium id (devilId); '' until the Demon Database is loaded
+    const alignOf = new Map(S.ddb.state === 'ready' ? S.ddb.data.demons.map((x) => [x.id, x.align]) : []);
+    const alignIt = (it) => alignOf.get(it.devilId) || '';
+    const inAlign = (it, a) => a === 'all' || !alignOf.size || alignIt(it) === a;
     // "Not registered" with "Hide the ones in your bag": only the DCMs you still have to find
     const inHeld = (it, k) => !held || k === 'all' || (k === 'have' ? reg(it) : k === 'missing' ? !reg(it) && !(F.hideBag && inBag(it)) : inBag(it) > 0);
     const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter by source' });
@@ -3526,12 +3532,12 @@
     const drawChips = () => {
       chips.replaceChildren(...DCM_KINDS.map(([id, label]) =>
         h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(F.kind === id), onclick: () => { F.kind = id; drawChips(); draw(); } },
-          label, h('span', { class: 'count', text: items.filter((it) => inKind(it, id) && inHeld(it, F.held)).length }))));
+          label, h('span', { class: 'count', text: items.filter((it) => inKind(it, id) && inHeld(it, F.held) && inAlign(it, F.align)).length }))));
       if (!held) return;
-      const bagHidden = items.filter((it) => inKind(it, F.kind) && !reg(it) && inBag(it)).length;
+      const bagHidden = items.filter((it) => inKind(it, F.kind) && inAlign(it, F.align) && !reg(it) && inBag(it)).length;
       heldChips.replaceChildren(...DCM_HELD.map(([id, label]) =>
         h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(F.held === id), onclick: () => { F.held = id; drawChips(); draw(); } },
-          label, h('span', { class: 'count', text: items.filter((it) => inKind(it, F.kind) && inHeld(it, id)).length }))),
+          label, h('span', { class: 'count', text: items.filter((it) => inKind(it, F.kind) && inAlign(it, F.align) && inHeld(it, id)).length }))),
         F.held === 'missing' ? h('label', { class: 'dcm-hidebag' }, h('input', { type: 'checkbox', class: 'switch', role: 'switch', checked: !!F.hideBag, onchange: (ev) => { F.hideBag = ev.target.checked; store.set('dcm-hide-bag', F.hideBag ? '1' : '0'); drawChips(); draw(); } }),
           `Hide the ones in your bag (${fmt(bagHidden)})`) : '');   // ('' adds nothing; replaceChildren would write null as text)
     };
@@ -3546,13 +3552,14 @@
     const draw = () => {
       body.replaceChildren();
       const q = F.q.trim().toLowerCase();
-      const rows = items.filter((it) => inKind(it, F.kind) && inHeld(it, F.held) && (!q || it.hay.includes(q))).sort((x, y) => !x.lines.length - !y.lines.length);
+      const rows = items.filter((it) => inKind(it, F.kind) && inHeld(it, F.held) && inAlign(it, F.align) && (!q || it.hay.includes(q) || alignIt(it).toLowerCase() === q)).sort((x, y) => !x.lines.length - !y.lines.length);
       rows.forEach((it) => {
         const open = F.open.has(it.id), best = it.lines[0];
         const toggle = () => { if (F.open.has(it.id)) F.open.delete(it.id); else F.open.add(it.id); draw(); };
         body.append(h('tr', { class: 'row-click' + (open ? ' open' : ''), onclick: (ev) => { if (!ev.target.closest('button')) toggle(); } },
           h('td', null, h('button', { type: 'button', class: 'row-btn', 'aria-expanded': String(open), onclick: toggle },
-            h('span', { class: 'chev' }, icon('chevron')), dcmIcon(it), h('span', null, it.demon, h('span', { class: 'src-count', text: it.lines.length === 1 ? '1 source' : `${it.lines.length} sources` })))),
+            h('span', { class: 'chev' }, icon('chevron')), dcmIcon(it), h('span', null, it.demon, h('span', { class: 'src-count', text: it.lines.length === 1 ? '1 source' : `${it.lines.length} sources` })),
+            alignIt(it) ? h('span', { class: 'tag tag-align dcm-align ' + alignClass(alignIt(it)), text: alignIt(it) }) : null)),
           best ? h('td', null, h('div', { class: 'dcm-best' }, h('span', { class: 'dcm-kind', text: best.kind }),
             h('span', null, best.text, best.sub ? h('span', { class: 'src-count', text: best.sub }) : null)))
             : h('td', { class: 'zero', text: 'No source in the game data' }),
@@ -3565,7 +3572,11 @@
       });
       if (!rows.length) body.append(h('tr', null, h('td', { colspan: cols, class: 'empty-row', text: q ? `Nothing matches “${F.q.trim()}”.` : 'No DCM in this group.' })));
     };
-    page.append(h('div', { class: 'toolbar' }, searchBox(F.q, 'Search a demon, enemy, zone or shop', (v) => { F.q = v; draw(); }), track ? (held ? heldChips : null) : chips));   // the Tracker has no source chips
+    // the alignment dropdown, as on the Demon Database (once its data, which has each demon's alignment, is loaded)
+    const alignSel = !alignOf.size ? null : h('label', { class: 'gdb-check' }, 'Alignment',
+      h('select', { class: 'input ddb-select', 'aria-label': 'Alignment', onchange: (ev) => { F.align = ev.target.value; drawChips(); draw(); } },
+        DCM_ALIGN.map(([v, t]) => h('option', { value: v, selected: v === F.align ? true : null, text: t }))));
+    page.append(h('div', { class: 'toolbar' }, searchBox(F.q, 'Search a demon, enemy, zone or shop', (v) => { F.q = v; draw(); }), alignSel, track ? (held ? heldChips : null) : chips));   // the Tracker has no source chips
     page.append(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
       h('thead', null, h('tr', null, h('th', { scope: 'col', text: 'DCM' }), h('th', { scope: 'col', text: 'Best known source' }), h('th', { scope: 'col', class: 'num', text: 'Rate or price' }),
         held ? h('th', { scope: 'col', text: 'Compendium' }) : null)), body)));
@@ -4998,7 +5009,7 @@
         x.hay = [x.name, x.race, x.align, ...x.traits.concat(x.mt ? x.mt.traits : []).map((t) => sk(t).name), ...x.skills.map(([id]) => sk(id).name),
           ...[x.tarot, x.soul].filter(Boolean).flatMap((e) => [e.name, ...e.lines]), ...x.contract.map((c) => c.zone), x.variantOf || '', ...(x.get || []).map((g) => g.text)].join(' ').toLowerCase();
       });
-      if (S.page === 'ddb' || S.page === 'skills' || S.page === 'rank' || S.page === 'rebirth' || S.page === 'fusion') render();   // the Fusion Planner's tree: where demons can be contracted
+      if (S.page === 'ddb' || S.page === 'skills' || S.page === 'rank' || S.page === 'rebirth' || S.page === 'fusion' || S.page === 'dcm' || S.page === 'dcmtrack') render();   // the DCM pages: each demon's alignment   // the Fusion Planner's tree: where demons can be contracted
     });
     loadDcm();   // a demon's DCM, when there is one, links to the DCM Locator
   }
