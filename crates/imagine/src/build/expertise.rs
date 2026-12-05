@@ -1248,6 +1248,7 @@ impl Expertise {
                             let aid = a.id.as_deref().unwrap_or("");
                             const ACT: [&str; 12] = ["Attack", "Spin", "Rush", "Shot", "Rapid", "Guard", "Counter", "Dodge", "Talk", "Intimidate", "Taunt", "Support"];
                             let nice = match aid {
+                                "EFFECT_POWER" if a.action.is_some_and(|x| x >= 0 && (x as usize) < ACT.len()) => format!("{} damage", ACT[a.action.unwrap_or(0) as usize]),
                                 "EFFECT_POWER" if actions.len() == 1 && (actions[0] as usize) < ACT.len() => format!("{} damage", ACT[actions[0] as usize]),
                                 "EFFECT_POWER" => "Skill power".to_string(),
                                 "DAMAGE_DEALT" => stat_labels::of(aid).map(str::to_string).unwrap_or_else(|| "Damage dealt".to_string()),
@@ -1292,7 +1293,7 @@ impl Expertise {
                             // skills, like gear (item_effects), so two of them are not one total
                             let only: Vec<&str> = actions.iter().filter_map(|&a| ACT.get(a as usize).copied()).collect();
                             let by_action = aid != "EFFECT_POWER" && !only.is_empty();
-                            let sit = situational || (aid == "EFFECT_POWER" && actions.len() != 1) || by_action || !countable;
+                            let sit = situational || (aid == "EFFECT_POWER" && actions.len() != 1 && a.action.is_none()) || by_action || !countable;
                             let act_note = if by_action { format!("{} skills only", only.join("/")) } else { String::new() };
                             let how_note = if countable { "" } else { how.trim() };
                             let row_note = [note.as_str(), act_note.as_str(), how_note].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ");

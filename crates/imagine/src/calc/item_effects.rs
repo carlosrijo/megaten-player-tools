@@ -713,6 +713,10 @@ impl ItemEffects {
                 ..Default::default()
             };
             match id {
+                // a client-text tokusei whose lines each boost another kind of skill: this value's own kind
+                "EFFECT_POWER" if a.action.is_some_and(|x| x >= 0 && (x as usize) < ACTION_NAMES.len()) => {
+                    lab = format!("{} Damage", ACTION_NAMES[a.action.unwrap_or(0) as usize]);
+                }
                 "EFFECT_POWER" => {
                     if actions.len() == 1 {
                         lab = format!("{} Damage", actions[0]);

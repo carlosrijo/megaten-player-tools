@@ -534,12 +534,16 @@ pub struct TokValue {
     pub mult_value: i32,
     pub precision: i32,
     pub modifier: Option<f64>,
+    /// The kind of skill (ACTION_TYPE) this one value is for, when the tokusei names several: only a client-text tokusei
+    /// whose lines each boost another kind ("Attack Damage +20%", "Spin Damage +20%"..., Azure Tears). The server data
+    /// never has it: there one tokusei has one set of skill conditions.
+    pub action: Option<i32>,
 }
 
 impl TokValue {
     /// `new TokValue(id, type, value, mult, precision)` (no modifier).
     pub fn new(id: Option<&str>, r#type: i32, value: f64, mult: &str, precision: i32) -> TokValue {
-        TokValue { id: id.map(str::to_string), r#type, value, mult: mult.to_string(), mult_value: 0, precision, modifier: None }
+        TokValue { id: id.map(str::to_string), r#type, value, mult: mult.to_string(), mult_value: 0, precision, modifier: None, action: None }
     }
 }
 
@@ -1811,6 +1815,7 @@ impl GameData {
                 mult_value: json::int(c.at("attr").at("value")),
                 precision: json::int(c.at("attr").at("precision")),
                 modifier: None,
+                action: None,
             };
             Some(Arc::new(TokuseiDef {
                 id,
@@ -1898,6 +1903,7 @@ fn xml_tok_value(o: roxmltree::Node, id_field: &str) -> Result<TokValue> {
         mult_value: attr.and_then(|a| member_text(a, "MultiplierValue")).and_then(|s| crate::fmt::parse_i32(&s)).unwrap_or(0),
         precision: attr.and_then(|a| member_text(a, "Precision")).and_then(|s| crate::fmt::parse_i32(&s)).unwrap_or(0),
         modifier: member_text(o, "Modifier").and_then(|s| crate::fmt::parse_f64(&s)),
+        action: None,
     })
 }
 
@@ -1914,7 +1920,8 @@ fn parse_client_tokusei(id: i32, parsed: &str) -> Option<TokuseiDef> {
     let mut target: Option<String> = None;
     let mut correct = Vec::new();
     let mut aspects = Vec::new();
-    let mut skill: Vec<(Option<String>, i32)> = Vec::new();
+    // the kind of skill each value names ([action=X]), in the order the values were pushed
+    let mut actions: Vec<i32> = Vec::new();
     for tok in split_nonempty(parsed, ' ') {
         let m = RE_CLIENT_TOK.captures(tok)?;
         let t = m.get(1).map(|g| g.as_str().to_uppercase()).unwrap_or_else(|| "SELF".into());
@@ -1925,25 +1932,38 @@ fn parse_client_tokusei(id: i32, parsed: &str) -> Option<TokuseiDef> {
         let key = &m[2];
         let v = crate::fmt::parse_f64(&m[4]).unwrap_or(0.0);
         let pct = &m[5] == "%";
-        if let Some(act) = m.get(3) {
-            let a = ACTION_TYPE_NAMES.iter().position(|n| *n == act.as_str())? as i32;
-            if skill.iter().any(|s| s.1 != a) {
-                return None;
-            }
-            if skill.is_empty() {
-                skill.push((Some("ACTION_TYPE".into()), a));
+        let action = match m.get(3) {
+            Some(act) => Some(ACTION_TYPE_NAMES.iter().position(|n| *n == act.as_str())? as i32),
+            None => None,
+        };
+        if let Some(a) = action {
+            if !actions.contains(&a) {
+                actions.push(a);
             }
         }
-        if ASPECT_KEYS.contains(&key) {
-            aspects.push(TokValue::new(Some(key), 0, v, "NONE", 0));
+        let mut val = if ASPECT_KEYS.contains(&key) {
+            TokValue::new(Some(key), 0, v, "NONE", 0)
         } else {
             // A % on a stat-like value is the percent type; affinities and rates are already percentages
             let already_pct = key.starts_with("BOOST_") || key.starts_with("RES_") || key.starts_with("RATE_") || crate::calc::gear_effects::is_pct_correct(key);
-            correct.push(TokValue::new(Some(key), if pct && !already_pct { 1 } else { 0 }, v, "NONE", 0));
-        }
+            TokValue::new(Some(key), if pct && !already_pct { 1 } else { 0 }, v, "NONE", 0)
+        };
+        val.action = action;
+        if ASPECT_KEYS.contains(&key) { aspects.push(val) } else { correct.push(val) }
     }
     let target = target?;
-    Some(TokuseiDef { id, target, conditions: Vec::new(), skill_conditions: skill, target_conditions: false, correct, aspects, from_client_text: true })
+    let mut skill: Vec<(Option<String>, i32)> = Vec::new();
+    if actions.len() == 1 {
+        // one kind of skill: the tokusei's skill condition, as the server writes it
+        skill.push((Some("ACTION_TYPE".into()), actions[0]));
+        correct.iter_mut().chain(aspects.iter_mut()).for_each(|v| v.action = None);
+    } else if actions.len() > 1 {
+        // Several kinds ("Attack Damage +20%", "Spin Damage +20%"... on Azure Tears): each skill power keeps its own kind,
+        // which its label names. Any other value tied to a kind has no way to say which: not understood.
+        if correct.iter().chain(aspects.iter()).any(|v| v.action.is_some() && v.id.as_deref() != Some("EFFECT_POWER")) {
+            return None;
+        }
+    }    Some(TokuseiDef { id, target, conditions: Vec::new(), skill_conditions: skill, target_conditions: false, correct, aspects, from_client_text: true })
 }
 
 /// A linked condition ("tokusei N applies") points at the skill that lists N: Radiant Hands (a switch) lists
@@ -1967,6 +1987,29 @@ fn a_tokusei_finds_the_skill_that_lists_it() {
 
 /// A tokusei the server data lacks whose only condition is "If Partner is of X race" is read from the client's text with
 /// that condition (the Avalon Comp V variants, one per race); the rest of the rows with a condition are still left out.
+/// Azure Tears and Azure Sacred Earrings (Demon): one tokusei boosts five kinds of skill, a line each. It is read with
+/// each power's own kind (it was once dropped whole for naming more than one), and a gear reading lists all five.
+#[cfg(test)]
+#[test]
+fn a_client_text_tokusei_with_several_actions_keeps_each() {
+    let d = Arc::new(GameData::with_paths(None, None).without_sealed_data());
+    let def = d.client_tokusei(30240).unwrap().expect("30240 read from the client's text");
+    assert_eq!(def.target, "PARTNER");
+    assert!(def.skill_conditions.is_empty(), "{def:?}");
+    let acts: Vec<Option<i32>> = def.aspects.iter().map(|a| a.action).collect();
+    assert_eq!(acts, [Some(0), Some(1), Some(2), Some(3), Some(4)]);
+    let fx = crate::calc::item_effects::ItemEffects::new(d.clone(), "", 99, IndexMap::new());
+    let mut labels: Vec<(String, Option<f64>, String)> = fx.tokusei(30240, "item", "Azure Sacred Earrings (Demon)").unwrap().into_iter().map(|e| (e.label, e.value, e.cond)).collect();
+    labels.sort_by(|a, b| a.0.cmp(&b.0));
+    let want: Vec<(String, Option<f64>, String)> =
+        ["Attack", "Rapid", "Rush", "Shot", "Spin"].iter().map(|a| (format!("{a} Damage"), Some(20.0), "always".to_string())).collect();
+    assert_eq!(labels, want);
+    // one kind for every line stays the tokusei's skill condition
+    let one = parse_client_tokusei(1, "EFFECT_POWER[action=RUSH]=+5%").unwrap();
+    assert_eq!(one.skill_conditions, [(Some("ACTION_TYPE".to_string()), 2)]);
+    assert_eq!(one.aspects[0].action, None);
+}
+
 #[cfg(test)]
 #[test]
 fn a_client_text_tokusei_with_a_partner_race_keeps_the_race() {
