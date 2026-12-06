@@ -8493,12 +8493,12 @@
       // a contract: the open world before a dungeon, a low level before a high one, any moon before a moon phase, and
       // the plain demon before a version of it (Accomplished, Deformed, Inexperienced ...: its own, rarer spawn)
       x.contract.forEach((c) => { if (!c.season || o.events) take({ kind: 'contract', cost: (c.field ? 1 : 1.5) + c.min / 200 + (c.moon ? 0.25 : 0) + (x.variant ? 0.4 : 0) + (c.season ? 1 : 0), place: c, places: x.contract }); });
-      // a Summon PG (or voucher) an NPC trades: all year unless the line names an event; one NewMoon's COMP shop sells
-      // is easier still (bought from the COMP anywhere, no trip to an NPC)
+      // a Summon PG (or voucher) an NPC trades: all year unless the line names an event. One NewMoon's COMP shop sells is
+      // the easiest start of all (bought from the COMP anywhere, no trip to a spawn or an NPC; players fuse from them)
       (x.get || []).filter((g) => g.kind === 'Exchange item' && g.from && g.from.length).forEach((g) => {
         const shop = g.from.filter((f) => /^COMP shop/.test(f));
         const npc = g.from.filter((f) => /^NPC exchange/.test(f) && !isEvent(f));
-        if (shop.length && o.pg !== false) take({ kind: 'pg', cost: 1.2, text: g.text, from: shop, note: g.note || null });
+        if (shop.length && o.pg !== false) take({ kind: 'pg', cost: 0.5, text: g.text, from: shop, note: g.note || null });
         if (npc.length && o.pg !== false) take({ kind: 'pg', cost: 1.5, text: g.text, from: npc, note: g.note || null });
         else if (!shop.length && o.events) take({ kind: 'pg', cost: 2.5, text: g.text, from: g.from, note: g.note || null, event: true });
       });
@@ -8630,23 +8630,30 @@
       if (minSum <= maxSum) (pairsFor.get(T.race) || []).forEach(([ra, rb]) => {
         const A = byRace.get(ra), B = byRace.get(rb);
         if (!A || !B) return;
-        let best = null, lim = every ? Infinity : cap;
+        // the list of other ways (every) also keeps up to 3 pairs as easy as the best one but for the levels to raise
+        // (Summon PGs of one race all cost the same: Inex. Tao Tie + Inex. Flauros, and + Inex. Decarabia), one per pair
+        // of names (the data has some demons under two ids)
+        let best = null, ties = [], lim = every ? Infinity : cap;
+        const tied = (b) => every && best && Math.abs(b - best.base) < 1e-9 && ties.length < 3;
+        const names = (x) => x.parts.map((p) => p.d.label).join('+');
         for (const a of A) {
           const ca = costOf(a);
-          if (ca + costOf(B[0]) + STEP >= lim) break;
+          if (ca + costOf(B[0]) + STEP >= lim && !tied(ca + costOf(B[0]) + STEP)) break;
           for (const b of B) {
             const base = ca + costOf(b) + STEP;
-            if (base >= lim) break;
+            if (base >= lim && !tied(base)) break;
             if (a.lvl + b.lvl > maxSum || (must && !must(a) && !must(b))) continue;
             const sum = Math.max(a.lvl + b.lvl, minSum), cost = base + RAISE * (sum - a.lvl - b.lvl);
-            if (cost >= lim) continue;
+            if (cost >= lim && !tied(base)) continue;
             const lv = levelsFor([a, b], sum);
             if (!lv) continue;
-            const parts = [{ d: a, lvl: lv[0] }, { d: b, lvl: lv[1] }];
-            if (check(parts, T, (x) => !x.special && !x.elemental)) { best = { kind: 'two', cost, parts }; lim = cost; }
+            const w = { kind: 'two', cost, base, parts: [{ d: a, lvl: lv[0] }, { d: b, lvl: lv[1] }] };
+            if (!check(w.parts, T, (x) => !x.special && !x.elemental)) continue;
+            if (best && cost >= lim) { if (![best, ...ties].some((x) => names(x) === names(w))) ties.push(w); }
+            else { ties = best && every && Math.abs(base - best.base) < 1e-9 && names(best) !== names(w) ? [best, ...ties].slice(0, 3) : []; best = w; lim = cost; }
           }
         }
-        if (best) { keep(best); }
+        if (best) { keep(best); ties.forEach((t) => out.push(t)); }
       });
       return out.sort((x, y) => x.cost - y.cost);
     }
@@ -9110,7 +9117,7 @@
           node.w.sp && node.w.sp.plugin ? h('span', { class: 'tag tag-warn', text: (E.F.plugins[String(node.w.sp.plugin)] || {}).name || 'Plugin' }) : null)))));
       // 3. what to get first, and the plugins
       if (gatherCard) kids.push(gatherCard);
-      kids.push(h('p', { class: 'note', text: 'How the tree chooses: a demon you can contract in the open world is the easiest start, then a Summon PG the COMP shop sells (NewMoon only), one in a dungeon, a Summon PG an NPC trades, and a rarer version of a demon (Accomplished, Deformed, Inexperienced …); low levels before high ones. Fewer fusions win, and a plugin counts against a special fusion. Levels are free: it assumes you raise demons with Magical Golden Apples, and shows the lowest levels that work. A contracted or fused demon is taken at its base level. Normal tri-fusions are not used (two demons can make every race); special fusions of three are. Contract places and PG trades are the public server data, which NewMoon may have changed; the COMP shop’s PGs were read in NewMoon’s game.' }));
+      kids.push(h('p', { class: 'note', text: 'How the tree chooses: a Summon PG the COMP shop sells (NewMoon only) is the easiest start, then a demon you can contract in the open world, one in a dungeon, a Summon PG an NPC trades, and a rarer version of a demon (Accomplished, Deformed, Inexperienced …); low levels before high ones. Fewer fusions win, and a plugin counts against a special fusion. Levels are free: it assumes you raise demons with Magical Golden Apples, and shows the lowest levels that work. A contracted or fused demon is taken at its base level. Normal tri-fusions are not used (two demons can make every race); special fusions of three are. Contract places and PG trades are the public server data, which NewMoon may have changed; the COMP shop’s PGs were read in NewMoon’s game.' }));
       done();
     };
     draw();
