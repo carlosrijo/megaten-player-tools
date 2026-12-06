@@ -1083,6 +1083,7 @@ body.has-assistant .toast:last-child::after { content: ""; position: absolute; r
 .nav-dbs[hidden] { display: none; }
 /* narrow (icon-only) sidebar: the pages stay reachable, no fold-away entry */
 @media (max-width: 900px) { .nav-dbhead { display: none; } .nav-dbs, .nav-dbs[hidden] { display: grid; margin: 0; padding: 0; border: 0; } }
+.nav-sep { margin: 10px 10px 6px; border-top: 1px solid var(--border); }   /* between your character's pages and the groups */
 .nav-head { margin: 14px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
 @media (max-width: 900px) { .nav-head { margin: 10px 8px 4px; height: 1px; overflow: hidden; background: var(--border); color: transparent; } }
 .page-dcm { grid-template-columns: minmax(0, 1fr); }
@@ -2808,3 +2809,139 @@ html.web [data-desktop] { display: none !important; }
 .dplug-plus { color: var(--text-3); font-weight: 600; }
 .dplug-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .page-dplug .tag-hint { border-style: dashed; font-style: italic; cursor: help; }
+
+/* ---------- Tools: Bots (pageBots; IMAGINATION's bots, crates\imagine-tracker\src\bots.rs) ---------- */
+.page-bots { max-width: 980px; }
+.page-bots .qt-status { margin-bottom: 0; }
+.bot-path { word-break: break-all; }
+.bot-from { align-items: center; }
+.bot-from > div { flex: 1; }
+.bot-help { color: var(--text-2); font-size: 12px; line-height: 1.5; margin: 0; max-width: 90ch; }
+.bot-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px 16px; align-items: start; }
+.bot-field { align-content: start; }
+.bot-wide { grid-column: 1 / -1; }
+.bot-switch { align-items: flex-start; padding: 2px 0; }
+.bot-sw-text { display: grid; gap: 3px; }
+.bot-sw-text b { font-weight: 600; }
+.bot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding-top: 12px; }
+.bot-grow { flex: 1; }
+.bot-cmd-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bot-cmd { flex: 1; min-width: 0; font: 12px/1.5 Consolas, "Cascadia Mono", monospace; background: var(--surface-2); border-radius: var(--radius-sm); padding: 4px 8px; overflow-x: auto; white-space: nowrap; user-select: text; }
+.bot-run-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.bot-debug { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12px; cursor: pointer; }
+.bot-log { max-height: 360px; min-height: 120px; overflow-y: auto; font: 12px/1.55 Consolas, "Cascadia Mono", monospace; background: var(--surface-2); border-radius: var(--radius-sm); padding: 8px 10px; user-select: text; }
+.bot-line { white-space: pre-wrap; word-break: break-word; }
+.bot-line.dbg { color: var(--text-3); }
+.bot-line.warn { color: var(--warn-ink); }
+.bot-line.err { color: var(--bad); }
+.bot-line.babel { font-style: italic; }
+.bot-head { display: grid; gap: 6px; }
+.bot-help.first { color: var(--text); font-size: 13px; }
+/* the bot forms made of the Demon Planner's pieces (botsRebirthUI, botsSocketUI, botsRerollUI) */
+.bot-rebirth, .bot-socket, .bot-reroll { display: grid; gap: 12px; }
+.bot-boxhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-bottom: 2px; }
+.bot-boxhead .chip-btn { height: 24px; padding: 0 9px; font-size: 11px; }
+.rbp-rmini.bot-rmini { grid-template-columns: 76px auto auto 22px; }
+.bot-end { padding: 0; min-width: 0; }
+.bot-sub { display: grid; gap: 6px; }
+.bot-socket-rows { display: grid; gap: 2px; }
+.bot-socket-row { display: grid; gap: 6px; padding: 8px 10px; border-radius: 8px; }
+.bot-socket-row:nth-child(odd) { background: var(--surface-2); }
+.bot-socket-row.up { box-shadow: inset 3px 0 0 var(--rb); }
+.bot-socket-row.over { box-shadow: inset 3px 0 0 var(--over-ink); }
+.bot-socket-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.bot-socket-head .rbp-rname { min-width: 96px; }
+.bot-runechips .chip-btn { gap: 4px; }
+.bot-runechips .rbp-runeicon { width: 16px; height: 16px; }
+.bot-mixrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.bot-mixrow .note { margin: 0; }
+.bot-pools { display: grid; gap: 4px; }
+.bot-pool { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12px; }
+.bot-pool b { color: var(--k); margin-right: 4px; }
+.bot-kdot { width: 7px; height: 7px; border-radius: 50%; background: var(--k); display: inline-block; }
+.bot-statchips .chip-btn.bot-cant { opacity: .55; }
+.bot-targets { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.bot-target { display: inline-flex; align-items: center; gap: 8px; }
+.bot-target .note { margin: 0; }
+.bot-rebirth .rbp-twobars { grid-template-columns: repeat(auto-fill, minmax(330px, 400px)); gap: 12px 24px; }
+.rbp-rmini.bot-rmini { justify-content: start; }
+.bot-builds { display: grid; gap: 6px; }
+.bot-builds .chip-btn { gap: 5px; }
+/* the pictures: the partner (the Overview's demon picture), and each bot's on its chip */
+.bot-chips .chip-btn { height: 32px; gap: 7px; }
+.slot-icon.orbs.bot-chippic { width: 24px; height: 22px; flex: none; }
+.bot-chippic.orbs img { width: 13px; height: 13px; }
+.bot-chippic.orbs-3 img:nth-child(1) { left: 5px; top: 0; } .bot-chippic.orbs-3 img:nth-child(2) { left: 0; top: 9px; } .bot-chippic.orbs-3 img:nth-child(3) { left: 10px; top: 9px; }
+.bot-chippic.orbs-4 img:nth-child(1) { left: 0; top: 0; } .bot-chippic.orbs-4 img:nth-child(2) { left: 10px; top: 0; } .bot-chippic.orbs-4 img:nth-child(3) { left: 0; top: 9px; } .bot-chippic.orbs-4 img:nth-child(4) { left: 10px; top: 9px; }
+.bot-chipdemon { width: 22px; height: 22px; image-rendering: pixelated; flex: none; }
+/* the Demon Planner builds to pick from (botsBuildPicker): the planner's build cards, compact, the picked one marked */
+.bot-buildgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.bot-build { font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+.bot-build:hover { background: var(--hover); }
+.bot-build[aria-pressed="true"] { border-color: var(--rb); box-shadow: inset 0 0 0 1px var(--rb); background: color-mix(in srgb, var(--rb) 8%, var(--surface)); }
+.bot-build:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* a rank box's header is one row in both boxes (title, then the quick-fill chips), so the two tables start level */
+.bot-boxhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; flex-wrap: nowrap; }
+.bot-boxhead .chips { flex-wrap: nowrap; }
+.bot-boxtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bot-rebirth .rbp-twobars { grid-template-columns: repeat(auto-fill, minmax(380px, 420px)); }
+.bot-rebirth .rbp-twobars { align-items: start; }
+.bot-rebirth .rbp-ranksbox { align-content: start; }
+/* the reroll form: the rune rows (one picked, its 8 slots painted with Mitamas) beside the four kind cards */
+.bot-reroll-top { display: grid; grid-template-columns: minmax(380px, 440px) minmax(0, 1fr); gap: 14px 24px; align-items: start; }
+@media (max-width: 900px) { .bot-reroll-top { grid-template-columns: minmax(0, 1fr); } }
+.bot-pickrow { cursor: pointer; }
+.bot-pickrow:not(.up):hover { background: var(--hover); }
+.bot-pickrow:not(.up) .bot-slotbar { opacity: .55; }
+.bot-slotbar { gap: 3px; }
+.bot-slotbar .rbp-pill { width: 20px; height: 12px; }
+.bot-slotn { min-width: 30px; text-align: right; }
+.bot-brushes { grid-template-columns: minmax(0, 1fr); max-width: 440px; }
+.bot-cardpool { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.bot-brushes .rbp-kind-name { display: flex; align-items: center; gap: 8px; }
+.bot-brushes .rbp-kind-name .src-count { margin-left: auto; }
+/* the Demon Force form (botsForceUI): a search over the effects with its results under it, then the effects kept */
+.bot-force { display: grid; gap: 12px; }
+.bot-fx-at { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.bot-fx-at .rbp-num { width: 64px; }
+.bot-fx-bar { display: flex; align-items: center; gap: 12px; }
+.bot-fx-bar .search { flex: 1; max-width: 560px; }
+.bot-fx-bar .note { margin: 0; }
+.bot-fxpic { width: 32px; height: 32px; flex: none; border-radius: 6px; image-rendering: pixelated; }
+.bot-fxpic.none { display: inline-grid; place-items: center; background: var(--surface-2); color: var(--text-3); font-size: 14px; font-style: normal; }
+.bot-fxpic.sm { width: 22px; height: 22px; font-size: 11px; border-radius: 4px; }
+/* a Demon Force passive's picture (botForcePic): its 32 x 32 picture from the client's devil_force_icon_00 sheet and up to
+   four 16 x 16 marks from devil_force_icon_01, one per quarter, as the game draws them (both made from the game folder) */
+.bot-fxpic.df { position: relative; overflow: hidden; background: #0d0f16; }
+.bot-df { position: absolute; left: 0; top: 0; width: 32px; height: 32px; background: url("skill-db-icons/devil_force_icon_00.png") no-repeat; image-rendering: pixelated; }
+.bot-dfmark { position: absolute; width: 16px; height: 16px; background: url("skill-db-icons/devil_force_icon_01.png") no-repeat; image-rendering: pixelated; }
+.bot-fxpic.sm.df .bot-df { transform: scale(.6875); transform-origin: 0 0; }
+/* the Demon Force grid (botsForceUI): the passives' pictures only, as the game shows them; the name on hover; a picked one ringed */
+.bot-fx-icons { display: grid; gap: 12px; align-content: flex-start; padding: 2px; }
+.bot-fx-group { display: grid; gap: 4px; }
+.bot-fx-groupicons { display: flex; flex-wrap: wrap; gap: 6px; }
+.bot-fx-icon { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; padding: 3px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; line-height: 0; }
+.bot-fx-icon:hover { background: var(--hover); border-color: var(--border-strong); }
+.bot-fx-icon:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.bot-fx-icon.on { border-color: var(--bot-pick); background: color-mix(in srgb, var(--bot-pick) 16%, var(--surface)); box-shadow: 0 0 6px color-mix(in srgb, var(--bot-pick) 45%, transparent); }
+:root { --bot-pick: #d20065; }   /* a picked Demon Force passive: Tokyo Night magenta, a pink (user, 2026-12-06: green was asked, then "make it pinkish") */
+:root[data-theme="dark"] { --bot-pick: #ff007c; }
+.bot-fx-typed { align-self: center; }
+/* the passives kept (botsForceUI): a card each, its picture and name, then the values the game rolls for it as pills; the
+   least one to keep is filled (the selection pink), the higher ones the bot keeps too are outlined */
+.bot-keeps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 1000px) { .bot-keeps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .bot-keeps { grid-template-columns: minmax(0, 1fr); } }
+.bot-keep { display: grid; gap: 8px; align-content: start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.bot-keep.typed { border-style: dashed; }
+.bot-keep-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bot-keep-name { flex: 1; display: grid; gap: 1px; min-width: 0; }
+.bot-keep-name b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bot-keep-vals { display: flex; flex-wrap: wrap; gap: 4px; }
+.bot-keep-v { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 11px; color: var(--text-3); cursor: pointer; font-variant-numeric: tabular-nums; }
+.bot-keep-v:hover { color: var(--text); background: var(--hover); }
+.bot-keep-v:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.bot-keep-v.in { color: var(--text); border-color: color-mix(in srgb, var(--bot-pick) 50%, transparent); }
+.bot-keep-v.on { background: var(--bot-pick); border-color: var(--bot-pick); color: #fff; font-weight: 600; }
+.bot-fxpic .bot-fxq { width: 100%; height: 100%; object-fit: contain; }
+.bot-fxpic.none:has(.bot-fxq) { background: transparent; }

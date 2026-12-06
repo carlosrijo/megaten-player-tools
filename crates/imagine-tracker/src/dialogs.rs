@@ -55,6 +55,29 @@ pub fn open_image(owner: HWND, title: &str) -> Option<PathBuf> {
     }
 }
 
+/// Pick IMAGINATION: its IMAGINATION.exe, or main.py in a source checkout (the Bots page, bots.rs).
+pub fn open_imagination(owner: HWND, initial_dir: Option<&Path>) -> Option<PathBuf> {
+    let _com = ComScope::new();
+    unsafe {
+        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let base: IFileDialog = windows::core::Interface::cast(&dialog).ok()?;
+        let name = HSTRING::from("IMAGINATION (IMAGINATION.exe, main.py)");
+        let spec = HSTRING::from("IMAGINATION.exe;main.py");
+        let filters = [COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: PCWSTR(spec.as_ptr()) }];
+        base.SetFileTypes(&filters).ok()?;
+        base.SetTitle(&HSTRING::from("Where is IMAGINATION?")).ok()?;
+        let opts = base.GetOptions().ok()?;
+        base.SetOptions(opts | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST).ok()?;
+        if let Some(dir) = initial_dir {
+            if let Some(item) = folder_item(dir) {
+                let _ = base.SetFolder(&item);
+            }
+        }
+        base.Show(Some(owner)).ok()?;
+        result_path(&base)
+    }
+}
+
 /// `SaveFileDialog { Title, Filter = "CSV files (*.csv)|*.csv", OverwritePrompt = false, FileName, InitialDirectory }`:
 /// an existing file is added to, never replaced, so there is no "replace?" question.
 pub fn save_csv(owner: HWND, title: &str, file_name: &str, initial_dir: Option<&Path>) -> Option<PathBuf> {
