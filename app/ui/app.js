@@ -55,6 +55,7 @@
     // shown / hidden (the quest panel); panel.js has the same two
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
     'eye-off': '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>',
+    bot: '<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.5M12 4.5h.01M9.5 13h.01M14.5 13h.01M9.5 16.2h5M2.5 12.5v2.5M21.5 12.5v2.5"/>',
   };
   function icon(name) {
     const s = document.createElementNS(SVG, 'svg');
@@ -248,7 +249,7 @@
         getSettings: () => ({ ...settings }),
         saveSettings: (a) => { if (a && a.theme) { settings.theme = a.theme; store.set('theme', a.theme); } return { ...settings }; },
         updateCheck: () => ({ enabled: true, off: true }),
-        menuIcons: () => ({}), log: () => true, ready: () => true, questProgress: () => null, dcmProgress: () => null, summonedDemon: () => null, assistant: () => null,
+        menuIcons: () => ({}), gameArt: () => ({}), log: () => true, ready: () => true, questProgress: () => null, dcmProgress: () => null, summonedDemon: () => null, assistant: () => null,
       };
       return { native: false, web: true, async call(cmd, args) {
         if (answers[cmd]) return answers[cmd](args);
@@ -518,6 +519,47 @@
         if (cmd === 'saveBundle') { await wait(300); throw Object.assign(new Error('This is the browser preview: it can’t save a support bundle. Use the desktop app (BABEL.exe).'), { kind: 'user' }); }
         if (cmd === 'buildCheck') return Q.get('build') === 'old' ? { clients: 1, known: 0, unknown: [{ folder: 'client1', pid: 1, fingerprint: 'preview', same: false }] } : { clients: fake.clients.length, known: fake.clients.length, unknown: [] };
         if (cmd === 'log') return true;   // the page's error reports: nothing to write them to here
+        // The Bots page: a stand-in IMAGINATION (?bots=none: not found) with a few bots, and a pretend run that prints
+        // a line a second (the real ones come from IMAGINATION's worker, bots.rs)
+        if (cmd === 'botsInfo' || cmd === 'botsPick') {
+          if (Q.get('bots') === 'none') return { program: null, bots: null, problem: 'BABEL didn’t find IMAGINATION. Pick IMAGINATION.exe (from the folder you extracted IMAGINATION.zip into).' };
+          const o = (type, help, extra) => ({ type, help, ...extra });
+          return { program: { path: 'C:\\Users\\Player\\Downloads\\IMAGINATION\\IMAGINATION.exe', kind: 'exe', picked: false }, problem: null, bots: {
+            rebirth: { help: 'Rebirth partner to the ranks given (stand-in text: the real text is IMAGINATION’s own)\n\nStart in the cathedral.', options: {
+              ranks: o('str', 'One digit for every path, or 12 digits'), mitama: o('int', 'The Mitama to fuse with: 1 Ara, 2 Nigi, 3 Kusi, 4 Saki', { default: null, min: 1, max: 4 }),
+              mitama_ranks: o('str', 'The ranks after the Mitama fusion', { default: null }), end_path: o('int', 'The path partner ends on', { default: null, min: 1, max: 12 }),
+              check: o('bool', 'Show what the run would do', { default: false }) } },
+            tmg: { help: 'Farm hazel branches (stand-in)\n\nStart in the TMG lobby and the bot will move and interact as necessary, leaving only the Lucifuge fight to be done manually', options: { cycles: o('int', 'How many cycles; endless if empty', { default: null, min: 1 }), collect_apples: o('bool', 'Also collect apples', { default: false }) } },
+            demon_force: { help: 'Roll Demon Force items on partner (stand-in)', extra: true, options: { rolls: o('int', 'Only this many rolls', { default: null, min: 1 }), lbp: o('int', 'Keep rolls of Limit Break Power % at N or more; 0 for any', { default: null, min: 0, max: 100 }), tac: o('int', 'Keep rolls of TA Chance % at N or more; 0 for any', { default: null, min: 0, max: 100 }), puc: o('int', 'Keep rolls of Pursuit Chance % at N or more; 0 for any', { default: null, min: 0, max: 100 }), all_stat: o('int', 'Keep rolls of all six stats at N or more; 0 for any', { default: null, min: 0, max: 50 }) } },
+            mitama_socket: { help: 'Place Mitamas on partner by a plan (stand-in)', options: { plan: o('str', 'One mix per path, - for none'), check: o('bool', 'Show what it would do', { default: false }) } },
+            mitama_reroll: { help: 'Place and remove Mitamas on one path until it reaches up to two stat targets (stand-in)', options: { path: o('int', 'The path, 1 to 12', { min: 1, max: 12 }), mix: o('str', 'The mix to place, e.g. K4S4', { default: null }),
+              attempts: o('int', 'Stop after this many attempts', { default: null, min: 1 }), check: o('bool', 'Show the cost and odds', { default: false }), either: o('bool', 'Either target is enough', { default: false }),
+              ...Object.fromEntries(['strength', 'magic', 'vitality', 'intelligence', 'speed', 'luck', 'max_hp', 'max_mp', 'close_range', 'long_range', 'spell', 'support'].map((n) => [n, o('int', 'Target total', { default: null, min: 1 })])) } } } };
+        }
+        if (cmd === 'botsStart') {
+          await wait(300);
+          if (!args.client) throw Object.assign(new Error('Pick the game window to run the bot in.'), { kind: 'user' });
+          fake.bot = { seq: (fake.bot ? fake.bot.seq : 0) + 1, bot: args.bot, client: args.client, t0: Date.now(), check: !!(args.options && args.options.check), stopAt: 0 };
+          return { seq: fake.bot.seq, focused: true };
+        }
+        if (cmd === 'botsStop') { if (fake.bot && !fake.bot.stopAt) fake.bot.stopAt = Date.now(); return { stopping: true }; }
+        if (cmd === 'botsFocus') return true;
+        if (cmd === 'gameArt') { const i = await get('../../data/dash/icons.json', {}); return Object.fromEntries(Object.entries(i).filter(([k]) => /^(rune\d+|kind\d|face\d|quest)$/.test(k))); }
+        if (cmd === 'botsPoll') {
+          const b = fake.bot;
+          if (!b) return { seq: 0 };
+          const secs = Math.floor((Date.now() - b.t0) / 1000), stopped = b.stopAt && Date.now() - b.stopAt > 1200;
+          const n = Math.min(secs + 1, b.check ? 4 : 1e9, stopped ? Math.floor((b.stopAt - b.t0) / 1000) + 2 : 1e9);
+          const checkLines = [{ kind: 'print', text: 'Would rebirth partner: Tiwaz 4 → 8, Peorth 4 → 8 (stand-in)' }, { kind: 'print', text: 'Costs: 1,234,000 macca, 96 apples (stand-in)' },
+            { kind: 'log', level: 10, text: 'read partner (stand-in)' }, { kind: 'print', text: 'Nothing would stop it.' }];
+          const all = Array.from({ length: n }, (_, i) => (b.check ? checkLines[i]
+            : i === n - 1 && stopped ? { kind: 'log', level: 20, text: 'Aborted by user' }
+            : i % 7 === 6 ? { kind: 'log', level: 30, text: 'XP incense runs out in 2 minutes: renewing it (stand-in)' }
+            : { kind: 'log', level: 20, text: `Rebirth ${i + 1}: Tiwaz rank ${(i % 8) + 1} (stand-in)` }));
+          const ended = b.check ? n >= 4 : !!stopped;
+          return { seq: b.seq, bot: b.bot, client: b.client, running: !ended, stopping: !!b.stopAt && !ended, ended: ended ? (b.check ? 'finished' : 'aborted') : null, error: null,
+            lines: all.slice(args.from || 0), next: all.length, seconds: secs };
+        }
         if (cmd === 'updateCheck') {
           if (args && args.auto && !settings.updateCheck) return { enabled: true, off: true };
           await wait(args && args.force ? 700 : 150);
@@ -633,7 +675,11 @@
   const TOP_CHANGES = 5;   // the Overview lists this many changes until "Show all"
   const PAGES = [['overview', 'Overview', 'grid'], ['bonuses', 'Bonuses', 'list'], ['gear', 'Gear', 'shield'], ['expertise', 'Expertise', 'star'], ['digitalize', 'Digitalize', 'bolt'], ['history', 'History', 'chart']];
   // Tools: pages about the game itself, not about the character (they work before the first snapshot too).
-  const TOOLS = [['skills', 'Skill Database', 'bolt'], ['ddb', 'Demon Database', 'horns'], ['dplug', 'Demon Plugins', 'key'], ['geardb', 'Item Database', 'shield'], ['quests', 'Quest Database', 'book'], ['keys', 'Key Items', 'key'], ['dcm', 'DCM Locator', 'search'], ['dcmtrack', 'DCM Tracker', 'check'],['rank', 'Demon Ranking', 'podium'],['dungeons', 'Dungeon Database', 'gate'], ['guides', 'Dungeon Guides', 'map'], ['tracker', 'Quest Tracker', 'flag'], ['fusion', 'Fusion Planner', 'fuse'], ['dplan', 'Digitalize Planner', 'route'], ['rebirth', 'Demon Planner', 'horns'], ['sim', 'Character Planner', 'flask'], ['cbdemon', 'Demon Builds', 'horns'], ['cbplayer', 'Character Builds', 'flask']];
+  // (in the left bar's order: a group lists its tools in this order; user, 2026-12-06)
+  const TOOLS = [['skills', 'Skill Database', 'bolt'], ['ddb', 'Demon Database', 'horns'], ['dplug', 'Demon Plugins', 'key'], ['rank', 'Demon Ranking', 'podium'], ['geardb', 'Item Database', 'shield'], ['dcm', 'DCM Locator', 'search'], ['quests', 'Quest Database', 'book'], ['keys', 'Key Items', 'key'], ['dungeons', 'Dungeon Database', 'gate'], ['guides', 'Dungeon Guides', 'map'],
+    ['sim', 'Character Planner', 'flask'], ['rebirth', 'Demon Planner', 'horns'], ['fusion', 'Fusion Planner', 'fuse'], ['dplan', 'Digitalize Planner', 'route'],
+    ['tracker', 'Quest Tracker', 'flag'], ['dcmtrack', 'DCM Tracker', 'check'], ['bots', 'Bots', 'bot'],
+    ['cbdemon', 'Demon Builds', 'horns'], ['cbplayer', 'Character Builds', 'flask']];
   const isTool = (page) => TOOLS.some((t) => t[0] === page);
   const BONUS_GROUPS = [
     ['Combat', 'Combat', 'You · combat'], ['Stats', 'Stats', 'You · stats'], ['Affinity', 'Affinity', 'You · affinity'], ['Other', 'Other', 'You · other'],
@@ -711,6 +757,10 @@
     dcmt: { q: '', kind: 'all', align: 'all', held: 'missing',   // (kind stays 'all': the Tracker has no source chips)
  hideBag: store.get('dcm-hide-bag') === '1', open: new Set() },   // the DCM Tracker's own filters (its list is S.dcm.data)
     quest: { q: '', type: 'available', open: new Set(), data: null, state: 'idle', live: null, liveRaw: null, typeTouched: false },
+    // the Bots page (pageBots): IMAGINATION and its bots (botsInfo), the bot picked, the values typed per bot (kept), the
+    // game window, the run being followed (botsPoll) and a Demon Planner build sent to it
+    bots: { info: null, state: 'idle', sel: store.get('bots-sel') || null, vals: (() => { try { return JSON.parse(store.get('bots-vals') || '{}') || {}; } catch (e) { return {}; } })(),
+      client: null, run: null, lines: [], next: 0, polling: false, debug: false, fromPlan: null, busy: false, build: store.get('bots-build') || null },
     keys: { q: '', cat: 'all', held: 'all', open: new Set(), pg: 0, data: null, state: 'idle', busy: false },
     dplug: { q: '', kind: 'all', pg: 0, open: new Set() },   // Demon Plugins (fusion-data.json's plugins and special fusions)
     guides: { q: '', tag: 'all', open: new Set(), outOpen: new Set(), data: null, state: 'idle' },   // Dungeon Guides: filters, opened dungeons, opened outcomes
@@ -961,7 +1011,7 @@
   const nav = $('#nav');
   PAGES.forEach(([id, label, ic], i) => nav.append(h('button', { type: 'button', class: 'nav-item', 'data-page': id, 'data-tip': `${label} (Ctrl+${i + 1})`, onclick: () => go(id) },
     icon(ic), h('span', { class: 'nav-label', text: label }))));
-  nav.append(h('div', { class: 'nav-head', text: 'Tools (beta)' }));
+  nav.append(h('div', { class: 'nav-sep', 'aria-hidden': 'true' }));   // (under your character's pages, the groups; no "Tools" heading: user, 2026-12-06)
   // The Build Planner's saved builds hang under its entry (drawSimNav); the small arrow on the entry folds them away.
   const simNavBox = h('div', { class: 'nav-sub', hidden: true });
   const simNavToggle = h('button', { type: 'button', class: 'nav-fold', hidden: true, 'aria-label': 'Show or hide your saved builds',
@@ -970,23 +1020,25 @@
   const rbpNavBox = h('div', { class: 'nav-sub', hidden: true });
   const rbpNavToggle = h('button', { type: 'button', class: 'nav-fold', hidden: true, 'aria-label': 'Show or hide your saved demon builds',
     onclick: () => { S.rbp.navOpen = !S.rbp.navOpen; store.set('rbp-nav', S.rbp.navOpen ? '1' : '0'); drawRbpNav(); } }, icon('chevron'));
-  // Related tools sit together under one fold-away entry ("Databases", "Planners"), open every time the app starts; the
-  // entry folds them away for this session only (nothing is saved, so they are open again next launch). Inside a group
+  // Related tools sit together under one fold-away entry ("Databases", "Planners"), folded every time the app starts
+  // (user, 2026-12-06); the entry opens them for this session only (nothing is saved, so they are folded again next launch). Inside a group
   // the repeated word is left off each name ("Skill Database" -> "Skills", "Fusion Planner" -> "Fusion"); the page's own
   // title keeps the full name. Tools in no group stay loose, below the groups.
+  // The groups (user, 2026-12-06): Databases (look things up), Planners (plan without the game), In game (the pages that
+  // work with the running game), Community Builds. Every tool is in one; a page that belongs to another sits under it.
   const NAV_GROUPS = [
-    { id: 'dbs', title: 'Databases', ids: ['skills', 'ddb', 'geardb', 'quests', 'keys', 'dungeons'],
-      short: (l) => (l.endsWith(' Database') ? l.slice(0, -' Database'.length) + 's' : l) },
-    { id: 'planners', title: 'Planners', ids: ['fusion', 'dplan', 'rebirth', 'sim'], short: (l) => l.replace(/ Planner$/, '') },
-    { id: 'dcms', title: 'DCM', ids: ['dcm', 'dcmtrack'], short: (l) => l.replace(/^DCM /, '') },
+    { id: 'dbs', title: 'Databases', ids: ['skills', 'ddb', 'geardb', 'dcm', 'quests', 'keys', 'dungeons'],
+      short: (l) => (l === 'DCM Locator' ? 'DCMs' : l.endsWith(' Database') ? l.slice(0, -' Database'.length) + 's' : l) },
+    { id: 'planners', title: 'Planners', ids: ['sim', 'rebirth', 'fusion', 'dplan'], short: (l) => l.replace(/ Planner$/, '') },
+    { id: 'live', title: 'In game', ids: ['tracker', 'dcmtrack', 'bots'], short: (l) => l },
     { id: 'community', title: 'Community Builds', ids: ['cbdemon', 'cbplayer'], last: true, short: (l) => l.replace(/ Builds$/, '') },
   ];
   S.navOpen = {};
   const groupOf = (id) => NAV_GROUPS.find((g) => g.ids.includes(id));
   NAV_GROUPS.forEach((g) => {
-    S.navOpen[g.id] = true;
-    g.box = h('div', { class: 'nav-dbs', id: `nav-${g.id}` });
-    g.head = h('button', { type: 'button', class: 'nav-item nav-dbhead', 'aria-expanded': 'true', 'aria-controls': `nav-${g.id}`, 'data-tip': `Show or hide the ${g.title.toLowerCase()}`,
+    S.navOpen[g.id] = false;
+    g.box = h('div', { class: 'nav-dbs', id: `nav-${g.id}`, hidden: true });
+    g.head = h('button', { type: 'button', class: 'nav-item nav-dbhead', 'aria-expanded': 'false', 'aria-controls': `nav-${g.id}`, 'data-tip': `Show or hide the ${g.title.toLowerCase()}`,
       onclick: () => { S.navOpen[g.id] = !S.navOpen[g.id]; drawGroupNav(); } },
       h('span', { class: 'nav-dbchev' }, icon('chevron')), h('span', { class: 'nav-label', text: g.title }), h('span', { class: 'nav-key', text: String(g.ids.length) }));
   });
@@ -1000,7 +1052,7 @@
   }
   const looseTools = [];
   // a page that belongs to another one sits under it in the left bar (Plugins under Demons), not as its own entry
-  const NAV_SUBS = { ddb: [['dplug', 'Plugins']] };
+  const NAV_SUBS = { ddb: [['dplug', 'Plugins'], ['rank', 'Ranking']], dungeons: [['guides', 'Guides']] };
   const NAV_SUB_OF = Object.fromEntries(Object.entries(NAV_SUBS).flatMap(([parent, subs]) => subs.map(([id]) => [id, parent])));
   TOOLS.forEach(([id, fullLabel, ic]) => {
     if (NAV_SUB_OF[id]) return;
@@ -1216,6 +1268,30 @@
 
   // ---------- Overview ----------
   /** Alignment (LAW / NEUTRAL / CHAOS) as a colour class and as a word. */
+  // The game's rune and Mitama pictures (icons.json rune0-11, kind0-3, face0-3) are the same for every character: the page
+  // keeps the last ones it was given, so a character with no snapshot yet (no icons.json) still shows them (the Demon
+  // Planner, the Bots page).
+  const GAME_ART = /^(rune\d+|kind\d|face\d|quest)$/;   // (quest: the game's quest icon, as the Bonuses page shows quest bonuses)
+  let gameArtKept = null, gameArtAsked = false;
+  function gameArt(key) {
+    const own = S.data && S.data.icons && S.data.icons[key];
+    if (own) return own;
+    if (!gameArtKept) { try { gameArtKept = JSON.parse(store.get('game-art') || '{}') || {}; } catch (e) { gameArtKept = {}; } }
+    // none kept yet (the first character shown has no snapshot): ask the app once for another character's
+    if (!gameArtKept.rune0 && !gameArtAsked) {
+      gameArtAsked = true;
+      host.call('gameArt').then((art) => { if (art && art.rune0) { keepGameArt(art); if (S.page === 'bots' || S.page === 'rebirth') render(); } }).catch(() => {});
+    }
+    return gameArtKept[key] || null;
+  }
+  function keepGameArt(icons) {
+    if (!icons) return;
+    const art = {};
+    Object.keys(icons).forEach((k) => { if (GAME_ART.test(k) && typeof icons[k] === 'string') art[k] = icons[k]; });
+    if (!Object.keys(art).length) return;
+    gameArtKept = art;
+    store.set('game-art', JSON.stringify(art));
+  }
   const alignClass = (a) => (/^(LAW|NEUTRAL|CHAOS)$/i.test(String(a || '')) ? 'align-' + String(a).toLowerCase() : '');
   const alignName = (a) => (a ? String(a).charAt(0) + String(a).slice(1).toLowerCase() : '');
 
@@ -4519,7 +4595,7 @@
       }
       // the Rebirth Planner's equipment and Demon Force steps say where each part and item comes from; the Dungeon Database's
       // drops show the item's entry (a tooltip made before this arrived is cached on its element: redraw)
-      if (S.page === 'geardb' || S.page === 'rebirth' || S.page === 'dungeons') render();
+      if (S.page === 'geardb' || S.page === 'rebirth' || S.page === 'dungeons' || S.page === 'bots') render();
       return d;
     }));
   }
@@ -5009,7 +5085,7 @@
         x.hay = [x.name, x.race, x.align, ...x.traits.concat(x.mt ? x.mt.traits : []).map((t) => sk(t).name), ...x.skills.map(([id]) => sk(id).name),
           ...[x.tarot, x.soul].filter(Boolean).flatMap((e) => [e.name, ...e.lines]), ...x.contract.map((c) => c.zone), x.variantOf || '', ...(x.get || []).map((g) => g.text)].join(' ').toLowerCase();
       });
-      if (S.page === 'ddb' || S.page === 'skills' || S.page === 'rank' || S.page === 'rebirth' || S.page === 'fusion' || S.page === 'dcm' || S.page === 'dcmtrack') render();   // the DCM pages: each demon's alignment   // the Fusion Planner's tree: where demons can be contracted
+      if (S.page === 'ddb' || S.page === 'skills' || S.page === 'rank' || S.page === 'rebirth' || S.page === 'bots' || S.page === 'fusion' || S.page === 'dcm' || S.page === 'dcmtrack') render();   // the DCM pages: each demon's alignment   // the Fusion Planner's tree: where demons can be contracted
     });
     loadDcm();   // a demon's DCM, when there is one, links to the DCM Locator
   }
@@ -8215,7 +8291,7 @@
     fetch('fusion-data.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
       S.fus.eng = d ? fusionEngine(d) : null;
       S.fus.state = d ? 'ready' : 'failed';
-      if (S.page === 'fusion' || S.page === 'ddb' || S.page === 'dplug' || S.page === 'rebirth') render();   // the Demon Database's "Where to get it" and the Rebirth Planner use it too
+      if (S.page === 'fusion' || S.page === 'ddb' || S.page === 'dplug' || S.page === 'rebirth' || S.page === 'bots') render();   // the Demon Database's "Where to get it" and the Rebirth Planner use it too
     });
   }
 
@@ -9131,15 +9207,19 @@
   //    other Mitama parts and the sets (AdjustMitamaStats modes 1 and 2, as calc\digitalize.rs applies them).
   const RBP_STAT_IDX = { 0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 12: 8, 13: 9, 14: 10, 15: 11, 19: 12, 20: 13 };   // CorrectTbl id -> demon-db stats index
   const RBP_PRESETS = [4, 6, 8];
-  function loadRebirth() {
+  /** The planner's tables (rebirth-planner.json) alone: the Demon Planner and the Bots page's rune and Mitama forms. */
+  function loadRebirthData() {
     if (S.rbp.state === 'idle') {
       S.rbp.state = 'loading';
       fetch('rebirth-planner.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
         S.rbp.P = d; S.rbp.state = d ? 'ready' : 'failed';
         if (d) { d.runeOf = new Map(); d.runes.forEach((r, i) => { r.own.forEach((g) => d.runeOf.set(g, i)); r.ranks.forEach((k) => { if (k) d.runeOf.set(k.growth, i); }); }); }
-        if (S.page === 'rebirth') render();
+        if (S.page === 'rebirth' || S.page === 'bots') render();
       });
     }
+  }
+  function loadRebirth() {
+    loadRebirthData();
     loadDemonDb(); loadFusion(); loadDcm();   // the DCM list: which demons a DCM gives (ddbCanOwn)
     loadSkillDb();   // the Skills step: every skill a demon can get
     if (!S.rbp.fxState) {   // what each passive, feature and part does (rbp-effects.json; the app's copy is made with the sealed data)
@@ -9696,12 +9776,14 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
   /** The planner's top line: back to the builds, the build's name, and what can be done with it. */
   function rbpTitleBar() {
     const U = S.rbp, bar = h('div', { class: 'sim-title' });
+    // run the plan with IMAGINATION's rebirth and Mitama bots (the Bots page; the desktop app only)
+    const botBtn = () => (WEB ? null : h('button', { type: 'button', class: 'btn btn-ghost btn-square', 'aria-label': 'Run with IMAGINATION', 'data-tip': 'Run this plan in game with IMAGINATION’s rebirth and Mitama bots', onclick: () => { const D = rbpDemon(); S.bots.build = U.id || null; store.set('bots-build', U.id || ''); botsOpenPlan(U.id ? U.name : '', rbpPlan(), !!(D && D.fused)); } }, icon('bot')));
     function draw() {
       const back = h('button', { type: 'button', class: 'btn btn-ghost sim-back', 'data-tip': 'All your demon builds', onclick: rbpGoHome }, h('span', { class: 'chev' }, icon('chevron')), 'Builds');
       if (!U.id && !U.naming) {
         simFill(bar, back, h('b', { class: 'sim-name-text', text: 'New build' }), h('span', { class: 'card-sub', text: 'not saved' }),
           h('button', { type: 'button', class: 'btn btn-primary', 'data-tip': 'Keep this build: it gets a name, a card and a line under Demon Planner', onclick: () => { U.naming = true; draw(); } }, 'Save build…'),
-          h('button', { type: 'button', class: 'btn btn-ghost btn-square', 'aria-label': 'Share this build', 'data-tip': 'Share: a code another player can import', onclick: () => rbpShare(rbpBuildOf(), '') }, icon('share')));
+          h('button', { type: 'button', class: 'btn btn-ghost btn-square', 'aria-label': 'Share this build', 'data-tip': 'Share: a code another player can import', onclick: () => rbpShare(rbpBuildOf(), '') }, icon('share')), botBtn());
         return;
       }
       if (!U.id) {
@@ -9731,7 +9813,7 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
         U.confirmDel
           ? [h('span', { class: 'card-sub', text: 'Delete this build?' }), h('button', { type: 'button', class: 'btn btn-sm', onclick: () => rbpDelete(U.id) }, 'Delete'),
             h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { U.confirmDel = false; draw(); } }, 'Keep')]
-          : [h('button', { type: 'button', class: 'btn btn-ghost btn-square', 'aria-label': 'Share this build', 'data-tip': 'Share: a code another player can import', onclick: () => rbpShare(rbpBuildOf(), U.name) }, icon('share')),
+          : [h('button', { type: 'button', class: 'btn btn-ghost btn-square', 'aria-label': 'Share this build', 'data-tip': 'Share: a code another player can import', onclick: () => rbpShare(rbpBuildOf(), U.name) }, icon('share')), botBtn(),
             h('button', { type: 'button', class: 'btn btn-ghost btn-square', 'aria-label': 'Duplicate this build', 'data-tip': 'Duplicate: a copy to change freely', onclick: () => rbpDuplicate(rbpBuildOf(), true) }, icon('copy')),
             h('button', { type: 'button', class: 'btn btn-ghost btn-square', 'aria-label': 'Delete this build', 'data-tip': 'Delete this build', onclick: () => { U.confirmDel = true; draw(); } }, icon('trash'))]);
       rbpStatus();
@@ -9868,11 +9950,11 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
   /** The item a rank's choices give under the chosen kind, else the first choice (runestones go to rank 9; incense from 5; soul stones and relics at 8 and 9; the Primordial Runestone always). */
   const rbpItemFor = (items, kind) => (items && items.length ? items.find((it) => rbpItemKind(it[1]) === kind) || items[0] : null);
   /** The rune's glyph (icons.json rune<i>, cut from the game's reunion_icon00.tga), or nothing. */
-  const rbpRuneIcon = (i) => { const src = S.data && S.data.icons && S.data.icons[`rune${i}`]; return src ? h('img', { class: 'rbp-runeicon', src, alt: '', 'aria-hidden': 'true' }) : null; };
+  const rbpRuneIcon = (i) => { const src = gameArt(`rune${i}`); return src ? h('img', { class: 'rbp-runeicon', src, alt: '', 'aria-hidden': 'true' }) : null; };
   /** A Mitama demon's face (icons.json face<k>, the client's 32 x 32 icon of Ara / Nigi / Kusi / Saki Mitama), else its small counter picture, or nothing. */
-  const rbpKindFace = (k) => { const I = (S.data && S.data.icons) || {}; const src = I[`face${k}`] || I[`kind${k}`]; return src ? h('img', { class: 'rbp-kindface', src, alt: '', 'aria-hidden': 'true' }) : null; };
+  const rbpKindFace = (k) => { const src = gameArt(`face${k}`) || gameArt(`kind${k}`); return src ? h('img', { class: 'rbp-kindface', src, alt: '', 'aria-hidden': 'true' }) : null; };
   /** A Mitama kind's picture (icons.json kind<k>, the game's Mitama Enhancement counters), or nothing. */
-  const rbpKindIcon = (k) => { const src = S.data && S.data.icons && S.data.icons[`kind${k}`]; return src ? h('img', { class: 'rbp-kindicon', src, alt: '', 'aria-hidden': 'true' }) : null; };
+  const rbpKindIcon = (k) => { const src = gameArt(`kind${k}`); return src ? h('img', { class: 'rbp-kindicon', src, alt: '', 'aria-hidden': 'true' }) : null; };
   const rbpKindOf = (slotId) => Math.min(3, Math.floor(slotId / 32));
   /** The Mitamas a demon holds on its runes, per kind (Ara, Nigi, Kusi, Saki). */
   const rbpHeldPerKind = (D) => { const c = [0, 0, 0, 0]; (D.slots || []).slice(0, 96).forEach((id) => { if (n0(id)) c[rbpKindOf(n0(id))]++; }); return c; };
@@ -11084,12 +11166,647 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
     return box;
   }
 
-  const RENDER = { tracker: pageTracker, sim: pageSim, overview: pageOverview, bonuses: pageBonuses, gear: pageGear, expertise: pageExpertise, digitalize: pageDigitalize, history: pageHistory, dcm: () => pageDcm(false), dcmtrack: () => pageDcm(true), quests: pageQuests, keys: pageKeys, geardb: pageGearDb, dungeons: pageDungeons, guides: pageGuides, fusion: pageFusion, dplan: pageDigiPlan, rebirth: pageRebirth, ddb: pageDemonDb, dplug: pageDemonPlugins, rank: pageRank, skills: pageSkills, cbplayer: pageCb, cbdemon: pageCb };
+  // ---------- Tools: Bots (IMAGINATION) ----------
+  // IMAGINATION (tcadamson's bot program for IMAGINE) runs its bots in a worker process; BABEL starts that same worker
+  // (crates\imagine-tracker\src\bots.rs): the player installs IMAGINATION, BABEL finds it, lists its bots from its own
+  // catalog (options, help) and follows a run's output. The form is made from the catalog, so a new bot shows up here
+  // by itself. A Demon Planner build can fill the rebirth and Mitama bots (botsFromPlan).
+  const BOT_NAMES = { rebirth: 'Rebirth', tmg: 'TMG', mot: 'Mot', demon_force: 'Demon Force', mitama_socket: 'Mitama slots', mitama_reroll: 'Mitama reroll' };
+  const botName = (id) => BOT_NAMES[id] || id.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  // an option's name, or what its help says it keeps (Demon Force's lbp: "Keep rolls of Limit Break Power % at N or more")
+  const botOptLabel = (name, o) => { const m = /^Keep rolls of (.+?) at N or more/i.exec((o && o.help) || ''); return (m ? m[1] : name.replace(/_/g, ' ')).replace(/^./, (c) => c.toUpperCase()); };
+  // (the host sends the catalog's order as lists: WebView2 sorts an object's keys on the way)
+  const botIds = (I) => (I.order || Object.keys(I.bots || {})).filter((id) => I.bots && I.bots[id]);
+  const botOpts = (bot, spec) => ((S.bots.info && S.bots.info.optionOrder && S.bots.info.optionOrder[bot]) || Object.keys(spec.options || {})).filter((n) => spec.options && spec.options[n]).map((n) => [n, spec.options[n]]);
+  const BOT_ENDED = { finished: 'Finished', stopped: 'Stopped', aborted: 'Stopped by you', notStarted: 'Didn’t start', crashed: 'Crashed' };
+  /** A Demon Planner build as bot options: rebirth (ranks, Mitama fusion, end path) and Mitama slots (one mix per rune). */
+  function botsFromPlan(plan, fused) {
+    const digits = (r) => (r.every((x) => x === r[0]) ? String(r[0]) : r.join(''));
+    // (fused: the build's demon is already Mitama-fused, so the planner has only its ranks after the fusion: plan.post)
+    const rebirth = fused ? { ranks: digits(plan.post), mitama: '', mitama_ranks: '', end_path: plan.postLast + 1 }
+      : plan.fuse ? { ranks: digits(plan.pre), mitama: plan.kind, mitama_ranks: digits(plan.post), end_path: plan.postLast + 1 }
+        : { ranks: digits(plan.pre), mitama: '', mitama_ranks: '', end_path: plan.last + 1 };
+    const mixes = Array.from({ length: 12 }, (_, i) => {
+      const c = (plan.slots[i] && plan.slots[i].counts) || [];
+      const mix = ['A', 'N', 'K', 'S'].map((k, j) => (c[j] ? k + c[j] : '')).join('');
+      return mix || '-';
+    });
+    const out = { rebirth };
+    if ((plan.fuse || fused) && mixes.some((m) => m !== '-')) out.mitama_socket = { plan: mixes.join(' ') };
+    return out;
+  }
+  /** Open the Bots page with a Demon Planner build in it. */
+  function botsOpenPlan(name, plan, fused) {
+    const B = S.bots, from = botsFromPlan(plan, fused);
+    B.fromPlan = { name: name || '', bots: from };
+    B.sel = from.mitama_socket && B.sel === 'mitama_socket' ? 'mitama_socket' : 'rebirth';
+    Object.entries(from).forEach(([bot, o]) => { B.vals[bot] = { ...(B.vals[bot] || {}), ...o }; });
+    store.set('bots-vals', JSON.stringify(B.vals));
+    if (S.page === 'bots') render(); else go('bots');
+  }
+  async function botsLoad(force) {
+    const B = S.bots;
+    if (B.state === 'loading' || (B.state === 'ready' && !force)) return;
+    B.state = 'loading';
+    try { B.info = await host.call('botsInfo'); B.state = 'ready'; } catch (e) { B.info = { problem: e.message, bots: null, program: null }; B.state = 'ready'; }
+    botsPoll();   // a bot may still be running from before (the page was reloaded)
+    if (S.page === 'bots') render();
+  }
+  /** Follow the run: new output lines every 0.7 s while a bot runs, then once more for how it ended. */
+  async function botsPoll() {
+    const B = S.bots;
+    if (B.polling) return;
+    B.polling = true;
+    try {
+      for (;;) {
+        let r;
+        try { r = await host.call('botsPoll', { from: B.next }); } catch (e) { break; }
+        if (!r || !r.seq) break;
+        // another run than the one followed (the page was reloaded): read it from its first line
+        if (B.run && B.run.seq !== r.seq && B.next > 0) { B.lines = []; B.next = 0; B.run = { seq: r.seq }; continue; }
+        B.lines.push(...r.lines); B.next = r.next;
+        if (B.lines.length > 3000) B.lines.splice(0, B.lines.length - 3000);
+        B.run = r;
+        if (B.drawRun) B.drawRun();
+        if (!r.running) break;
+        await new Promise((res) => setTimeout(res, 700));
+      }
+    } finally { B.polling = false; }
+  }
+  /** Split typed options as IMAGINATION's console does: on spaces, keeping "quoted words" together. */
+  const botWords = (t) => (String(t || '').match(/"[^"]*"|'[^']*'|\S+/g) || []).map((w) => w.replace(/^(["'])(.*)\1$/, '$2'));
+  /** The same run typed in IMAGINATION's console (for presets, or to run it there). */
+  function botCommand(bot, spec, vals, check) {
+    const parts = ['run', bot];
+    botOpts(bot, spec).forEach(([name, o]) => {
+      if (o.hidden) return;
+      const flag = '--' + name.replace(/_/g, '-'), v = vals[name];
+      if (name === 'check') { if (check) parts.push(flag); return; }
+      if (o.type === 'bool') { if (v) parts.push(flag); return; }
+      if (v === undefined || v === null || String(v).trim() === '') return;
+      const s = String(v).trim();
+      parts.push(flag, /\s/.test(s) ? `"${s}"` : s);
+    });
+    if (spec.extra && vals.__extra) parts.push(String(vals.__extra).trim());
+    return parts.join(' ');
+  }
+  // ---- the bot forms made of the Demon Planner's pieces (its compact rank rows, its Mitama kind cards and set cards) ----
+  // Each form reads and writes the same IMAGINATION option values as the plain fields (vals), so the command under the
+  // form is always the one the bot gets. A form is used only when the catalog still has the options it fills; any
+  // other option of the bot is drawn as a plain field below it. Data: rebirth-planner.json (S.rbp.P, loadRebirthData).
+  const botDigits = (v) => { const s = String(v === undefined || v === null ? '' : v).trim(); return /^\d$/.test(s) ? Array(12).fill(Number(s)) : /^\d{12}$/.test(s) ? [...s].map(Number) : null; };
+  const botRanksText = (r) => (r.every((x) => !x) ? '' : r.every((x) => x === r[0]) ? String(r[0]) : r.join(''));
+  // IMAGINATION's stat options (mitama_reroll) -> the label the planner data gives the stat
+  const BOT_STATS = { strength: 'STR', magic: 'MAG', vitality: 'VIT', intelligence: 'INT', speed: 'SPD', luck: 'LUCK', max_hp: 'Max HP', max_mp: 'Max MP', close_range: 'CLS-R', long_range: 'LNG-R', spell: 'Spell', support: 'Support' };
+  const BOT_KIND_LETTERS = ['A', 'N', 'K', 'S'];   // IMAGINATION's mix letters, in the planner's kind order (Ara, Nigi, Kusi, Saki)
+  const botMixText = (c) => c.map((n, k) => (n ? BOT_KIND_LETTERS[k] + n : '')).join('');
+  /** "A4N4" -> [4, 4, 0, 0]; null when it isn't a mix. */
+  const botMixOf = (t) => { const s = String(t || '').trim().toUpperCase(); if (!/^([ANKS]\d)+$/.test(s)) return null; const c = [0, 0, 0, 0]; s.match(/[ANKS]\d/g).forEach((p) => { c[BOT_KIND_LETTERS.indexOf(p[0])] += Number(p[1]); }); return c; };
+  /** mitama_socket's plan ("A4N4 - K4S4 ..." one mix per path) -> 12 counts; null when it is something else (a share link). */
+  function botPlanOf(t) {
+    const s = String(t || '').trim();
+    if (!s) return Array.from({ length: 12 }, () => [0, 0, 0, 0]);
+    const parts = s.split(/\s+/);
+    if (parts.length !== 12) return null;
+    const out = parts.map((p) => (p === '-' ? [0, 0, 0, 0] : botMixOf(p)));
+    return out.every(Boolean) ? out : null;
+  }
+  /** The saved build picked for the bots (its demon is the one the forms are for), or null. */
+  const botsBuild = () => { const id = S.bots.build; return id ? rbpBuilds().find((b) => b.id === id) || null : null; };
+  /** Whether a build's demon is already Mitama-fused (as the planner says: then it has only the ranks after its fusion). */
+  const botsBuildFused = (b) => { const s = b ? rbpSummary(b) : null; return !!(s && s.mt && s.mt.fused); };
+  /** Fill the bots with a saved build, and mark it as the one picked. The picked one clicked again: unpicked, the form kept as it is. */
+  function botsOpenBuild(b) {
+    if (S.bots.build === b.id) { S.bots.build = null; store.set('bots-build', ''); render(); return; }
+    S.bots.build = b.id; store.set('bots-build', b.id);
+    botsOpenPlan(b.name, rbpPlanFrom(b.plan), botsBuildFused(b));
+  }
+  /** A saved Demon Planner build as a compact card (the planner's build card without its actions and bars): a click picks it. */
+  function botBuildCard(b, on) {
+    const s = rbpSummary(b);
+    const pic = h('span', { class: 'rbp-build-pic' + (s && s.x ? '' : ' none') }, s && s.x ? ddbImg(b.comp && b.comp.icon ? b.comp.icon : s.x.icon || (S.ddb.data && S.ddb.data.noIcon), 56, 'rbp-build-img') : null);
+    if (s && s.x && s.mt && s.mt.fused) mitamaMark(pic, true);
+    const mt = s && s.mt ? h('span', { class: 'tag rbp-kindtag', style: `--k:var(--mt-${s.mt.kind})` }, rbpKindIcon(s.mt.kind - 1),
+      s.mt.fused ? `${RBP_KINDS[s.mt.kind - 1]} Mitama · rank ${s.mt.rank}` : `Fusing with ${RBP_KINDS[s.mt.kind - 1]}`) : null;
+    return h('button', { type: 'button', class: 'dg-tile sim-build rbp-build bot-build', 'aria-pressed': String(!!on),
+      'data-tip': on ? `${b.name} is in the bots. Click again to unpick it (what is filled in stays)` : `Fill the rebirth and Mitama bots with ${b.name}`, onclick: () => botsOpenBuild(b) },
+      h('span', { class: 'rbp-build-top' }, pic, h('span', { class: 'sim-build-body' },
+        h('span', { class: 'dgt-id' }, h('span', { class: 'sim-build-name', text: b.name }),
+          h('span', { class: 'dgt-line', text: s ? (s.x ? `${s.name} · Lv ${s.level}` : `${s.name} is not in the Demon Database`) : 'Loading the demons…' })),
+        mt ? h('span', { class: 'dgt-tags' }, mt) : null)));
+  }
+  /** The builds to pick from, over the rebirth and Mitama forms. */
+  // (Mitama slots: only the builds whose demon has a Mitama, fused already or with the fusion planned)
+  const botsBuildHasMitama = (b) => botsBuildFused(b) || !!(b.plan && b.plan.fuse);
+  function botsBuildPicker(bot) {
+    const builds = rbpBuilds().filter((b) => bot !== 'mitama_socket' || botsBuildHasMitama(b)), cur = S.bots.build;
+    return h('div', { class: 'bot-builds' },
+      h('span', { class: 'q-key', text: builds.length ? 'Your Demon Planner builds: pick the demon to fill the bots with' : 'Your Demon Planner builds' }),
+      builds.length ? h('div', { class: 'bot-buildgrid' }, builds.map((b) => botBuildCard(b, b.id === cur)))
+        : h('p', { class: 'note', text: bot === 'mitama_socket' && rbpBuilds().length ? 'None of your saved builds has a Mitama yet: plan the Mitama fusion in the Demon Planner, and the build shows up here.' : 'No saved builds yet. Plan a demon in the Demon Planner and save it: it shows up here, to fill the bots with.' }));
+  }
+  /** Quick fill for a set of ranks (the planner's: All to 4 is exactly the 48 points a fusion needs). */
+  const botQuick = (targets, done) => h('div', { class: 'chips' },
+    ...RBP_PRESETS.map((r) => h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(targets.every((t) => t === r)), onclick: () => { for (let i = 0; i < 12; i++) targets[i] = r; done(); } }, `All to ${r}`)),
+    h('button', { type: 'button', class: 'chip-btn', onclick: () => { for (let i = 0; i < 12; i++) targets[i] = 0; done(); } }, 'Clear'));
+  /** The planner's compact rank rows: rune, the 9 pills (outlined: the target), − and +, and "ends here". */
+  function botRankBox(P, title, targets, done, end) {
+    const rows = h('div', { class: 'rbp-ranks' }, P.runes.map((R, i) => {
+      const t = targets[i], set = (v) => { targets[i] = v; done(); };
+      const endBtn = end ? h('button', { type: 'button', role: 'radio', class: 'rbp-endbtn bot-end', 'aria-checked': String(end.value === i + 1),
+        'data-tip': end.value === i + 1 ? `Ends on ${R.name} (click again: no end path)` : `End on ${R.name}: its last rebirth is this rune’s, so the stats follow it`,
+        onclick: () => end.set(end.value === i + 1 ? 0 : i + 1) }, h('i', { class: 'rbp-radio' })) : null;
+      const bonus = rbpBonusAt(R, t);
+      return h('div', { class: 'rbp-rrow rbp-rmini bot-rmini' + (t ? ' up raised' : '') + (end && end.value === i + 1 ? ' end' : ''), 'data-tip': `${R.name}: rank ${t}${bonus ? ' · ' + bonus : ''}` },
+        h('span', { class: 'rbp-rname' }, rbpRuneIcon(i), h('span', { class: 'rbp-rune', text: R.name })), rbpRankBar(0, t, set, R, null), rbpStepper(t, 0, 9, set), endBtn || h('span', { class: 'rbp-endph' }));   // (the radio's height, so both boxes' rows line up)
+    }));
+    return h('div', { class: 'rbp-ranksbox' }, h('div', { class: 'bot-boxhead' }, h('span', { class: 'q-key bot-boxtitle', 'data-tip': title, text: title }), botQuick(targets, done)), rows);
+  }
+  /** rebirth: the ranks before the Mitama fusion, the fusion (the planner's four kind cards), the ranks after it, the end path. */
+  function botsRebirthUI(P, vals, done) {
+    const b = botsBuild(), fusedNow = botsBuildFused(b);   // a build of a demon already fused: only the ranks after its fusion, as in the planner
+    if (fusedNow && vals.mitama) { vals.mitama = ''; vals.mitama_ranks = ''; }
+    const pre = botDigits(vals.ranks) || Array(12).fill(0);
+    const kind = Math.max(0, Math.min(4, n0(vals.mitama)));
+    const fuse = !fusedNow && kind > 0;
+    const post = botDigits(vals.mitama_ranks) || Array(12).fill(0);
+    const write = () => { vals.ranks = botRanksText(pre); if (fuse) vals.mitama_ranks = botRanksText(post); done(); };
+    const endCtl = { value: n0(vals.end_path), set: (v) => { vals.end_path = v ? String(v) : ''; done(); } };
+    const box = h('div', { class: 'bot-rebirth' });
+    const grid = h('div', { class: 'rbp-twobars' });
+    grid.append(botRankBox(P, fusedNow ? 'Ranks (already fused)' : fuse ? 'Before the fusion' : 'Ranks', pre, write, fuse ? null : endCtl));
+    if (fuse) grid.append(botRankBox(P, 'After the fusion', post, write, endCtl));
+    box.append(grid);
+    if (fusedNow) return { el: box, handled: ['ranks', 'mitama', 'mitama_ranks', 'end_path'] };
+    const pts = rbpPoints(pre, -1), mr = Math.min(12, Math.floor((pts - 48) / 4)), ok = pts >= 48;
+    box.append(h('div', { class: 'rbp-points' + (ok ? ' ok' : ''), 'data-tip': 'Rank points toward the Mitama fusion: each rune counts up to 8. 48 allow the fusion; every 4 past it add a Mitama rank, up to 12 at 96' },
+      h('div', { class: 'rbp-points-text' }, h('b', { text: `${pts} / 48` }), h('span', { text: ok ? `rank points · Mitama rank ${mr} at the fusion` : `rank points · ${48 - pts} more for a Mitama fusion` })),
+      h('div', { class: 'rbp-ptsbar' }, h('i', { style: `width:${Math.min(100, pts / 96 * 100)}%` }), h('i', { class: 'mark', style: 'left:50%' }))));
+    // the fusion: the planner's four kind cards; a click picks it (and opens the ranks after it), a click on the picked one: none
+    const kinds = h('div', { class: 'rbp-kinds' }, P.mitama.kinds.map((K) => h('button', { type: 'button', class: 'rbp-kind', style: `--k:var(--mt-${K.type})`, 'aria-pressed': String(fuse && kind === K.type),
+      'data-tip': fuse && kind === K.type ? 'Click again: no Mitama fusion' : `Fuse with ${K.demonName} once the ranks reach 48 points, then rebirth to the ranks after the fusion`,
+      onclick: () => { if (fuse && kind === K.type) { vals.mitama = ''; vals.mitama_ranks = ''; } else { vals.mitama = String(K.type); if (!vals.mitama_ranks) vals.mitama_ranks = '4'; } done(); } },
+      h('span', { class: 'rbp-kind-name' }, rbpKindFace(K.type - 1), h('b', { text: K.name })),
+      h('span', { class: 'src-count', text: `Mitama rank bonus: ${(K.ranks[12] || []).map(([, l]) => l).join(', ')}` }))));
+    box.append(h('div', { class: 'bot-sub' }, h('span', { class: 'q-key', text: 'Mitama fusion between the two (pick one to plan the ranks after it)' }), kinds));
+    if (fuse && !ok) box.append(h('p', { class: 'note rbp-short', text: `The fusion needs 48 rank points; these ranks reach ${pts}.` }));
+    return { el: box, handled: ['ranks', 'mitama', 'mitama_ranks', 'end_path'] };
+  }
+  /** mitama_socket: per rune, the Mitamas of each kind (the planner's steppers) and its four set cards. */
+  function botsSocketUI(P, vals, done) {
+    const counts = botPlanOf(vals.plan);
+    const box = h('div', { class: 'bot-socket' });
+    if (!counts) {
+      box.append(h('div', { class: 'notice' }, icon('info'), h('div', { text: 'The plan is a share link or another text: it is sent as it is. Clear it to plan with the cards.' }),
+        h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { vals.plan = ''; done(); } }, 'Plan with the cards')));
+    }
+    const final = counts || Array.from({ length: 12 }, () => [0, 0, 0, 0]);
+    const perKind = [0, 1, 2, 3].map((k) => final.reduce((s, r) => s + r[k], 0));
+    const write = () => { vals.plan = final.every((r) => r.every((v) => !v)) ? '' : final.map((r) => botMixText(r) || '-').join(' '); done(); };
+    // the four kinds: how many the plan places
+    box.append(h('div', { class: 'rbp-caps' }, RBP_KINDS.map((n, k) => h('div', { class: 'rbp-cap', style: `--k:var(--mt-${k + 1})` },
+      h('div', { class: 'rbp-cap-top' }, h('div', { class: 'rbp-cap-text' }, h('span', { class: 'rbp-cap-name', text: n }), h('b', { text: String(perKind[k]) })), rbpKindFace(k)),
+      h('div', { class: 'rbp-capbar' }, h('i', { style: `width:${Math.min(100, perKind[k] / 24 * 100)}%` }))))));
+    const rows = h('div', { class: 'bot-socket-rows' });
+    P.runes.forEach((R, i) => {
+      const row = final[i], total = row.reduce((a, b) => a + b, 0);
+      const steppers = h('div', { class: 'rbp-ksteps' }, RBP_KINDS.map((n, k) => h('span', { class: 'rbp-kstep', 'data-tip': `${n} Mitamas on ${R.name}` }, rbpKindIcon(k),
+        rbpStepper(row[k], 0, Math.min(8, row[k] + 8 - total), (v) => { row[k] = v; write(); }, { color: `var(--mt-${k + 1})` }))));
+      const sets = h('div', { class: 'rbp-setgrid' }, P.mitama.sets.filter((s) => s.rune === i).map((s) => {
+        const met = s.req.every((q, k) => row[k] >= q), need = s.req.map((q, k) => Math.max(0, q - row[k])), after = total + need.reduce((a, b) => a + b, 0);
+        return h('button', { type: 'button', class: 'rbp-set' + (met ? ' on' : '') + (after > 8 ? ' nofit' : ''), 'aria-pressed': String(met), disabled: met || after > 8 ? true : null,
+          'data-tip': met ? `On: ${rbpBoostText(s.text)}` : after > 8 ? `With it ${R.name} would hold ${after} Mitamas, but a rune holds 8` : `Click to add ${need.map((q, k) => (q ? `${q} ${RBP_KINDS[k]}` : null)).filter(Boolean).join(', ')}`,
+          onclick: () => { s.req.forEach((q, k) => { if (row[k] < q) row[k] = q; }); write(); } },
+          h('span', { class: 'rbp-set-req' }, s.req.map((q, k) => (q ? h('i', { style: `--k:var(--mt-${k + 1})`, class: row[k] >= q ? 'met' : '', text: q }) : null))), h('span', { class: 'rbp-set-text', text: rbpBoostText(s.text) }));
+      }));
+      rows.append(h('div', { class: 'bot-socket-row' + (total ? ' up' : '') },
+        h('div', { class: 'bot-socket-head' }, h('span', { class: 'rbp-rname' }, rbpRuneIcon(i), h('span', { class: 'rbp-rune', 'data-tip': R.text, tabindex: 0, text: R.name })),
+          h('span', { class: 'src-count', 'data-tip': 'A rune holds one Mitama per rank, 8 at most', text: `${total} / 8` }), steppers),
+        sets));
+    });
+    box.append(rows);
+    box.append(h('p', { class: 'note', text: 'The bot only adds what the demon lacks and never removes; a rune needs one rank per Mitama on it.' }));
+    if (!counts) return { el: box, handled: [] };   // a share link: the plain field shows it
+    return { el: box, handled: ['plan'] };
+  }
+  /**
+   * mitama_reroll: the rune as one of the planner's rank rows, whose 8 slots (a rank is a slot, as in the planner's
+   * "After the fusion" rows) are painted with the Mitama kind picked on the four kind cards; then what each kind can
+   * roll and up to two stat targets. The bot gets the counts (--mix K4S4); the order painted is kept beside them (__slots).
+   */
+  function botsRerollUI(P, vals, done, spec) {
+    const B = S.bots, box = h('div', { class: 'bot-reroll' });
+    const path = n0(vals.path);
+    const countOf = (arr) => [0, 1, 2, 3].map((k) => arr.filter((c) => c === BOT_KIND_LETTERS[k]).length);
+    let slots = String(vals.__slots || '').split('').slice(0, 8);
+    const mix0 = botMixOf(vals.mix) || [0, 0, 0, 0];
+    if (countOf(slots).join() !== mix0.join()) slots = mix0.flatMap((n, k) => Array(n).fill(BOT_KIND_LETTERS[k])).slice(0, 8);   // the mix was changed elsewhere (a field, a preset)
+    while (slots.length < 8) slots.push('-');
+    const write = () => { vals.mix = botMixText(countOf(slots)); vals.__slots = slots.join(''); done(); };
+    const brush = B.brush === undefined ? 2 : B.brush;   // the kind a click on a slot places (0-3)
+    const pickRune = (i) => { if (path !== i + 1) { vals.path = String(i + 1); done(); } };
+    // the twelve runes: a click on a row (or its radio) picks the rune; the picked rune's slots take the Mitamas
+    const rows = h('div', { class: 'rbp-ranks bot-reroll-rows' }, P.runes.map((R, i) => {
+      const on = path === i + 1;
+      const pills = h('div', { class: 'rbp-bar bot-slotbar', role: 'group', 'aria-label': `${R.name} slots` }, [...Array(8).keys()].map((j) => {
+        const k = on ? BOT_KIND_LETTERS.indexOf(slots[j]) : -1;
+        const tip = !on ? `Reroll on ${R.name}` : k === brush ? `Slot ${j + 1}: ${RBP_KINDS[k]} · click to empty it` : `Slot ${j + 1}: ${k >= 0 ? RBP_KINDS[k] : 'empty'} · click to place ${RBP_KINDS[brush]}`;
+        return h('button', { type: 'button', class: 'rbp-pill ' + (k >= 0 ? 'plan kind' : 'off'), style: k >= 0 ? `--k:var(--mt-${k + 1})` : null, 'data-tip': tip, 'aria-label': tip,
+          onclick: (ev) => { ev.stopPropagation(); if (!on) { pickRune(i); return; } slots[j] = k === brush ? '-' : BOT_KIND_LETTERS[brush]; write(); } });
+      }));
+      const n = on ? slots.filter((c) => c !== '-').length : 0;
+      return h('div', { class: 'rbp-rrow rbp-rmini bot-rmini bot-pickrow' + (on ? ' up raised' : ''), onclick: () => pickRune(i), 'data-tip': on ? null : `Reroll on ${R.name}` },
+        h('span', { class: 'rbp-rname' }, rbpRuneIcon(i), h('span', { class: 'rbp-rune', text: R.name })), pills,
+        h('span', { class: 'src-count bot-slotn', text: on ? `${n} / 8` : '' }),
+        h('button', { type: 'button', role: 'radio', class: 'rbp-endbtn bot-end', 'aria-checked': String(on), 'aria-label': `Reroll on ${R.name}`, onclick: (ev) => { ev.stopPropagation(); pickRune(i); } }, h('i', { class: 'rbp-radio' })));
+    }));
+    const counts = countOf(slots), total = counts.reduce((a, b) => a + b, 0);
+    // the four kind cards: the one picked is what a click on a slot places
+    const brushes = h('div', { class: 'rbp-kinds bot-brushes', role: 'radiogroup', 'aria-label': 'The Mitama a click on a slot places' }, P.mitama.kinds.map((K, k) =>
+      h('button', { type: 'button', role: 'radio', class: 'rbp-kind', style: `--k:var(--mt-${k + 1})`, 'aria-checked': String(brush === k), 'aria-pressed': String(brush === k),
+        'data-tip': `Click a slot of the rune to place ${K.name} there`, onclick: () => { B.brush = k; render(); } },
+        h('span', { class: 'rbp-kind-name' }, rbpKindFace(k), h('b', { text: K.name }), h('span', { class: 'src-count', text: counts[k] ? `× ${counts[k]}` : '' })),
+        // what a Mitama of this kind can roll in a slot (one of these each)
+        h('span', { class: 'bot-cardpool' }, rbpPoolParts(K).map((p) => h('span', { class: 'rbp-poolchip', text: p }))))));
+    box.append(h('div', { class: 'bot-reroll-top' },
+      h('div', { class: 'rbp-ranksbox' }, h('div', { class: 'bot-boxhead' }, h('span', { class: 'q-key bot-boxtitle', text: path ? `${P.runes[path - 1].name}: its slots` : 'Pick the rune' }),
+        h('div', { class: 'chips' }, h('button', { type: 'button', class: 'chip-btn', disabled: total ? null : true, onclick: () => { for (let j = 0; j < 8; j++) slots[j] = '-'; write(); } }, 'Empty the slots'))), rows),
+      h('div', { class: 'bot-sub' }, h('span', { class: 'q-key', text: 'Mitama to place: pick one, then click the slots' }), brushes,
+        h('p', { class: 'note', text: total ? `${total} of 8 slots: ${botMixText(counts)}` : 'No slots filled: the bot uses the mix the rune holds now.' }))));
+    // the kinds in the mix (each placed Mitama rolls one of its kind's bonuses: listed on its card)
+    const kindsIn = total ? [0, 1, 2, 3].filter((k) => counts[k]) : [0, 1, 2, 3];
+    const rolls = (label) => kindsIn.filter((k) => P.mitama.kinds[k].slots.some((s) => s[2] === label));
+    // the stat targets: the options the catalog has for them
+    const stats = botOpts('mitama_reroll', spec).map(([n]) => n).filter((n) => BOT_STATS[n]);   // (the catalog's order: STR, MAG, VIT ...)
+    const picked = stats.filter((n) => vals[n] !== undefined && vals[n] !== null && String(vals[n]).trim() !== '');
+    const statRow = h('div', { class: 'chips bot-statchips' }, stats.map((n) => {
+      const on = picked.includes(n), who = rolls(BOT_STATS[n]);
+      return h('button', { type: 'button', class: 'chip-btn' + (who.length ? '' : ' bot-cant'), 'aria-pressed': String(on), disabled: !on && picked.length >= 2 ? true : null,
+        'data-tip': who.length ? `${who.map((k) => RBP_KINDS[k]).join(', ')} can roll ${BOT_STATS[n]}` : `No kind in this mix rolls ${BOT_STATS[n]}`,
+        onclick: () => { if (on) vals[n] = ''; else vals[n] = '1'; done(); } }, BOT_STATS[n], ...who.map((k) => h('i', { class: 'bot-kdot', style: `--k:var(--mt-${k + 1})` })));
+    }));
+    box.append(h('div', { class: 'bot-sub' }, h('span', { class: 'q-key', text: 'Reroll until (up to two stats; the coloured dots: the kinds that roll it)' }), statRow));
+    if (picked.length) box.append(h('div', { class: 'bot-targets' }, picked.map((n) => {
+      const o = spec.options[n];
+      const input = h('input', { class: 'input rbp-num', type: 'number', min: o.min !== undefined && o.min !== null ? o.min : 1, max: o.max !== undefined && o.max !== null ? o.max : null, step: 1, value: String(vals[n]),
+        onchange: () => { vals[n] = input.value; done(); } });
+      const who = rolls(BOT_STATS[n]);
+      return h('label', { class: 'bot-target' }, h('b', { text: `${BOT_STATS[n]} +` }), input, h('span', { class: 'note', text: who.length ? 'or more, in total on the rune' : 'none of these kinds rolls it' }));
+    })));
+    return { el: box, handled: ['path', 'mix', ...stats] };
+  }
+  /**
+   * The passives a full Demon Force gauge can roll (rebirth-planner.json force.lot: DevilBoostLotData), by the name
+   * IMAGINATION takes, with the highest value, the family picture of that strength and the fewest items fed that put
+   * one in the pool. A passive's text gives its name: "Strength +5" -> Strength; "10% chance to Null Slash" -> Null
+   * Slash (a %, as IMAGINATION's own "Null All Physical %" shortcut words it); a "※" note is left off; the six stats
+   * together -> All six stats. The other passives of several effects at once have no single name and are left out.
+   * The bot's own shortcuts ("Keep rolls of X at N or more") stand for the passive of the same name, or the one whose
+   * name starts with theirs ("Attack" -> Attack Damage), shown by the game's name.
+   * [{ name, opt (the shortcut's option) or null, slug (--name-with-hyphens), max, pct, group, lot }]
+   */
+  function botsForceEffects(P, spec) {
+    const F = P.force || {};
+    if (!P.__botFx) {
+      const SIX = ['Strength', 'Magic', 'Vitality', 'Intelligence', 'Speed', 'Luck'];
+      const m = new Map(), first = new Map();   // first: the several-effect passives by their first line's name
+      const keep = (map, name, v, pct, group, lot) => {
+        const e = map.get(name) || { name, max: -1, pct, group: 0, lot: Infinity, values: [] };
+        if (v > e.max) { e.max = v; e.group = group; }
+        e.lot = Math.min(e.lot, lot);
+        if (!e.values.includes(v)) { e.values.push(v); e.values.sort((a, b) => a - b); }   // the values a roll can give (5 to 11 each)
+        map.set(name, e);
+      };
+      const plain = (line) => { const r = /^(.+?)\s*\+(\d+(?:\.\d+)?)(%?)$/.exec(line); return r && !/[+,"※:]|\d/.test(r[1]) ? [r[1].trim(), Number(r[2]), r[3] === '%'] : null; };
+      (F.lot || []).forEach(([, lot, group, texts]) => {
+        const t = (texts || []).map((x) => String(x).replace(/\s*※.*$/, '').trim());
+        let r, p;
+        if (t.length === 1 && (r = /^(\d+(?:\.\d+)?)% chance to (.+)$/.exec(t[0]))) keep(m, r[2].trim(), Number(r[1]), true, group, lot);
+        else if (t.length === 1 && (p = plain(t[0]))) keep(m, p[0], p[1], p[2], group, lot);
+        else if (t.length === 6 && (p = t.map((x) => /^(\w+)\s*\+(\d+)$/.exec(x))).every(Boolean) && SIX.every((s, i) => p[i][1] === s) && p.every((q) => q[2] === p[0][2])) keep(m, 'All six stats', Number(p[0][2]), false, group, lot);
+        else if (t.length > 1 && (p = plain(t[0]))) keep(first, p[0], p[1], p[2], group, lot);
+      });
+      P.__botFx = [...m.values()];
+      P.__botFxFirst = first;
+    }
+    const data = P.__botFx.map((e) => ({ ...e, opt: null, slug: e.name.toLowerCase().replace(/\s+/g, '-') }));
+    const out = [];
+    botOpts('demon_force', spec).forEach(([n, o]) => {
+      const m = /^Keep rolls of (.+?) at N or more/i.exec(o.help || '');
+      if (!m) return;
+      const short = m[1].replace(/\s*%$/, '').toLowerCase();
+      const same = data.filter((e) => e.name.toLowerCase() === short), starts = data.filter((e) => e.name.toLowerCase().startsWith(short + ' '));
+      const d = same[0] || (starts.length === 1 ? starts[0] : null);
+      if (d) { d.opt = n; d.slug = n; return; }   // (its highest value stays the data's: what a roll can give)
+      // a passive of several effects whose first is the shortcut's: TA Chance (+ TA Power), Pursuit Chance (+ Pursuit Power)
+      const f = P.__botFxFirst && [...P.__botFxFirst.values()].find((e) => e.name.toLowerCase() === short);
+      if (f) { out.push({ ...f, opt: n, slug: n }); return; }
+      out.push({ name: m[1].replace(/\s*%$/, '').replace(/^./, (c) => c.toUpperCase()), opt: n, slug: n, max: o.max === undefined ? null : o.max, pct: /%$/.test(m[1]), group: 0, lot: Infinity });
+    });
+    return [...data, ...out].sort((a, b) => a.name.localeCompare(b.name));
+  }
+  /**
+   * A Demon Force passive's picture as the client draws it (force.icons, CDevilBoostIconData): its 32 x 32 picture from
+   * devil_force_icon_00 and up to four 16 x 16 marks from devil_force_icon_01, one per quarter. Both sheets are page
+   * pictures (reference\page-icons.tsv: made from the player's game folder). A blank tile when the family has none.
+   */
+  function botForcePic(P, group, small) {
+    const ic = group && P.force && P.force.icons ? P.force.icons[String(group)] : null;
+    const box = h('span', { class: 'bot-fxpic' + (small ? ' sm' : '') + (ic ? ' df' : ' none'), 'aria-hidden': 'true' });
+    if (!ic) {   // no picture of its own (a name typed, a shortcut no gauge passive matches): the game's quest icon, as elsewhere in the app
+      const q = gameArt('quest');
+      if (q) box.append(h('img', { class: 'bot-fxq', src: q, alt: '' })); else box.textContent = '✦';
+      return box;
+    }
+    const [main, ...marks] = ic;
+    const pic = h('span', { class: 'bot-df', style: `background-position:-${(main % 8) * 32}px -${Math.floor(main / 8) * 32}px` });
+    marks.forEach((k, q) => { if (k >= 0) pic.append(h('i', { class: 'bot-dfmark', style: `left:${(q % 2) * 16}px;top:${Math.floor(q / 2) * 16}px;background-position:-${(k % 8) * 16}px -${Math.floor(k / 8) * 16}px` })); });
+    box.append(pic);
+    return box;
+  }
+  // The Demon Force grid's groups, in the order asked (user, 2026-12-06): stats, resistances, null / reflect / drain,
+  // affinity caps, affinity boosts, action boosts (attack, rapid, rush, shot, spin), damage % (Limit Break, Pursuit, TA,
+  // Final Crit). [title, test on the name, the order inside the group (names or element words; the rest after, A to Z)]
+  const BOT_FX_ELEMENTS = ['All Physical', 'All Magic', 'Slash', 'Thrust', 'Blunt', 'Handgun', 'Penetrate', 'Spread', 'Fire', 'Ice', 'Electric', 'Force', 'Expel', 'Death', 'Mystic', 'Nerve', 'Mind', 'Almighty'];
+  const BOT_FX_GROUPS = [
+    ['Stats', (n) => /^(Strength|Magic|Vitality|Intelligence|Speed|Luck|All six stats|Max HP|Max MP|Close-Range|Long-Range|Spell|Support|Physical Defense|Magic Defense)$/i.test(n),
+      ['Strength', 'Magic', 'Vitality', 'Intelligence', 'Speed', 'Luck', 'All six stats', 'Max HP', 'Max MP', 'Close-Range', 'Long-Range', 'Spell', 'Support', 'Physical Defense', 'Magic Defense']],
+    ['Resistances', (n) => / Resist$/i.test(n), BOT_FX_ELEMENTS],
+    ['Null, reflect and drain', (n) => /^(Null|Reflect|Drain) /i.test(n), BOT_FX_ELEMENTS, (n) => ['null', 'reflect', 'drain'].indexOf(n.split(' ')[0].toLowerCase())],
+    ['Affinity caps', (n) => / Affinity Cap$/i.test(n), BOT_FX_ELEMENTS],
+    ['Affinity boosts', (n) => / Affinity$/i.test(n), BOT_FX_ELEMENTS],
+    ['Action boosts', (n) => /^(Attack|Rapid|Rush|Shot|Spin|Counter) damage$/i.test(n), ['Attack', 'Rapid', 'Rush', 'Shot', 'Spin', 'Counter']],
+    ['Damage %', (n) => /^(Limit Break|Pursuit|TA) (Chance|Power)$|^Final Crit$|^(Close-Range|Long-range|Magic) Damage$/i.test(n),
+      ['Limit Break Chance', 'Limit Break Power', 'Pursuit Chance', 'Pursuit Power', 'TA Chance', 'TA Power', 'Final Crit', 'Close-Range Damage', 'Long-range Damage', 'Magic Damage']],
+  ];
+  /** The effects in the grid's groups (and "Other" for any the groups don't name), each group in its own order. */
+  function botsFxGroups(list) {
+    const left = new Set(list), out = [];
+    BOT_FX_GROUPS.forEach(([title, test, order, first]) => {
+      const inG = list.filter((e) => left.has(e) && test(e.name));
+      inG.forEach((e) => left.delete(e));
+      const at = (e) => { const lo = e.name.toLowerCase(); let i = order.findIndex((w) => lo === w.toLowerCase()); if (i < 0) i = order.findIndex((w) => lo.includes(w.toLowerCase())); return i < 0 ? order.length : i; };
+      inG.sort((a, b) => (first ? first(a.name) - first(b.name) : 0) || at(a) - at(b) || a.name.localeCompare(b.name));
+      if (inG.length) out.push([title, inG]);
+    });
+    if (left.size) out.push(['Other', [...left]]);
+    return out;
+  }
+  /**
+   * demon_force: the effects as a grid of picture tiles, like the Digitalize Planner's goals (the item's picture is what
+   * the game shows), with a search over them; a click adds an effect to the list above it, where each has "at least +N"
+   * (0 = any). A shortcut goes in as its option (--lbp 50); any other effect as the game names it, hyphens for spaces,
+   * in the bot's extra words (--spread-resist 30), as typed in IMAGINATION. A name not in the grid can be added as typed.
+   */
+  function botsForceUI(P, vals, done, spec) {
+    const B = S.bots, box = h('div', { class: 'bot-force' });
+    const fx = botsForceEffects(P, spec), bySlug = new Map(fx.map((e) => [e.slug, e]));
+    // what is wanted now: the shortcuts with a value, then the extra words in pairs (--name value)
+    const picked = fx.filter((e) => e.opt && vals[e.opt] !== undefined && vals[e.opt] !== null && String(vals[e.opt]).trim() !== '').map((e) => ({ e, value: String(vals[e.opt]).trim() }));
+    const words = botWords(vals.__extra);
+    for (let i = 0; i < words.length; i++) {
+      if (!/^--./.test(words[i])) continue;
+      const slug = words[i].slice(2).toLowerCase(), value = words[i + 1] !== undefined && !/^--/.test(words[i + 1]) ? words[++i] : '0';
+      const e = bySlug.get(slug) || { name: slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), opt: null, slug, max: null, pct: false, group: 0, typed: true };
+      if (!picked.some((p) => p.e.slug === e.slug)) picked.push({ e, value });
+    }
+    const isPicked = (e) => picked.some((p) => p.e.slug === e.slug);
+    // (apply: the list into the option values; write: that, then the page drawn again)
+    const apply = () => {
+      fx.forEach((e) => { if (e.opt) vals[e.opt] = ''; });
+      picked.forEach((p) => { if (p.e.opt) vals[p.e.opt] = p.value; });
+      vals.__extra = picked.filter((p) => !p.e.opt).map((p) => `--${p.e.slug} ${p.value === '' ? '0' : p.value}`).join(' ');
+    };
+    const write = () => { apply(); done(); };
+    let snapped = false;
+    const toggle = (e) => { const i = picked.findIndex((p) => p.e.slug === e.slug); if (i >= 0) picked.splice(i, 1); else picked.push({ e, value: '0' }); write(); };
+    // the passives kept, as cards: the picture and name, then the values the game rolls for it, to click the least one
+    // to keep ("Any" = 0). Only those values are offered, so nothing above the highest roll can be asked; a typed name
+    // (no values known) gets a number box instead. A value kept from before that it can't roll moves to the next one down.
+    const unit = (e) => (e.pct ? '%' : '');
+    const card = (p) => {
+      const e = p.e, vals = e.values || [];
+      let cur = Number(p.value) || 0;
+      if (vals.length && cur && !vals.includes(cur)) { cur = [...vals].reverse().find((v) => v <= cur) || 0; p.value = String(cur); snapped = true; }
+      else if (!vals.length && e.max > 0 && cur > e.max) { cur = e.max; p.value = String(cur); snapped = true; }
+      const set = (v) => { p.value = String(v); write(); };
+      const pick = vals.length
+        ? h('div', { class: 'bot-keep-vals', role: 'radiogroup', 'aria-label': `${e.name}: keep rolls of at least` },
+          [0, ...vals].map((v) => h('button', { type: 'button', role: 'radio', class: 'bot-keep-v' + (v === cur ? ' on' : v > cur ? ' in' : ''), 'aria-checked': String(v === cur),
+            'data-tip': v ? `Keep ${e.name} rolls of +${v}${unit(e)} or more` : `Keep any ${e.name} roll`, onclick: () => set(v) }, v ? `+${v}${unit(e)}` : 'Any')))
+        : h('label', { class: 'bot-fx-at' }, 'at least +', h('input', { class: 'input rbp-num', type: 'number', min: 0, max: e.max > 0 ? e.max : null, step: 1, value: String(cur),
+          onchange: (ev) => { let v = Math.max(0, Math.round(Number(ev.target.value) || 0)); if (e.max > 0) v = Math.min(v, e.max); set(v); } }), unit(e));
+      return h('div', { class: 'bot-keep' + (e.typed ? ' typed' : '') },
+        h('div', { class: 'bot-keep-head' }, botForcePic(P, e.group),
+          h('span', { class: 'bot-keep-name' }, h('b', { text: e.name }), h('span', { class: 'card-sub', text: e.typed ? 'as typed: not in BABEL’s list' : cur ? `keeps +${cur}${unit(e)} or more` : 'keeps any roll' })),
+          h('button', { type: 'button', class: 'btn btn-ghost btn-square btn-sm', 'aria-label': `Remove ${e.name}`, 'data-tip': 'Take it out of the list', onclick: () => toggle(e) }, icon('x'))),
+        pick);
+    };
+    box.append(h('div', { class: 'bot-sub' }, h('span', { class: 'q-key', text: picked.length ? `Passives to keep (${picked.length}): the bot keeps a roll of these at the value or more, and discards the rest` : 'Passives to keep' }),
+      picked.length ? h('div', { class: 'bot-keeps' }, picked.map(card)) : h('p', { class: 'note', text: 'None yet: click them in the grid above. With none, the bot waits for you to keep or discard each roll.' })));
+    if (snapped) apply();   // a value it can't roll, moved to one it can: the command says the same (kept on the next change)
+    // the grid: every effect as a tile, the search narrows it (drawn again on each key, without redrawing the page)
+    const input = h('input', { class: 'input', type: 'search', value: B.fxQ || '', placeholder: `Search ${fx.length} Demon Force passives, e.g. resist, limit break, luck`, 'aria-label': 'Search the Demon Force effects', spellcheck: 'false' });
+    // the grid: the passives' pictures only, as the game shows them (the name on hover); the search reads the name, the
+    // values and the items fed, and narrows the grid as you type (drawn again on each key, not the page)
+    const grid = h('div', { class: 'bot-fx-icons', role: 'group', 'aria-label': 'Demon Force passives' });
+    const note = h('p', { class: 'note bot-fx-count' });
+    const facts = (e) => [e.max > 0 ? `up to +${e.max}${e.pct ? '%' : ''}` : '', e.lot < Infinity ? `from ${e.lot} items fed` : 'IMAGINATION shortcut'].filter(Boolean).join(' · ');
+    const hay = (e) => `${e.name} ${facts(e)} ${e.lot < Infinity ? e.lot : ''}`.toLowerCase();
+    const drawGrid = () => {
+      const q = input.value.trim().toLowerCase(), ws = q.split(/\s+/).filter(Boolean);
+      const shown = fx.filter((e) => ws.every((w) => hay(e).includes(w)));
+      const typedName = input.value.trim().replace(/\s+/g, ' ');
+      const typed = typedName && !fx.some((e) => e.name.toLowerCase() === typedName.toLowerCase()) ? { name: typedName, opt: null, slug: typedName.toLowerCase().replace(/\s+/g, '-'), max: null, pct: false, group: 0, typed: true } : null;
+      const tile = (e) => {
+        const on = isPicked(e);
+        return h('button', { type: 'button', class: 'bot-fx-icon' + (on ? ' on' : ''), 'aria-pressed': String(on), 'aria-label': e.name,
+          'data-tip': `${e.name}\n${facts(e)}${on ? '\nIn the list: click to take it out' : ''}`, onclick: () => { B.fxQ = input.value; toggle(e); } },
+          botForcePic(P, e.group));
+      };
+      grid.replaceChildren(...[...botsFxGroups(shown).map(([title, list]) => h('div', { class: 'bot-fx-group' },
+        h('span', { class: 'q-key', text: `${title} · ${list.length}` }), h('div', { class: 'bot-fx-groupicons' }, list.map(tile)))), typed && !isPicked(typed) ? h('button', { type: 'button', class: 'btn btn-sm bot-fx-typed', 'data-tip': `Sent as --${typed.slug}, for a passive not in this grid`, onclick: () => { B.fxQ = ''; toggle(typed); } },
+        icon('plus'), `Add “${typed.name}” as typed`) : null].filter(Boolean));
+      if (!shown.length && !typed) grid.append(h('p', { class: 'note', text: 'No passive matches.' }));
+      note.textContent = shown.length === fx.length ? `${fx.length} passives` : `${shown.length} of ${fx.length} passives`;
+    };
+    input.addEventListener('input', () => { B.fxQ = input.value; drawGrid(); });
+    input.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && input.value) { input.value = ''; B.fxQ = ''; drawGrid(); ev.stopPropagation(); } });
+    drawGrid();
+    box.prepend(h('div', { class: 'bot-sub' }, h('div', { class: 'bot-fx-bar' }, h('div', { class: 'search' }, icon('search'), input), note), grid));   // (first: the grid, then the list kept)
+    return { el: box, handled: [...fx.filter((e) => e.opt).map((e) => e.opt), '__extra'] };
+  }
+  // builds: whether the form starts with the Demon Planner builds to pick from
+  const BOT_UI = {
+    rebirth: { needs: ['ranks'], builds: true, make: (P, vals, done) => botsRebirthUI(P, vals, done) },
+    mitama_socket: { needs: ['plan'], builds: true, make: (P, vals, done) => botsSocketUI(P, vals, done) },
+    mitama_reroll: { needs: ['path', 'mix'], builds: false, make: (P, vals, done, spec) => botsRerollUI(P, vals, done, spec) },
+    demon_force: { needs: [], builds: false, make: (P, vals, done, spec) => botsForceUI(P, vals, done, spec) },
+  };
+  // A bot's own item on its chip, when its help names none: Demon Force rolls the Orb of Promise (Loop), the green orb
+  // (item 49002; its picture is made from the game folder like the Item Database's, reference\page-icons.tsv)
+  const BOT_ITEM_PIC = { demon_force: 'gear-db-icons/icon_I409_0002a.png' };
+  /** A bot's picture on its chip: what it works on (the runes, the Mitamas), its item, or the boss its help says it leaves to you. */
+  function botPic(id, spec) {
+    if (id === 'rebirth') return rbpOrbs([0, 5, 11].map((i) => gameArt(`rune${i}`)), 'bot-chippic');
+    if (/^mitama/.test(id)) return rbpOrbs([0, 1, 2, 3].map((k) => gameArt(`kind${k}`)), 'bot-chippic');
+    if (BOT_ITEM_PIC[id]) { const img = h('img', { class: 'bot-chipdemon', src: BOT_ITEM_PIC[id], alt: '', 'aria-hidden': 'true' }); img.onerror = () => img.remove(); return img; }
+    const m = /leaving only the (.+?) fight/i.exec((spec && spec.help) || ''), d = S.ddb.data;
+    const x = m && d ? d.demons.find((q) => q.name.toLowerCase() === m[1].toLowerCase()) : null;
+    return x && x.icon ? h('img', { class: 'bot-chipdemon', src: x.icon, alt: '', 'aria-hidden': 'true' }) : null;
+  }
+  function pageBots() {
+    const B = S.bots, page = h('div', { class: 'page page-bots' });
+    page.append(pageHead('Run IMAGINATION’s bots on your game from here. IMAGINATION is a separate program by tcadamson: BABEL starts its bots and shows what they do.'));
+    botsLoad(false);
+    loadDemonDb(); loadFusion();   // the demons' pictures (the partner, the bosses), and which demon a Mitama-fused one is
+    if (B.state !== 'ready') { page.append(h('p', { class: 'note', text: 'Looking for IMAGINATION…' })); return page; }
+    const I = B.info || {}, bots = I.bots || {}, ids = botIds(I);
+    // where IMAGINATION is
+    const pick = async () => {
+      try { B.info = await host.call('botsPick'); render(); } catch (e) { toast('err', 'That isn’t IMAGINATION', e.message, 6000); }
+    };
+    page.append(h('div', { class: 'qt-status bot-prog' },
+      h('span', { class: 'qt-dot-live' + (I.program && I.bots ? ' on' : '') }),
+      h('div', { class: 'qt-status-text' },
+        h('b', { text: I.program ? 'IMAGINATION' : 'IMAGINATION not found' }),
+        I.program ? h('div', { class: 'note bot-path', text: I.program.path + (I.program.kind === 'source' ? ' (run from its source, with its .venv)' : '') }) : null,
+        I.problem ? h('div', { class: 'note', text: I.problem }) : null,
+        !I.program ? h('div', { class: 'note' }, 'Get it from ', h('a', { href: 'https://github.com/tcadamson/IMAGINATION/releases/latest', target: '_blank', rel: 'noopener', text: 'its releases page' }), ', extract the zip and start it once (it downloads the bots).') : null),
+      h('button', { type: 'button', class: 'btn btn-sm', onclick: pick, 'data-tip': 'Pick IMAGINATION.exe (or main.py in a source checkout)' }, I.program ? 'Change…' : 'Find IMAGINATION…'),
+      h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => botsLoad(true), 'data-tip': 'Look again (after starting or updating IMAGINATION)' }, 'Look again')));
+    if (!ids.length) return page;
+    if (!B.sel || !bots[B.sel]) B.sel = ids[0];
+    const bot = B.sel, spec = bots[bot], vals = (B.vals[bot] = B.vals[bot] || {});
+    const keep = () => { store.set('bots-vals', JSON.stringify(B.vals)); };
+    // a Demon Planner build sent here
+    if (B.fromPlan && !B.fromPlan.name) {
+      const fp = B.fromPlan;
+      page.append(h('div', { class: 'notice bot-from' }, icon('horns'),
+        h('div', null, h('b', { text: 'From your unsaved Demon Planner build' }), ': ',
+          Object.keys(fp.bots).filter((b) => bots[b]).map((b, i) => [i ? ' and ' : '', h('button', { type: 'button', class: 'link-btn', onclick: () => { B.sel = b; store.set('bots-sel', b); render(); }, text: botName(b) })]),
+          ' are filled in. Press Check first to see what the bot would do.'),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-square btn-sm', 'aria-label': 'Close', onclick: () => { B.fromPlan = null; render(); } }, icon('x'))));
+    }
+    // the bots
+    page.append(h('div', { class: 'chips bot-chips', role: 'group', 'aria-label': 'Bots' }, ids.map((id) =>
+      h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(id === bot), 'data-tip': (bots[id].help || '').split('\n')[0],
+        onclick: () => { B.sel = id; store.set('bots-sel', id); render(); } }, botPic(id, bots[id]), botName(id)))));
+    // the game window it runs on (the partner shown is the active character's, as BABEL last read it)
+    const clients = (S.state.clients || []).filter((c) => c.character);
+    if (!clients.some((c) => c.pid === B.client)) B.client = clients.length ? clients[0].pid : null;
+    // the form: the Demon Planner's pieces where this bot has a form made of them (BOT_UI), plain fields for the rest
+    const card = h('section', { class: 'card bot-card' });
+    const helpParts = (spec.help || '').split(/\n\s*\n/);
+    card.append(h('div', { class: 'bot-head' }, h('div', { class: 'card-title', text: botName(bot) }), ...helpParts.map((p, i) => h('p', { class: 'bot-help' + (i ? '' : ' first'), text: p }))));
+    const cmdEl = h('code', { class: 'bot-cmd' });
+    const drawCmd = () => { cmdEl.textContent = botCommand(bot, spec, vals, false); };
+    const ui = BOT_UI[bot] && BOT_UI[bot].needs.every((n) => spec.options && spec.options[n]) ? BOT_UI[bot] : null;
+    if (ui) loadRebirthData();
+    let handled = new Set();
+    if (ui && S.rbp.P) {
+      // the saved Demon Planner builds as cards: the one picked is the demon the form is for
+      if (ui.builds) card.append(botsBuildPicker(bot));
+      const made = ui.make(S.rbp.P, vals, () => { keep(); render(); }, spec);
+      card.append(made.el);
+      handled = new Set(made.handled);
+    } else if (ui && S.rbp.state !== 'failed') card.append(h('p', { class: 'note', text: 'Loading the rune and Mitama tables…' }));
+    const fields = h('div', { class: 'bot-fields' });
+    botOpts(bot, spec).forEach(([name, o]) => {
+      if (o.hidden || name === 'check' || handled.has(name)) return;
+      const required = !('default' in o) && o.type !== 'bool';
+      const help = o.help ? h('span', { class: 'field-help', text: o.help }) : null;
+      if (o.type === 'bool') {
+        const sw = h('input', { type: 'checkbox', class: 'switch', checked: !!vals[name], onchange: () => { vals[name] = sw.checked; keep(); drawCmd(); } });
+        fields.append(h('label', { class: 'switch-row bot-switch' }, h('span', { class: 'bot-sw-text' }, h('b', { text: botOptLabel(name, o) }), help), sw));
+        return;
+      }
+      const num = o.type === 'int' || o.type === 'float';
+      const has = (v) => v !== undefined && v !== null;
+      const range = num && (has(o.min) || has(o.max)) ? [o.min, o.max] : null;
+      const input = h('input', { class: 'input', type: num ? 'number' : 'text', value: vals[name] === undefined || vals[name] === null ? '' : String(vals[name]), spellcheck: 'false',
+        min: num && o.min !== undefined && o.min !== null ? o.min : null, max: num && o.max !== undefined && o.max !== null ? o.max : null, step: o.type === 'int' ? 1 : null,
+        placeholder: required ? 'needed' : o.default !== null && o.default !== undefined ? `${o.default} if empty` : 'empty: not used',
+        oninput: () => { vals[name] = input.value; keep(); drawCmd(); } });
+      fields.append(h('label', { class: 'field bot-field' },
+        h('span', { class: 'field-label' }, botOptLabel(name, o), required ? null : h('span', { class: 'field-opt', text: ' · optional' }),
+          range ? h('span', { class: 'field-opt', text: ' · ' + (has(range[0]) && has(range[1]) ? `${range[0]}–${range[1]}` : has(range[0]) ? `${range[0]} or more` : `up to ${range[1]}`) }) : null),
+        input, help));
+    });
+    if (spec.extra && !handled.has('__extra')) {
+      const input = h('input', { class: 'input', type: 'text', value: vals.__extra || '', spellcheck: 'false', placeholder: 'e.g. --luck 0 --spread-resist 30',
+        oninput: () => { vals.__extra = input.value; keep(); drawCmd(); } });
+      fields.append(h('label', { class: 'field bot-field bot-wide' }, h('span', { class: 'field-label' }, 'More options', h('span', { class: 'field-opt', text: ' · optional' })),
+        input, h('span', { class: 'field-help', text: 'Any other option this bot takes, typed as in IMAGINATION (see the text above).' })));
+    }
+    if (fields.childElementCount) card.append(fields);
+    // where it runs
+    const where = clients.length > 1
+      ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Game window' }, clients.map((c) => h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(c.pid === B.client),
+        onclick: () => { B.client = c.pid; render(); } }, c.character)))
+      : h('span', { class: 'card-sub', text: clients.length ? `On ${clients[0].character}’s game` : 'No character is logged in. Start IMAGINE and log in.' });
+    const running = !!(B.run && B.run.running);
+    const start = async (check) => {
+      if (B.busy) return;
+      const options = {};
+      Object.entries(spec.options || {}).forEach(([name, o]) => { if (name === 'check') options.check = !!check; else if (vals[name] !== undefined) options[name] = vals[name]; });
+      B.busy = true; render();
+      try {
+        const r = await host.call('botsStart', { bot, client: B.client, options, extra: spec.extra ? botWords(vals.__extra) : [] });
+        B.lines = []; B.next = 0; B.run = { seq: r.seq, bot, running: true, lines: [], seconds: 0 };
+        if (!check && r.focused === false) toast('info', 'Click into the game', 'The bot waits while the game isn’t the active window.', 6000);
+        botsPoll();
+      } catch (e) { toast('err', 'The bot didn’t start', e.message, 7000); }
+      finally { B.busy = false; render(); }
+    };
+    const hasCheck = !!(spec.options && spec.options.check);
+    const runBtns = [hasCheck ? h('button', { type: 'button', class: 'btn', disabled: running || B.busy || !B.client, onclick: () => start(true), 'data-tip': 'Show what the run would do, what it costs and what would stop it, without running it' }, 'Check') : null,
+      h('button', { type: 'button', class: 'btn btn-primary', disabled: running || B.busy || !B.client, onclick: () => start(false), 'data-tip': 'Start the bot. BABEL brings the game to the front: the bot waits while the game isn’t the active window.' }, icon('bot'), 'Start')].filter(Boolean);
+    card.append(h('div', { class: 'bot-actions' }, where, h('span', { class: 'bot-grow' }), runBtns));
+    const copyCmd = h('button', { type: 'button', class: 'btn btn-ghost btn-square btn-sm', 'aria-label': 'Copy the command', 'data-tip': 'Copy: the same run typed in IMAGINATION, for a preset', onclick: async () => { if (await copyText(cmdEl.textContent)) toast('ok', 'Copied', cmdEl.textContent, 2500); } }, icon('copy'));
+    card.append(h('div', { class: 'bot-cmd-row' }, h('span', { class: 'card-sub', text: 'In IMAGINATION:' }), cmdEl, copyCmd));
+    drawCmd();
+    page.append(card);
+    // the run
+    const runBox = h('section', { class: 'card bot-run' });
+    const log = h('div', { class: 'bot-log', role: 'log', 'aria-live': 'polite' });
+    const drawRun = () => {
+      const r = B.run;
+      if (!r) { runBox.replaceChildren(h('p', { class: 'note', text: 'What the bot does shows here once it runs.' })); return; }
+      const mins = Math.floor((r.seconds || 0) / 60), secs = String((r.seconds || 0) % 60).padStart(2, '0');
+      const who = (S.state.clients || []).find((c) => c.pid === r.client);
+      const head = h('div', { class: 'bot-run-head' },
+        h('span', { class: 'qt-dot-live' + (r.running ? ' on' : '') }),
+        h('b', { text: r.running ? (r.stopping ? `Stopping ${botName(r.bot)}…` : `${botName(r.bot)} is running`) : `${botName(r.bot)}: ${BOT_ENDED[r.ended] || 'ended'}` }),
+        h('span', { class: 'card-sub', text: [who && who.character, `${mins}:${secs}`].filter(Boolean).join(' · ') }),
+        h('span', { class: 'bot-grow' }),
+        h('label', { class: 'bot-debug' }, h('input', { type: 'checkbox', checked: B.debug, onchange: (ev) => { B.debug = ev.target.checked; drawRun(); } }), 'Details'),
+        r.running ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => host.call('botsFocus', { client: r.client }) }, 'Go to the game') : null,
+        r.running ? h('button', { type: 'button', class: 'btn btn-sm btn-primary', disabled: !!r.stopping, onclick: async () => { await host.call('botsStop'); botsPoll(); } }, r.stopping ? 'Stopping…' : 'Stop') : null);
+      const near = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+      log.replaceChildren(...B.lines.filter((l) => B.debug || l.kind === 'print' || (l.level || 20) >= 20).map((l) =>
+        h('div', { class: 'bot-line' + ((l.level || 0) >= 40 ? ' err' : (l.level || 0) >= 30 ? ' warn' : (l.level || 20) < 20 ? ' dbg' : '') + (l.kind === 'babel' ? ' babel' : ''), text: l.text })));
+      if (!log.childElementCount) log.append(h('div', { class: 'bot-line dbg', text: r.running ? 'Starting…' : 'Nothing was printed.' }));
+      const done = !r.running && r.ended && r.ended !== 'finished' && r.ended !== 'aborted' && r.error
+        ? h('div', { class: 'notice notice-warn' }, icon('alert'), h('div', { text: r.error })) : null;
+      runBox.replaceChildren(...[head, done, log].filter(Boolean));
+      const busy = !!r.running || B.busy || !B.client;
+      runBtns.forEach((b) => { b.disabled = busy; });
+      if (near) log.scrollTop = log.scrollHeight;
+    };
+    B.drawRun = () => { if (S.page === 'bots' && runBox.isConnected) drawRun(); };
+    drawRun();
+    page.append(runBox);
+    page.append(h('p', { class: 'note', text: 'The bot moves and clicks in the game for you, like it does when started from IMAGINATION. It waits while the game isn’t the active window; Stop asks it to stop as Ctrl+C would. Closing BABEL stops it too.' }));
+    return page;
+  }
+
+  const RENDER = { tracker: pageTracker, sim: pageSim, overview: pageOverview, bonuses: pageBonuses, gear: pageGear, expertise: pageExpertise, digitalize: pageDigitalize, history: pageHistory, dcm: () => pageDcm(false), dcmtrack: () => pageDcm(true), quests: pageQuests, keys: pageKeys, geardb: pageGearDb, dungeons: pageDungeons, guides: pageGuides, fusion: pageFusion, dplan: pageDigiPlan, rebirth: pageRebirth, ddb: pageDemonDb, dplug: pageDemonPlugins, rank: pageRank, skills: pageSkills, cbplayer: pageCb, cbdemon: pageCb, bots: pageBots };
   // On the website: the character pages, and the tools that need the reader or the game, point to the desktop app.
-  const DESKTOP_TOOLS = new Set(['tracker', 'sim', 'dcmtrack']);
+  const DESKTOP_TOOLS = new Set(['tracker', 'sim', 'dcmtrack', 'bots']);
   function needsBabel() {
     const name = pageName(S.page);
-    const what = isTool(S.page) ? (S.page === 'tracker' ? 'follows your quests in the running game' : 'works out your builds with BABEL’s own calculation')
+    const what = isTool(S.page) ? (S.page === 'tracker' ? 'follows your quests in the running game' : S.page === 'bots' ? 'runs IMAGINATION’s bots on your game' : 'works out your builds with BABEL’s own calculation')
       : 'shows your own character, read from the running game';
     // the Quest Tracker has no demo to show, so it gets the same banner the character pages have, on its own
     if (S.page === 'tracker') return h('div', { class: 'web-demo-wrap' }, h('div', { class: 'web-demo' },
@@ -11163,6 +11880,7 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
     const d = await host.call('load');
     S.data = { snapshots: d.snapshots || [], gear: d.gear || [], expertise: d.expertise || [], bonuses: d.bonuses || [], ranks: d.ranks || null, digitalize: d.digitalize || null, icons: d.icons || {}, unlocks: d.unlocks || [], summoned: d.summoned || null };
     S.meta = d.meta || {};
+    keepGameArt(S.data.icons);
     if (!S.data.digitalize) S.mode = 'normal';   // no demon saved: there is nothing to be digitalized with (the choice itself is kept)
     Object.assign(S.xp, { state: 'idle', loadSeq: S.xp.loadSeq + 1 });   // the Expertise planner too (its plan is kept)
     S.sim.state = 'idle';   // the Build Planner starts again from what was just loaded (the build being tried is kept)
@@ -11179,9 +11897,11 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
   async function scanClients(opts) {
     if (S.scanning) return;
     S.scanning = true; renderChrome(); drawChooser();
+    const who = () => JSON.stringify((S.state.clients || []).map((c) => [c.pid, c.character]));
+    const before = who();
     try { S.state = await host.call('clients', { keepKnown: !!(opts && opts.keepKnown === true) }); S.lastScan = Date.now(); checkBuild(); }
     catch (e) { /* the indicator keeps its last answer */ }
-    finally { S.scanning = false; renderChrome(); drawChooser(); }
+    finally { S.scanning = false; renderChrome(); drawChooser(); if (S.page === 'bots' && who() !== before) render(); }   // the Bots page lists the game windows
   }
   async function selectCharacter(name) {
     if (name === S.state.active && S.meta.character === name) return;
@@ -12610,7 +13330,7 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
       icon(ic), h('span', { class: 'char-text' }, h('span', { class: 'char-name', text: name })), h('span', { class: 'char-line fb-opt-note' }));
     s.menu = h('div', { class: 'menu fb-menu', id, popover: 'auto', 'aria-label': 'Page or tool',
       ontoggle: (ev) => { if (ev.newState === 'open') fbOpenMenu(s); } },
-      h('div', { class: 'char-list' }, h('div', { class: 'list-head', text: 'Pages' }), ...PAGES.map(opt), h('div', { class: 'list-head', text: 'Tools (beta)' }), ...TOOLS.map(opt)));
+      h('div', { class: 'char-list' }, h('div', { class: 'list-head', text: 'Pages' }), ...PAGES.map(opt), h('div', { class: 'list-head', text: 'Tools' }), ...TOOLS.map(opt)));
     const rm = h('button', { type: 'button', class: 'btn btn-ghost btn-square', 'aria-label': 'Remove this page or tool', 'data-tip': 'Remove',
       onclick: () => { fb.sections = fb.sections.filter((x) => x !== s); fbDrawSections(); $('#fb-add').focus(); } }, icon('trash'));
     return h('div', { class: 'fb-section' }, h('div', { class: 'fb-section-head' }, s.btn, rm), ta, s.menu);

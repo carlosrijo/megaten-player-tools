@@ -462,7 +462,24 @@ fn force_json(data: &GameData, item_name: &dyn Fn(i32) -> Result<String>) -> Res
             slots.insert(r[0].trim().to_string(), json!(n));
         }
     }
-    Ok(json!({ "max": MAX, "items": items, "slots": slots, "random": random }))
+    // the benefit gauge's pool (DevilBoostLotData): the passives a full gauge can roll, each with the number of items
+    // fed (`lot`: 10, 30, 60 ... 6000) from which it is in the pool, its family (DevilBoostExtraData groupID: the same
+    // effect at other strengths) and its text: [stack id, lot, group, [texts]]
+    let group: IndexMap<i32, i32> = extra.iter().map(|r| (int(&r[0]), int(r.get(2).map_or("", String::as_str)))).collect();
+    let mut lot: Vec<Value> = Vec::new();
+    for r in rows("devil-boost-lot.tsv")? {
+        let (n, stack) = (int(&r[0]), int(r.get(1).map_or("", String::as_str)));
+        lot.push(json!([stack, n, group.get(&stack).copied().unwrap_or(0), texts_of(stack)?]));
+    }
+    // each family's picture as the client draws it (CDevilBoostIconData, id = the family): a 32 x 32 picture from
+    // Interface\tga\devil_force_icon_00.tga (8 per row) and up to four 16 x 16 marks from devil_force_icon_01.tga (8 per
+    // row; -1 = none), one per quarter: group -> [main, mark 1, mark 2, mark 3, mark 4]
+    let mut icons: IndexMap<String, Value> = IndexMap::new();
+    for r in rows("devil-boost-icons.tsv")? {
+        let v: Vec<i32> = (1..6).map(|i| int(r.get(i).map_or("-1", String::as_str))).collect();
+        icons.insert(r[0].trim().to_string(), json!(v));
+    }
+    Ok(json!({ "max": MAX, "items": items, "slots": slots, "random": random, "lot": lot, "icons": icons }))
 }
 
 /// Each Demon Force item's effect as the client words it: item id -> the texts of its DevilBoostData extra's tokusei

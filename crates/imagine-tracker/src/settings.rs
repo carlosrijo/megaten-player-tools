@@ -41,6 +41,9 @@ pub struct AppSettings {
     /// also offer pre-releases (test versions)
     #[serde(rename = "UpdatePre")]
     pub update_pre: bool,
+    /// where IMAGINATION is, as picked on the Bots page (its exe, or main.py in a checkout); None: looked for (bots.rs)
+    #[serde(rename = "Imagination")]
+    pub imagination: Option<String>,
     /// Set for capture and tour runs: nothing they do is written to the settings file.
     #[serde(skip)]
     pub read_only: bool,
@@ -57,6 +60,7 @@ impl Default for AppSettings {
             maximized: false,
             update_check: true,
             update_pre: false,
+            imagination: None,
             read_only: false,
         }
     }

@@ -22,7 +22,7 @@ use crate::options::AppOptions;
 use crate::settings::AppSettings;
 use crate::site::DATA_HOST;
 use crate::ui::Ui;
-use crate::{dialogs, support, tour, update, winutil};
+use crate::{bots, dialogs, support, tour, update, winutil};
 
 /// Everything that changes while the app runs.
 struct State {
@@ -67,6 +67,8 @@ pub struct MainForm {
     dcm_at: Mutex<Option<(u32, imagine::game::demon_reader::OwnAt, std::time::Instant)>>,
     /// new versions from the releases page (update.rs)
     updater: update::Updater,
+    /// IMAGINATION's bots, run from the Bots page (bots.rs)
+    pub bots: bots::Bots,
 }
 
 impl MainForm {
@@ -107,6 +109,7 @@ impl MainForm {
             dcm_at: Mutex::new(None),
             log_level: level_name,
             updater: update::Updater::new(scripted),
+            bots: bots::Bots::default(),
         })
     }
 
@@ -860,6 +863,30 @@ impl MainForm {
                 Ok(Value::Object(icons).to_string())
             }
 
+            // The game's rune and Mitama pictures and its quest icon (icons.json rune0-11, kind0-3, face0-3, quest: the same for every character), from
+            // the first character whose page data has them: for a character with no snapshot yet (the Demon Planner, the
+            // Bots page). {} when none has them. Only reads.
+            "gameArt" => {
+                let entries = self.st().chars.all.clone();
+                let mut dirs: Vec<PathBuf> = self.active_entry().map(|e| self.char_dir(&e)).into_iter().collect();
+                dirs.push(self.data_dir.clone());
+                dirs.extend(entries.iter().map(|e| self.char_dir(e)));
+                let art = |k: &str| {
+                    let n = |p: &str| k.strip_prefix(p).is_some_and(|d| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()));
+                    n("rune") || n("kind") || n("face") || k == "quest"
+                };
+                for d in dirs {
+                    let Ok(text) = std::fs::read_to_string(d.join("dash").join("icons.json")) else { continue };
+                    let Ok(Value::Object(m)) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else { continue };
+                    if m.get("rune0").and_then(Value::as_str).is_none() {
+                        continue;
+                    }
+                    let picked: serde_json::Map<String, Value> = m.into_iter().filter(|(k, v)| art(k) && v.is_string()).collect();
+                    return Ok(Value::Object(picked).to_string());
+                }
+                Ok("{}".to_string())
+            }
+
             "theme" => {
                 self.ui.apply_chrome(jsonx::truthy(args.get("dark")));
                 Ok("true".to_string())
@@ -976,6 +1003,45 @@ impl MainForm {
                     self.page_log.record(args);
                 }
                 Ok("true".to_string())
+            }
+
+            // ---- IMAGINATION's bots (bots.rs): the program and its bots, start, follow, stop ----
+            "botsInfo" => {
+                let picked = self.st().set.imagination.clone();
+                Ok(self.bots.info(picked.as_deref()).to_string())
+            }
+            "botsPick" => {
+                let picked = self.st().set.imagination.clone();
+                let start_dir = picked.as_deref().map(Path::new).and_then(Path::parent).filter(|p| p.is_dir()).map(Path::to_path_buf)
+                    .or_else(|| std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join("Downloads")));
+                let owner = winutil::hwnd_of(self.hwnd.load(Ordering::Relaxed));
+                if let Some(p) = dialogs::open_imagination(owner, start_dir.as_deref()) {
+                    if bots::program_at(&p).is_none() {
+                        return Err(user_error("That isn't IMAGINATION: pick IMAGINATION.exe (or main.py in a checkout that has its .venv)."));
+                    }
+                    let mut s = self.st();
+                    s.set.imagination = Some(p.to_string_lossy().into_owned());
+                    s.set.save();
+                }
+                let picked = self.st().set.imagination.clone();
+                Ok(self.bots.info(picked.as_deref()).to_string())
+            }
+            "botsStart" => {
+                if self.no_writes() {
+                    return Err(user_error("Not starting a bot during a capture run."));
+                }
+                let bot = jsonx::str(args.get("bot")).unwrap_or_default();
+                let client = args.get("client").and_then(Value::as_u64).and_then(|c| u32::try_from(c).ok())
+                    .ok_or_else(|| user_error("Pick the game window to run the bot in."))?;
+                let picked = self.st().set.imagination.clone();
+                let empty = Value::Null;
+                Ok(self.bots.start(picked.as_deref(), &bot, client, args.get("options").unwrap_or(&empty), args.get("extra").unwrap_or(&empty))?.to_string())
+            }
+            "botsPoll" => Ok(self.bots.poll(args.get("from").and_then(Value::as_u64).unwrap_or(0) as usize).to_string()),
+            "botsStop" => Ok(self.bots.stop().to_string()),
+            "botsFocus" => {
+                let client = args.get("client").and_then(Value::as_u64).and_then(|c| u32::try_from(c).ok()).unwrap_or(0);
+                Ok(json!(client != 0 && bots::focus_client(client)).to_string())
             }
 
             // test builds only: a panic on a page-command thread, to look at the crash report
@@ -1219,7 +1285,7 @@ fn log_command(cmd: &str, ms: u128, r: &std::thread::Result<Result<String>>) {
     if name == "log" {
         return;
     }
-    let quiet = matches!(name.as_str(), "status" | "summonedDemon" | "questProgress" | "dcmProgress" | "updateStatus");
+    let quiet = matches!(name.as_str(), "status" | "summonedDemon" | "questProgress" | "dcmProgress" | "updateStatus" | "botsPoll");
     match r {
         Ok(Ok(_)) => log::write(if quiet { Level::Debug } else { Level::Info }, &format!("command {name}: ok ({ms} ms)")),
         Ok(Err(e)) if imagine::error::is_user_error(e) => log::write(Level::Info, &format!("command {name}: user error: {e} ({ms} ms)")),

@@ -10,6 +10,7 @@
 #![windows_subsystem = "windows"]
 
 mod backend;
+mod bots;
 mod character_picture;
 mod dialogs;
 mod gallery;
@@ -48,6 +49,13 @@ const MIN_WIDTH: i32 = 760;
 const MIN_HEIGHT: i32 = 520;
 
 fn main() {
+    // the Bots page's Stop: this exe started again only to send Ctrl+C to a bot's console (bots.rs), nothing else
+    {
+        let mut a = std::env::args().skip(1);
+        if a.next().as_deref() == Some(bots::CTRL_C_FLAG) {
+            std::process::exit(bots::send_ctrl_c(a.next().as_ref()));
+        }
+    }
     about::init(about::BuildInfo {
         program: TITLE.to_string(),
         version: env!("IMAGINE_BUILD_VERSION").to_string(),
@@ -344,6 +352,8 @@ fn main() {
                 if let Some(w) = web.take() {
                     w.close();
                 }
+                // a bot started from the Bots page stops with the app (bots.rs)
+                app.bots.shutdown();
                 // an update put a new exe in place: start it now the window is gone (it waits for this process to end)
                 update::restart_if_updated();
             }

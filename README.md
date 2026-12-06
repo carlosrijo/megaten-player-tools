@@ -243,7 +243,7 @@ Working on the app's page:
 
 ### Tools: Demon Ranking
 
-Under **Tools** in the left bar, before the DCM Locator. The Demon Database's demons in one table with their STR, MAG,
+Under **Databases → Demons → Ranking** in the left bar. The Demon Database's demons in one table with their STR, MAG,
 VIT, INT, SPD, LUCK, Max HP, Max MP, CLS-R, LNG-R, Spell, Support and Critical (P.Def and M.Def are left out); click a
 column heading to rank by it (again for the other way), click a demon to open it in the Demon Database. Compare them each
 at their base level, all at level 1 (the server's formula at level 1, below where any demon starts, so they compare on
@@ -257,7 +257,7 @@ grow with level, and a critical roll adds Luck to it.
 
 ### Tools: DCM Locator and DCM Tracker
 
-Under **Tools → DCM** in the left bar: **Locator** and **Tracker**. The Locator lists every DCM (Demon Compendium Memory) and where the game data says it comes from:
+In the left bar: **Databases → DCMs** (the Locator) and **In game → DCM Tracker**. The Locator lists every DCM (Demon Compendium Memory) and where the game data says it comes from:
 shops with prices, enemies with drop rates and zones, chests, event or NPC rewards, NPC exchanges with what they cost,
 random boxes, and presents from the demon itself. Search by demon, enemy, zone or shop; the chips filter by kind of source. It works without a snapshot.
 Each row shows the demon's own icon from your game client when the client has one.
@@ -277,7 +277,7 @@ They appear first, marked "IMAGINE note".
 
 ### Tools: Key Items
 
-Under **Tools** in the left bar. Lists the game's key items (the 282 it shows; its hidden progress flags are left out):
+Under **Databases → Key Items** in the left bar. Lists the game's key items (the 282 it shows; its hidden progress flags are left out):
 which ones your character has, what each one does and how to get it. The game names most key items only in Japanese:
 each shows its English name, from the game's own English text where there is one, else BABEL's translation, greyed
 out and marked "translated" like the other pages' translations, with the Japanese name greyed under it. Chips filter by kind (modes and access such as WILDCAT and
@@ -290,7 +290,7 @@ may have changed some; NewMoon's own key items are marked NewMoon and described 
 
 ### Tools: Quest Database
 
-Under **Tools** in the left bar, next to the other databases. Lists every quest (680; 665 without the inactive ones)
+Under **Databases → Quests** in the left bar. Lists every quest (680; 665 without the inactive ones)
 and, when opened, what to do step by step: who to talk to and where (zone and map grid position), which dialogue
 choices to pick, what you need, what you get and give, and the kill or collect counts. For each question the answer to
 pick is shown with the other answers that work as well and the ones that do not move the quest on, worded as the game
@@ -323,7 +323,7 @@ The quest names, objective text and counts are the game's own. The steps come fr
 
 ### Tools: Quest Tracker
 
-Under **Tools** in the left bar. With the game running and the character logged in, it follows your own quests (read
+Under **In game → Quest Tracker** in the left bar. With the game running and the character logged in, it follows your own quests (read
 from the game every few seconds while the page is open; only read, never changed): one card for each quest in
 progress, those with something to do in the zone you are in first (marked "here" and opened). A card shows the step
 you are on (as a row of steps), and opened: the objective, your kill counts as bars (7/10), and everything about the
@@ -341,9 +341,41 @@ compact line each; click a quest to open or close it. An open quest shows the st
 to go, the answers to pick, what comes first, and your kill counts. It updates every few seconds from the game, also
 while BABEL's own window is minimised, and never touches the game (IMAGINE has to run in a window or borderless:
 nothing can be shown over exclusive full screen).
+### Tools: Bots
+
+Under **In game → Bots** in the left bar, in the desktop app. Runs the bots of [IMAGINATION](https://github.com/tcadamson/IMAGINATION),
+tcadamson's bot program for IMAGINE (rebirths, Mitama slots and rerolls, Demon Force rolls, TMG and Mot runs), from
+BABEL instead of its console. IMAGINATION is a separate program: get it from its releases page, extract it and start
+it once (it downloads its bots and keeps them up to date). BABEL looks for it on the Desktop, in Downloads and in
+Documents; anywhere else, click **Find IMAGINATION…** and pick IMAGINATION.exe once.
+
+Pick a bot (the chips; the list and every option come from IMAGINATION itself, so new bots show up by themselves), fill
+in its options, pick the game window when more than one character is in game, and press **Check** to see what the run
+would do and cost, or **Start**.
+
+The rebirth and Mitama bots are filled in with the Demon Planner's own pieces instead of text boxes: **Rebirth** has the
+rune rows with their rank pills (quick fill, the end rune, the 48 rank points a fusion needs) and the four Mitama kind
+cards, which add a second set of rows for the ranks after the fusion; **Mitama slots** has each rune's kind counters
+and its four set cards (a click adds what the set needs); **Mitama reroll** has the rune, the mix as kind counters, what
+each kind can roll, and up to two stat targets marked with the kinds that roll them. Over the Rebirth and Mitama slots
+forms are your saved **Demon Planner builds** as small cards (the demon's picture, name and Mitama): a click fills both
+bots with that build. **Demon Force** shows every passive the Demon Force gauge can roll as a picture tile, drawn as
+the game draws it (from your game folder), with its highest value and how many items fed put it in the pool; search
+them, and add the ones to keep to the list, each with "at least" a value (0 = any); a name not in the grid can be added
+as typed, as in IMAGINATION. The line under the form is always the exact IMAGINATION command.
+
+Then press **Check** to see what the run
+would do and cost, or **Start**. BABEL brings the game to the front (a bot waits while the game is not the active
+window) and shows what the bot prints as it runs; **Stop** asks it to stop as Ctrl+C would, and closing BABEL stops it
+too. The line under the form is the same run typed in IMAGINATION, to copy into one of its presets.
+
+From the **Demon Planner**, the bot button in a build's top line fills the rebirth bot (ranks per rune, Mitama fusion
+and the ranks after it, the end path) and the Mitama slots bot (the Mitamas planned on each rune) with that build.
+The bots move and click in the game for you: they are IMAGINATION's, not BABEL's.
+
 ### Tools: Item Database
 
-Under **Tools** in the left bar. Every item in the game (17,520, plus 158 key items), filtered by kind: gear,
+Under **Databases → Items** in the left bar. Every item in the game (17,520, plus 158 key items), filtered by kind: gear,
 consumables, materials, vouchers and boxes, tarot and soul crystals, demon equipment, appearance items, key items and
 the rest. A second row of chips narrows a kind down: the slot for gear, the game's own item class for everything else
 (Weapon Mod Tool, Demon Voucher, Junk...). The **Filters** button opens more chips, each with its count: who can use
@@ -378,7 +410,7 @@ them the list shows empty boxes.
 
 ### Tools: Fusion Planner
 
-Under **Tools** in the left bar. Two views:
+Under **Planners → Fusion** in the left bar. Two views:
 
 - **Fuse demons**: pick two demons (or three for a tri-fusion) and see what they make, with why: the races, the
   fusion level worked out from their levels, elemental rank up or down, special fusions and the plugin they need. Each
@@ -424,7 +456,7 @@ have changed); its trees are not checked in game yet.
 
 ### Tools: Digitalize Planner
 
-Under **Tools** in the left bar. Pick what you want from Digitalize and it works out which races to raise, to which
+Under **Planners → Digitalize** in the left bar. Pick what you want from Digitalize and it works out which races to raise, to which
 Digitalization Level, in what order, and how many Digitalize points (DP) that takes:
 
 - **Your goals**: the boosts you are after: the always-on passives the levels teach, for you or for your demon
@@ -461,7 +493,7 @@ NewMoon may have changed. Not checked in game yet. The page data is `app\ui\digi
 
 ### Tools: Rebirth Planner
 
-Under **Tools** in the left bar. Plan a demon's rebirths and its Mitama before you spend anything:
+Under **Planners → Demon** in the left bar. Plan a demon's rebirths and its Mitama before you spend anything:
 
 - **The demon**: any demon from the Demon Database that the game can Mitama-fuse and that you can get some way (a
   contract, a fusion, a DCM, an exchange or a gift; fresh: no ranks), or one of your own demons from **Import demon**
@@ -549,7 +581,7 @@ them. Not checked in game yet. Demon Force and familiarity are left out. The pag
 made by `imagine-reader rebirthplanner` from the reference tables.
 ### Tools: Dungeon Database
 
-Under **Tools** in the left bar. Every dungeon (175; each difficulty such as Bronze, Silver and Gold on its own), field and other place with enemies, and the enemies in it that
+Under **Databases → Dungeons** in the left bar. Every dungeon (175; each difficulty such as Bronze, Silver and Gold on its own), field and other place with enemies, and the enemies in it that
 can't be contracted (4,003 kinds): the ones you can't talk to at all, and the ones that talk but never join. Click a
 place for its enemies (picture, race, level, Max HP, boss mark, the floor when the floors have names, and what each is
 weak to and nulls, reflects or absorbs, so you can read them without opening anything), and an
@@ -584,7 +616,7 @@ game.
 
 ### Tools: Dungeon Guides
 
-Under **Tools** in the left bar. The dungeons that aren't just "go in and kill everything" (122 of the Dungeon
+Under **Databases → Dungeons → Guides** in the left bar. The dungeons that aren't just "go in and kill everything" (122 of the Dungeon
 Database's 175): a hidden, extra or True boss you only get by doing something, demons that must be summoned at the
 right moment, objects to click, choices, random rolls, timers and score runs. Click a dungeon for each outcome it can
 end in (for example "Yamata no Orochi is the final boss") and the numbered steps to get it: what to do, **Where**, what
@@ -600,7 +632,7 @@ marked **inferred** were worked out from how the script fits together rather tha
 
 ### Tools: Demon Database
 
-Under **Tools** in the left bar. Every demon you can own (the compendium's 359 and 592 variants such as Open-minded Ishtar) with its picture, race, base level and
+Under **Databases → Demons** in the left bar. Every demon you can own (the compendium's 359 and 592 variants such as Open-minded Ishtar) with its picture, race, base level and
 alignment. Click a demon and its details open on **Where to get it**: the places it can be contracted with their
 levels, its DCM (with a button to the DCM Locator), whether it can be fused (how many two-demon recipes, tri-fusions and
 special fusions make it, the cheapest recipe, and a button that opens it in the Fusion Planner's tree with every way to make it), each
@@ -635,7 +667,7 @@ Exchange, Defeat a boss, Field object, Automatic, Not known); sort by demon leve
 
 ### Tools: Skill Database
 
-Under **Tools** in the left bar. Every skill in the game, separated by action type: Attack, Spin, Rush, Shot, Rapid,
+Under **Databases → Skills** in the left bar. Every skill in the game, separated by action type: Attack, Spin, Rush, Shot, Rapid,
 Guard, Counter, Dodge, Talk, Threaten, Provoke and Curative (the game's own names and order, from its Help), then
 Passive and Switch skills, which have no action type. Each row has the skill's picture, element, cost (MP, HP,
 bullets or items), cast time, cooldown, modifier and stiffness (the two numbers the game's description ends with) and who can get it. Pick a type at the top to
@@ -657,7 +689,7 @@ Destruction magic (Agi, Zio...) is a Shot skill in the game data; healing, suppo
 
 ### Tools: Build Planner
 
-Under **Tools** in the left bar. Try other gear and expertise ranks and watch your stats change, without touching the
+Under **Planners → Character** in the left bar. Try other gear and expertise ranks and watch your stats change, without touching the
 game or your saved data. It starts from your character as last read (take a snapshot first).
 
 - **Gear**: open a slot to change any part of the piece, numbered as in the game's fusion window: Slot 1 (the piece it
@@ -684,7 +716,7 @@ game or your saved data. It starts from your character as last read (take a snap
 - **Builds**: the Build Planner opens on your builds: a "New build" card and one card per saved build (its name, how many
   changes from what you wear, the pieces changed and the biggest differences). In a new build, "Save build…" gives
   it a name; from then on it keeps every change you make to it. A build can be renamed (click its name), duplicated
-  and deleted. Saved builds are also listed under **Build Planner** in the left bar; the small arrow there folds the list.
+  and deleted. Saved builds are also listed under **Planners → Character** in the left bar; the small arrow there folds the list.
   A build is a whole plan: when your gear changes, it is compared with your new gear. Each card names its base.
   On the left of a card are the build's pieces as pictures, one box per slot; a piece that differs from what the base
   character wears has a purple ring. Hovering a picture shows the piece's tooltip, with the picture of what each
