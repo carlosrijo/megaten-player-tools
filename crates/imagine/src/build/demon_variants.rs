@@ -95,6 +95,28 @@ pub struct Evidence {
     pub item_drops: HashMap<i32, Vec<Place>>,
     /// item -> NPC exchanges that hand it out
     pub item_barters: HashMap<i32, Vec<Barter>>,
+    /// item -> NewMoon COMP shops that sell it: (shop name, price as the shop window shows it)
+    pub item_shops: HashMap<i32, Vec<(String, i64)>>,
+}
+
+/// NewMoon's COMP shop stock (reference\comp-shop.tsv: shop id, shop name, item, item name, price), read from the game:
+/// neither the client tables nor the server data we have say what a COMP shop sells (the public datastore's are not
+/// NewMoon's).
+pub fn add_comp_shop(ev: &mut Evidence, lines: &[String]) {
+    for line in lines {
+        let p: Vec<&str> = line.split('\t').collect();
+        if line.starts_with('#') || p.len() < 5 {
+            continue;
+        }
+        let (shop, item, price) = (p[1].trim().to_string(), int(p[2]), p[4].trim().parse::<i64>().unwrap_or(0));
+        if item <= 0 || shop.is_empty() {
+            continue;
+        }
+        let v = ev.item_shops.entry(item).or_default();
+        if !v.iter().any(|(s, _)| *s == shop) {
+            v.push((shop, price));
+        }
+    }
 }
 
 fn int(s: &str) -> i32 {
@@ -386,6 +408,10 @@ pub fn how_to_get(aliases: &[i32], names: &HashMap<i32, String>, ev: &Evidence, 
             let at = say_places(&b.places, zone_name);
             from.push(if at.is_empty() { format!("NPC exchange for {}", b.cost) } else { format!("NPC exchange for {}: {at}", b.cost) });
         }
+        for (shop, price) in ev.item_shops.get(&item).into_iter().flatten() {
+            let cost = if *price > 0 { format!(" for {}", fmt::n0(*price as f64)) } else { String::new() };
+            from.push(format!("COMP shop ({shop}){cost}: NewMoon only"));
+        }
         let rewarded = ev.item_rewards.get(&item).map(|p| say_places(p, zone_name)).unwrap_or_default();
         if ev.item_rewards.contains_key(&item) {
             from.push(if rewarded.is_empty() { "Reward from an event or NPC".to_string() } else { format!("Reward from an event or NPC: {rewarded}") });
@@ -479,6 +505,10 @@ mod tests {
         assert_eq!(lines[0]["text"], "Use Summon PG: Open-Minded (♂)");
         assert!(lines[0]["note"].is_null());
         assert_eq!(lines[0]["from"].as_array().unwrap().len(), 0);
+        // a NewMoon COMP shop that sells it (reference\comp-shop.tsv) is a source too, marked NewMoon only
+        add_comp_shop(&mut ev, &["# comment".to_string(), "7005\tSummon PG\t21932\tSummon PG: Open-Minded (♂)\t1000000".to_string()]);
+        let lines = how_to_get(&[4855], &names, &ev, &HashMap::new());
+        assert_eq!(lines[0]["from"][0], "COMP shop (Summon PG) for 1,000,000: NewMoon only");
     }
 
     #[test]

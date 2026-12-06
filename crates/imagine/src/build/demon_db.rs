@@ -265,13 +265,15 @@ pub fn build(data: &GameData, decoded: &Path, store: &Path, client_dir: Option<&
     };
 
     // ---- how the game hands out demon types that are not compendium bases (exchange items, special fusions, gifts) ----
-    let evidence = demon_variants::gather(
+    let mut evidence = demon_variants::gather(
         decoded,
         store,
         // the client's item names, with BABEL's English where they are only Japanese ("Demon Ema [Unicorn] (Electric)")
         &crate::data::game_data::items_game_lines_en()?,
         &reference("fusion-plugins.tsv").and_then(|f| f.lines()).unwrap_or_default(),
     )?;
+    // NewMoon's COMP shop (read in game: no table we have says what it sells)
+    demon_variants::add_comp_shop(&mut evidence, &reference("comp-shop.tsv").and_then(|f| f.lines()).unwrap_or_default());
     console::write_line(&format!(
         "{} exchange items hand out {} demon types, {} special fusion results, {} event gifts ({} ms)",
         evidence.exchange.len(),

@@ -8466,7 +8466,8 @@
 
   /**
    * The easiest way to make every demon from scratch ("Fusion tree"). A demon you can simply go and get is a start: one
-   * a spawn lets you contract all year, or one a Summon PG gives when an NPC trades that PG outside events (demon-db.json:
+   * a spawn lets you contract all year, or one a Summon PG gives when an NPC trades that PG outside events or NewMoon's
+   * COMP shop sells it (demon-db.json:
    * `contract`, `get`). Everything else is fused from those, and the planner keeps, per demon, the way whose starts are
    * the easiest: every start has a price (below), a fusion adds 1, a plugin a little more, and the lowest total wins.
    * Levels are free: a demon can be raised to any level with Magical Golden Apples, so a pair works when SOME levels at or
@@ -8492,11 +8493,14 @@
       // a contract: the open world before a dungeon, a low level before a high one, any moon before a moon phase, and
       // the plain demon before a version of it (Accomplished, Deformed, Inexperienced ...: its own, rarer spawn)
       x.contract.forEach((c) => { if (!c.season || o.events) take({ kind: 'contract', cost: (c.field ? 1 : 1.5) + c.min / 200 + (c.moon ? 0.25 : 0) + (x.variant ? 0.4 : 0) + (c.season ? 1 : 0), place: c, places: x.contract }); });
-      // a Summon PG (or voucher) an NPC trades: all year unless the line names an event
+      // a Summon PG (or voucher) an NPC trades: all year unless the line names an event; one NewMoon's COMP shop sells
+      // is easier still (bought from the COMP anywhere, no trip to an NPC)
       (x.get || []).filter((g) => g.kind === 'Exchange item' && g.from && g.from.length).forEach((g) => {
+        const shop = g.from.filter((f) => /^COMP shop/.test(f));
         const npc = g.from.filter((f) => /^NPC exchange/.test(f) && !isEvent(f));
+        if (shop.length && o.pg !== false) take({ kind: 'pg', cost: 1.2, text: g.text, from: shop, note: g.note || null });
         if (npc.length && o.pg !== false) take({ kind: 'pg', cost: 1.5, text: g.text, from: npc, note: g.note || null });
-        else if (o.events) take({ kind: 'pg', cost: 2.5, text: g.text, from: g.from, note: g.note || null, event: true });
+        else if (!shop.length && o.events) take({ kind: 'pg', cost: 2.5, text: g.text, from: g.from, note: g.note || null, event: true });
       });
       return best;
     }
@@ -8867,7 +8871,7 @@
         h('span', { class: 'q-key', text: 'Start from' }),
         h('div', { class: 'chips', role: 'group', 'aria-label': 'Demons the tree may start from' },
           h('span', { class: 'chip-btn ft-fixed', 'data-tip': 'Demons a spawn lets you contract all year: always used', text: 'Contracts' }),
-          chip(V.pg, 'Summon PG demons', 'Demons a Summon PG gives, when an NPC trades that PG outside events', () => { V.pg = !V.pg; store.set('fus-tree-pg', V.pg ? '1' : '0'); draw(); }),
+          chip(V.pg, 'Summon PG demons', 'Demons a Summon PG gives, when an NPC trades that PG outside events or the COMP shop sells it (NewMoon only)', () => { V.pg = !V.pg; store.set('fus-tree-pg', V.pg ? '1' : '0'); draw(); }),
           chip(V.events, 'Event demons', 'Demons only an event gives: seasonal spawns, and PGs from event rewards or event exchanges', () => { V.events = !V.events; store.set('fus-tree-events', V.events ? '1' : '0'); draw(); }))));
       const done = () => {
         box.replaceChildren(...kids);
@@ -9106,7 +9110,7 @@
           node.w.sp && node.w.sp.plugin ? h('span', { class: 'tag tag-warn', text: (E.F.plugins[String(node.w.sp.plugin)] || {}).name || 'Plugin' }) : null)))));
       // 3. what to get first, and the plugins
       if (gatherCard) kids.push(gatherCard);
-      kids.push(h('p', { class: 'note', text: 'How the tree chooses: a demon you can contract in the open world is the easiest start, then one in a dungeon, a Summon PG an NPC trades, and a rarer version of a demon (Accomplished, Deformed, Inexperienced …); low levels before high ones. Fewer fusions win, and a plugin counts against a special fusion. Levels are free: it assumes you raise demons with Magical Golden Apples, and shows the lowest levels that work. A contracted or fused demon is taken at its base level. Normal tri-fusions are not used (two demons can make every race); special fusions of three are. Contract places and PG trades are the public server data, which NewMoon may have changed.' }));
+      kids.push(h('p', { class: 'note', text: 'How the tree chooses: a demon you can contract in the open world is the easiest start, then a Summon PG the COMP shop sells (NewMoon only), one in a dungeon, a Summon PG an NPC trades, and a rarer version of a demon (Accomplished, Deformed, Inexperienced …); low levels before high ones. Fewer fusions win, and a plugin counts against a special fusion. Levels are free: it assumes you raise demons with Magical Golden Apples, and shows the lowest levels that work. A contracted or fused demon is taken at its base level. Normal tri-fusions are not used (two demons can make every race); special fusions of three are. Contract places and PG trades are the public server data, which NewMoon may have changed; the COMP shop’s PGs were read in NewMoon’s game.' }));
       done();
     };
     draw();

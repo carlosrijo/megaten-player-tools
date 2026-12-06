@@ -386,7 +386,7 @@ Under **Tools** in the left bar. Two views:
 - **Fusion tree**: pick the demon you want and get the whole way to it from scratch, as a pyramid: the demon on top,
   what it is fused from under it, down to demons you can simply go and get.
   - **What it starts from**: demons you can contract all year, and demons a **Summon PG** gives when an NPC trades that
-    PG outside events (switch that off with its chip). **Event demons** (seasonal spawns, PGs from event rewards) are off
+    PG outside events or the COMP shop sells it (NewMoon only: the Inexperienced PGs) (switch that off with its chip). **Event demons** (seasonal spawns, PGs from event rewards) are off
     until you switch them on.
   - **Easiest first**: at every step it takes the demons that are easiest to get: the open world before a dungeon, a
     plain demon before a rarer version of it (Accomplished, Deformed, Inexperienced ...), low levels before high ones,
@@ -606,7 +606,8 @@ levels, its DCM (with a button to the DCM Locator), whether it can be fused (how
 special fusions make it, the cheapest recipe, and a button that opens it in the Fusion Planner's tree with every way to make it), each
 special fusion with the plugin it needs, each plugin once with where to get it (quest, exchange; a quest has a button
 that opens it in the Quest Guide), and, for a variant,
-the exchange item (a "Summon PG" or a voucher) that gives it with where the item comes from, or its event gift; where the
+the exchange item (a "Summon PG" or a voucher) that gives it with where the item comes from (an NPC exchange, a reward,
+a drop, or NewMoon's COMP shop), or its event gift; where the
 data does not say, the page says so. Every list of ways says that any one of them is enough. Below that: its stats at any level from its base level to 99 (a fresh demon: no Demon Force, rebirth
 or Mitama), its affinities (resistance in %, weaknesses in red, natural null / reflect / drain chances), its features and its
 Mitama features (what it gains, or swaps, when Mitama-fused),
