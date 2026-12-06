@@ -1,0 +1,40 @@
+# NewMoon COMP shop: what a shop sells, read from the game (not in the client or server tables we have).
+# Read 2026-12-06 on Rokujuu and Rubito (memmap; see LIVE-DATA.md "COMP shop"): Summon PG shop (7005), 3 tabs
+# Inex.PG (Law / Neutral / Chaos), 8 + 15 + 13 items, as the game window showed. Price as the window shows it.
+# shop	shopName	item	name	price
+7005	Summon PG	775	Summon PG: Exorcism (Eggplant)	1000000
+7005	Summon PG	12750	Summon PG: Inex. Artemis	1000000
+7005	Summon PG	47507	Summon PG: Inex. Bai Hu	1000000
+7005	Summon PG	47525	Summon PG: Inex. Cerberus	1000000
+7005	Summon PG	47521	Summon PG: Inex. Cu Chulainn	1000000
+7005	Summon PG	12683	Summon PG: Inex. Decarabia	1000000
+7005	Summon PG	47520	Summon PG: Inex. Dominion	1000000
+7005	Summon PG	12975	Summon PG: Inex. Fenrir	1000000
+7005	Summon PG	12434	Summon PG: Inex. Flauros	1000000
+7005	Summon PG	12678	Summon PG: Inex. Ganga	1000000
+7005	Summon PG	12681	Summon PG: Inex. Hathor	1000000
+7005	Summon PG	47522	Summon PG: Inex. Jikokuten	1000000
+7005	Summon PG	12753	Summon PG: Inex. Kali	1000000
+7005	Summon PG	12627	Summon PG: Inex. Kikuri-Hi~	1000000
+7005	Summon PG	12971	Summon PG: Inex. King Frost	1000000
+7005	Summon PG	21467	Summon PG: Inex. Matador	1000000
+7005	Summon PG	47523	Summon PG: Inex. Mithra	1000000
+7005	Summon PG	12682	Summon PG: Inex. Mothman	1000000
+7005	Summon PG	12749	Summon PG: Inex. Nue	1000000
+7005	Summon PG	791	Summon PG: Inex. Okuninushi	1000000
+7005	Summon PG	47509	Summon PG: Inex. Qing Long	1000000
+7005	Summon PG	47527	Summon PG: Inex. Queen Mab	1000000
+7005	Summon PG	12625	Summon PG: Inex. Sarasvati	1000000
+7005	Summon PG	12751	Summon PG: Inex. Sati	1000000
+7005	Summon PG	12626	Summon PG: Inex. Setanta	1000000
+7005	Summon PG	790	Summon PG: Inex. Shiisa	1000000
+7005	Summon PG	12685	Summon PG: Inex. Succubus	1000000
+7005	Summon PG	21976	Summon PG: Inex. Tam Lin	1000000
+7005	Summon PG	47524	Summon PG: Inex. Tao Tie	1000000
+7005	Summon PG	12752	Summon PG: Inex. Tao Wu	1000000
+7005	Summon PG	47526	Summon PG: Inex. Taraka	1000000
+7005	Summon PG	789	Summon PG: Inex. Thoth	1000000
+7005	Summon PG	47508	Summon PG: Inex. Xuan Wu	1000000
+7005	Summon PG	21389	Summon PG: Inex. Yaksa	1000000
+7005	Summon PG	12686	Summon PG: Inex. Yaksini	1000000
+7005	Summon PG	12919	Summon PG: Inex. Zhu Que	1000000
