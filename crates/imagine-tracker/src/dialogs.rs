@@ -56,25 +56,34 @@ pub fn open_image(owner: HWND, title: &str) -> Option<PathBuf> {
 }
 
 /// Pick IMAGINATION: its IMAGINATION.exe, or main.py in a source checkout (the Bots page, bots.rs).
-pub fn open_imagination(owner: HWND, initial_dir: Option<&Path>) -> Option<PathBuf> {
+/// Ok(None) when the person cancelled; Err when Windows couldn't show the dialog (said on the page, not swallowed:
+/// a dialog that silently fails looks like a button that does nothing).
+pub fn open_imagination(owner: HWND, initial_dir: Option<&Path>) -> windows::core::Result<Option<PathBuf>> {
     let _com = ComScope::new();
     unsafe {
-        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
-        let base: IFileDialog = windows::core::Interface::cast(&dialog).ok()?;
-        let name = HSTRING::from("IMAGINATION (IMAGINATION.exe, main.py)");
-        let spec = HSTRING::from("IMAGINATION.exe;main.py");
-        let filters = [COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: PCWSTR(spec.as_ptr()) }];
-        base.SetFileTypes(&filters).ok()?;
-        base.SetTitle(&HSTRING::from("Where is IMAGINATION?")).ok()?;
-        let opts = base.GetOptions().ok()?;
-        base.SetOptions(opts | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST).ok()?;
+        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+        let base: IFileDialog = windows::core::Interface::cast(&dialog)?;
+        let (n1, s1) = (HSTRING::from("IMAGINATION (IMAGINATION.exe, main.py)"), HSTRING::from("IMAGINATION*.exe;main.py"));
+        let (n2, s2) = (HSTRING::from("Programs (*.exe)"), HSTRING::from("*.exe"));
+        let filters = [
+            COMDLG_FILTERSPEC { pszName: PCWSTR(n1.as_ptr()), pszSpec: PCWSTR(s1.as_ptr()) },
+            COMDLG_FILTERSPEC { pszName: PCWSTR(n2.as_ptr()), pszSpec: PCWSTR(s2.as_ptr()) },
+        ];
+        base.SetFileTypes(&filters)?;
+        base.SetTitle(&HSTRING::from("Where is IMAGINATION?"))?;
+        let opts = base.GetOptions()?;
+        base.SetOptions(opts | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST)?;
         if let Some(dir) = initial_dir {
             if let Some(item) = folder_item(dir) {
                 let _ = base.SetFolder(&item);
             }
         }
-        base.Show(Some(owner)).ok()?;
-        result_path(&base)
+        // a window owned by the app's window stays in front of it
+        if let Err(e) = base.Show(Some(owner)) {
+            // HRESULT_FROM_WIN32(ERROR_CANCELLED): the person closed it
+            return if e.code().0 as u32 == 0x8007_04C7 { Ok(None) } else { Err(e) };
+        }
+        Ok(result_path(&base))
     }
 }
 

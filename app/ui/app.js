@@ -521,10 +521,13 @@
         if (cmd === 'log') return true;   // the page's error reports: nothing to write them to here
         // The Bots page: a stand-in IMAGINATION (?bots=none: not found) with a few bots, and a pretend run that prints
         // a line a second (the real ones come from IMAGINATION's worker, bots.rs)
-        if (cmd === 'botsInfo' || cmd === 'botsPick') {
-          if (Q.get('bots') === 'none') return { program: null, bots: null, problem: 'BABEL didn’t find IMAGINATION. Pick IMAGINATION.exe (from the folder you extracted IMAGINATION.zip into).' };
+        // ?bots=pickfail: Windows' file picker doesn't open (the page offers the paste box)
+        if (cmd === 'botsPick' && Q.get('bots') === 'pickfail') { await wait(200); throw Object.assign(new Error('Windows didn’t open the file picker (stand-in error). Paste where IMAGINATION.exe is in the box under it instead.'), { kind: 'user' }); }
+        if (cmd === 'botsSetPath' && !/imagination/i.test(String(args && args.path))) throw Object.assign(new Error(`IMAGINATION isn’t there (${args && args.path}): pick IMAGINATION.exe, from the folder you extracted IMAGINATION.zip into.`), { kind: 'user' });
+        if (cmd === 'botsInfo' || cmd === 'botsPick' || cmd === 'botsSetPath') {
+          if (cmd !== 'botsSetPath' && /none|pickfail/.test(Q.get('bots') || '')) return { program: null, bots: null, problem: 'BABEL didn’t find IMAGINATION. Start it, then press Look again, or pick IMAGINATION.exe (in the folder you extracted IMAGINATION.zip into).' };
           const o = (type, help, extra) => ({ type, help, ...extra });
-          return { program: { path: 'C:\\Users\\Player\\Downloads\\IMAGINATION\\IMAGINATION.exe', kind: 'exe', picked: false }, problem: null, bots: {
+          return { program: { path: cmd === 'botsSetPath' ? String(args.path) : 'C:\\Users\\Player\\Downloads\\IMAGINATION\\IMAGINATION.exe', kind: 'exe', picked: cmd === 'botsSetPath', found: cmd === 'botsSetPath' ? 'picked' : 'running' }, problem: null, bots: {
             rebirth: { help: 'Rebirth partner to the ranks given (stand-in text: the real text is IMAGINATION’s own)\n\nStart in the cathedral.', options: {
               ranks: o('str', 'One digit for every path, or 12 digits'), mitama: o('int', 'The Mitama to fuse with: 1 Ara, 2 Nigi, 3 Kusi, 4 Saki', { default: null, min: 1, max: 4 }),
               mitama_ranks: o('str', 'The ranks after the Mitama fusion', { default: null }), end_path: o('int', 'The path partner ends on', { default: null, min: 1, max: 12 }),
@@ -11675,15 +11678,25 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
     const I = B.info || {}, bots = I.bots || {}, ids = botIds(I);
     // where IMAGINATION is
     const pick = async () => {
-      try { B.info = await host.call('botsPick'); render(); } catch (e) { toast('err', 'That isn’t IMAGINATION', e.message, 6000); }
+      try { B.info = await host.call('botsPick'); B.pickFailed = false; render(); }
+      catch (e) { B.pickFailed = true; render(); toast('err', /file picker/.test(e.message) ? 'The file picker didn’t open' : 'That isn’t IMAGINATION', e.message, 8000); }
     };
+    // typed or pasted (when Windows' file picker doesn't open): IMAGINATION.exe or its folder
+    const pathBox = h('input', { type: 'text', class: 'input bot-pathin', placeholder: 'C:\\…\\IMAGINATION\\IMAGINATION.exe', 'aria-label': 'Where IMAGINATION.exe is', spellcheck: 'false' });
+    const usePath = async () => {
+      try { B.info = await host.call('botsSetPath', { path: pathBox.value }); B.pickFailed = false; render(); }
+      catch (e) { toast('err', 'That isn’t IMAGINATION', e.message, 8000); }
+    };
+    pathBox.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') usePath(); });
+    const how = I.program && { running: ' · found running', log: ' · found in IMAGINATION’s log' }[I.program.found];
     page.append(h('div', { class: 'qt-status bot-prog' },
       h('span', { class: 'qt-dot-live' + (I.program && I.bots ? ' on' : '') }),
       h('div', { class: 'qt-status-text' },
         h('b', { text: I.program ? 'IMAGINATION' : 'IMAGINATION not found' }),
-        I.program ? h('div', { class: 'note bot-path', text: I.program.path + (I.program.kind === 'source' ? ' (run from its source, with its .venv)' : '') }) : null,
+        I.program ? h('div', { class: 'note bot-path', text: I.program.path + (I.program.kind === 'source' ? ' (run from its source, with its .venv)' : '') + (how || '') }) : null,
         I.problem ? h('div', { class: 'note', text: I.problem }) : null,
-        !I.program ? h('div', { class: 'note' }, 'Get it from ', h('a', { href: 'https://github.com/tcadamson/IMAGINATION/releases/latest', target: '_blank', rel: 'noopener', text: 'its releases page' }), ', extract the zip and start it once (it downloads the bots).') : null),
+        !I.program ? h('div', { class: 'note' }, 'Get it from ', h('a', { href: 'https://github.com/tcadamson/IMAGINATION/releases/latest', target: '_blank', rel: 'noopener', text: 'its releases page' }), ', extract the zip and start it once (it downloads the bots).') : null,
+        !I.program || B.pickFailed ? h('div', { class: 'bot-pathrow' }, pathBox, h('button', { type: 'button', class: 'btn btn-sm', onclick: usePath, 'data-tip': 'Use IMAGINATION from this path (IMAGINATION.exe or its folder)' }, 'Use')) : null),
       h('button', { type: 'button', class: 'btn btn-sm', onclick: pick, 'data-tip': 'Pick IMAGINATION.exe (or main.py in a source checkout)' }, I.program ? 'Change…' : 'Find IMAGINATION…'),
       h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => botsLoad(true), 'data-tip': 'Look again (after starting or updating IMAGINATION)' }, 'Look again')));
     if (!ids.length) return page;

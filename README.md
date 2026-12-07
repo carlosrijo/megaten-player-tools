@@ -346,8 +346,9 @@ nothing can be shown over exclusive full screen).
 Under **In game → Bots** in the left bar, in the desktop app. Runs the bots of [IMAGINATION](https://github.com/tcadamson/IMAGINATION),
 tcadamson's bot program for IMAGINE (rebirths, Mitama slots and rerolls, Demon Force rolls, TMG and Mot runs), from
 BABEL instead of its console. IMAGINATION is a separate program: get it from its releases page, extract it and start
-it once (it downloads its bots and keeps them up to date). BABEL looks for it on the Desktop, in Downloads and in
-Documents; anywhere else, click **Find IMAGINATION…** and pick IMAGINATION.exe once.
+it once (it downloads its bots and keeps them up to date). BABEL finds it while it runs, wherever it is (start it, then
+press **Look again**), and also on the Desktop, in Downloads and in Documents. Otherwise click **Find IMAGINATION…** and
+pick IMAGINATION.exe once, or paste where it is in the box under it.
 
 Pick a bot (the chips; the list and every option come from IMAGINATION itself, so new bots show up by themselves), fill
 in its options, pick the game window when more than one character is in game, and press **Check** to see what the run
