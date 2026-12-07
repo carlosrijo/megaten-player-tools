@@ -76,12 +76,150 @@ pub fn program_at(path: &Path) -> Option<Program> {
     None
 }
 
+/// Where IMAGINATION was found without being picked: "running", "log" (IMAGINATION's own log) or "folder".
+pub type Found = (Program, &'static str);
+
+/// IMAGINATION without a picked path, in this order: the IMAGINATION.exe that is running now (wherever it was
+/// extracted), the program IMAGINATION's own log last started a bot with, then the usual folders.
+pub fn find_program() -> Option<Found> {
+    running_program().map(|p| (p, "running"))
+        .or_else(|| logged_program().map(|p| (p, "log")))
+        .or_else(|| folder_program().map(|p| (p, "folder")))
+}
+
+/// Whether IMAGINATION runs from inside its zip (Explorer's "open the zip, run the exe" copies it to a Temp folder that
+/// goes away): it has to be extracted first.
+pub fn in_zip(p: &Program) -> bool {
+    p.path.to_string_lossy().to_ascii_lowercase().contains(".zip\\")
+}
+
+/// The program to use: the picked one while it is still there, else the one found (a picked IMAGINATION that was
+/// moved or deleted is looked for again).
+pub fn program_for(picked: Option<&str>) -> Option<Found> {
+    picked.filter(|p| !p.trim().is_empty()).and_then(|p| program_at(Path::new(p))).map(|p| (p, "picked")).or_else(find_program)
+}
+
+/// The running IMAGINATION: a process whose program is called IMAGINATION...exe (the release, renamed or not).
+/// Its workers run the same exe, so any of them gives the same path.
+fn running_program() -> Option<Program> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
+    use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+    let mut pids = Vec::new();
+    // SAFETY: Toolhelp snapshot walk with a correctly sized entry; the handle is closed at the end.
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut ok = Process32FirstW(snap, &mut e).is_ok();
+        while ok {
+            let len = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
+            let exe = String::from_utf16_lossy(&e.szExeFile[..len]).to_ascii_uppercase();
+            if exe.starts_with("IMAGINATION") && exe.ends_with(".EXE") {
+                pids.push(e.th32ProcessID);
+            }
+            ok = Process32NextW(snap, &mut e).is_ok();
+        }
+        let _ = CloseHandle(snap);
+    }
+    pids.into_iter().find_map(|pid| {
+        // SAFETY: the limited query right only reads the program's path; the handle is closed.
+        let path = unsafe {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+            let mut buf = vec![0u16; 32768];
+            let mut n = buf.len() as u32;
+            let r = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, windows::core::PWSTR(buf.as_mut_ptr()), &mut n);
+            let _ = CloseHandle(h);
+            r.ok()?;
+            PathBuf::from(String::from_utf16_lossy(&buf[..n as usize]))
+        };
+        program_at(&path)
+    })
+}
+
+/// The program in IMAGINATION's own log (`<user dir>\IMAGINATION.log`): every bot it starts is logged as
+/// `starting worker: <exe> --worker ...` (or `<python.exe> <main.py> --worker ...` from a checkout). The latest one
+/// that is still there. Only the end of the log is read (it grows to megabytes).
+fn logged_program() -> Option<Program> {
+    let file = user_dir()?.join("IMAGINATION.log");
+    let mut f = std::fs::File::open(&file).ok()?;
+    let len = f.metadata().ok()?.len();
+    const TAIL: u64 = 4 << 20;
+    if len > TAIL {
+        use std::io::Seek;
+        f.seek(std::io::SeekFrom::Start(len - TAIL)).ok()?;
+    }
+    let mut bytes = Vec::new();
+    f.read_to_end(&mut bytes).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    text.lines().rev().filter_map(worker_path_in).find_map(|p| program_at(&p))
+}
+
+/// The program in one `starting worker: ...` line of IMAGINATION's log: the exe, or a checkout's main.py.
+fn worker_path_in(line: &str) -> Option<PathBuf> {
+    let (_, rest) = line.split_once("starting worker: ")?;
+    let cmd = rest.split_once(" --worker").map(|(c, _)| c.trim())?;
+    let lower = cmd.to_ascii_lowercase();
+    // a checkout: "<...\python.exe> <...\main.py>"
+    let path = match lower.find(".exe ") {
+        Some(i) if lower.ends_with("main.py") => &cmd[i + 5..],
+        _ => cmd,
+    };
+    Some(PathBuf::from(path.trim().trim_matches('"')))
+}
+
+#[cfg(test)]
+mod find_tests {
+    use super::*;
+
+    #[test]
+    fn worker_line_release_and_checkout() {
+        let rel = r#"2026-12-01 10:00:00,000 DEBUG   core.bundle: starting worker: D:\My Games\IMAGINATION\IMAGINATION.exe --worker C:\x\b.pyd rebirth 1 "{}""#;
+        assert_eq!(worker_path_in(rel), Some(PathBuf::from(r"D:\My Games\IMAGINATION\IMAGINATION.exe")));
+        let src = r#"2026-11-19 16:19:17,209 DEBUG   core.bundle: starting worker: C:\r\IMAGINATION\.venv\Scripts\python.exe C:\r\IMAGINATION\main.py --worker C:\x\b.pyd rebirth 1 "{}""#;
+        assert_eq!(worker_path_in(src), Some(PathBuf::from(r"C:\r\IMAGINATION\main.py")));
+        assert_eq!(worker_path_in("2026-11-19 INFO __main__: Done"), None);
+    }
+
+    /// Run by hand with a program called IMAGINATION.exe running (any exe copied under that name will do).
+    #[test]
+    #[ignore]
+    fn finds_running() {
+        let p = running_program().expect("no IMAGINATION.exe running");
+        println!("running: {}", p.path.display());
+        println!("found: {:?}", find_program().map(|(p, how)| (p.path, how)));
+    }
+}
+
+/// A Windows "known folder" (Desktop, Downloads, Documents: OneDrive can move them away from the user's folder).
+fn known_folder(id: &windows::core::GUID) -> Option<PathBuf> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+    // SAFETY: the returned string is freed with CoTaskMemFree, as SHGetKnownFolderPath asks.
+    unsafe {
+        let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
+        let s = p.to_string().ok();
+        CoTaskMemFree(Some(p.as_ptr() as *const _));
+        s.map(PathBuf::from)
+    }
+}
+
 /// IMAGINATION in one of the usual places: a folder named IMAGINATION... on the Desktop, in Downloads, Documents or a
-/// repos folder, or in %LOCALAPPDATA%\Programs (also one folder deeper, as a zip extracted into its own folder leaves it).
-pub fn find_program() -> Option<Program> {
+/// repos folder (where Windows really keeps them, and under the user's folder), in %LOCALAPPDATA%\Programs, or at the
+/// top of a drive (also one folder deeper, as a zip extracted into its own folder leaves it).
+fn folder_program() -> Option<Program> {
+    use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads};
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
     let mut bases: Vec<PathBuf> = Vec::new();
+    for id in [&FOLDERID_Desktop, &FOLDERID_Downloads, &FOLDERID_Documents] {
+        if let Some(d) = known_folder(id) {
+            bases.push(d);
+        }
+    }
+    if let Some(d) = known_folder(&windows::Win32::UI::Shell::FOLDERID_Documents) {
+        bases.push(d.join("repos"));
+        bases.push(d.join("GitHub"));
+    }
     if let Some(h) = &home {
         for sub in ["Desktop", "Downloads", "Documents", "Documents\\repos", "Documents\\GitHub", "source\\repos", "repos"] {
             bases.push(h.join(sub));
@@ -90,6 +228,17 @@ pub fn find_program() -> Option<Program> {
     if let Some(l) = &local {
         bases.push(l.join("Programs"));
     }
+    // the top of each local disk (not network or removable drives: they can take long to answer)
+    for drive in b'C'..=b'Z' {
+        let root = format!("{}:\\", drive as char);
+        // SAFETY: a NUL-terminated drive root; only asks its type.
+        let fixed = unsafe { windows::Win32::Storage::FileSystem::GetDriveTypeW(&windows::core::HSTRING::from(root.as_str())) } == 3; // DRIVE_FIXED
+        if fixed {
+            bases.push(PathBuf::from(root));
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    bases.retain(|b| seen.insert(b.to_string_lossy().to_ascii_lowercase()));
     let named = |p: &Path| p.file_name().is_some_and(|f| f.to_string_lossy().to_ascii_uppercase().starts_with("IMAGINATION"));
     for base in bases {
         let Ok(rd) = std::fs::read_dir(&base) else { continue };
@@ -390,19 +539,18 @@ pub fn focus_client(pid: u32) -> bool {
 impl Bots {
     /// What the page needs to show: the program, the bots, and why something is missing.
     pub fn info(&self, picked: Option<&str>) -> Value {
-        let program = match picked.filter(|p| !p.trim().is_empty()) {
-            Some(p) => program_at(Path::new(p)),
-            None => find_program(),
-        };
+        let found = program_for(picked);
+        let program = found.as_ref().map(|(p, _)| p);
         let catalog = load_catalog();
-        let problem = match (&program, &catalog) {
+        let problem = match (program, &catalog) {
             (None, _) if picked.is_some_and(|p| !p.trim().is_empty()) => Some("IMAGINATION isn't where it was picked any more. Pick IMAGINATION.exe again.".to_string()),
-            (None, _) => Some("BABEL didn't find IMAGINATION. Pick IMAGINATION.exe (from the folder you extracted IMAGINATION.zip into).".to_string()),
+            (None, _) => Some("BABEL didn't find IMAGINATION. Start it, then press Look again, or pick IMAGINATION.exe (in the folder you extracted IMAGINATION.zip into).".to_string()),
+            (Some(p), _) if in_zip(p) => Some("IMAGINATION is running from inside its zip, from a Temp folder Windows removes. Extract IMAGINATION.zip (right-click it, Extract All), start IMAGINATION.exe from there, then press Look again.".to_string()),
             (_, Err(e)) => Some(e.clone()),
             _ => None,
         };
         json!({
-            "program": program.as_ref().map(|p| json!({ "path": p.path.to_string_lossy(), "kind": p.kind, "picked": picked.is_some_and(|x| !x.trim().is_empty()) })),
+            "program": found.as_ref().map(|(p, how)| json!({ "path": p.path.to_string_lossy(), "kind": p.kind, "picked": *how == "picked", "found": how })),
             "bots": catalog.as_ref().ok().map(|c| Value::Object(c.bots.clone())),
             // WebView2 hands the page every object with its keys sorted: the catalog's own order travels as lists
             "order": catalog.as_ref().ok().map(|c| c.bots.keys().cloned().collect::<Vec<_>>()),
@@ -415,10 +563,7 @@ impl Bots {
 
     /// Start `bot` on client `client` with the page's option values. The game window is brought to the front.
     pub fn start(&self, picked: Option<&str>, bot: &str, client: u32, given: &Value, extra: &Value) -> Result<Value> {
-        let program = match picked.filter(|p| !p.trim().is_empty()) {
-            Some(p) => program_at(Path::new(p)),
-            None => find_program(),
-        }
+        let program = program_for(picked).map(|(p, _)| p)
         .ok_or_else(|| user_error("BABEL didn't find IMAGINATION. Pick IMAGINATION.exe first."))?;
         let catalog = load_catalog().map_err(user_error)?;
         let spec = catalog.bots.get(bot).ok_or_else(|| user_error(format!("IMAGINATION has no bot called {bot}.")))?;
@@ -603,7 +748,7 @@ mod tests {
     #[test]
     #[ignore]
     fn a_run_is_followed_and_stopped_with_ctrl_c() {
-        let program = std::env::var_os("IMAGINATION_DIR").and_then(|d| program_at(Path::new(&d))).or_else(find_program).expect("IMAGINATION");
+        let program = std::env::var_os("IMAGINATION_DIR").and_then(|d| program_at(Path::new(&d))).or_else(|| find_program().map(|(p, _)| p)).expect("IMAGINATION");
         let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("target").join("release").join("BABEL.exe");
         assert!(helper.is_file(), "build BABEL.exe first");
         let dir = std::env::temp_dir().join(format!("babel-bots-test-{}", std::process::id()));

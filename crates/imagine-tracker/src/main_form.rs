@@ -280,6 +280,16 @@ impl MainForm {
         s.active.as_ref().and_then(|n| s.chars.find(n)).cloned()
     }
 
+    /// Keep where IMAGINATION is (the Bots page's pick, picked or pasted): its exe or main.py, or the folder holding it.
+    fn set_imagination(&self, p: &Path) -> Result<()> {
+        let prog = bots::program_at(p)
+            .ok_or_else(|| user_error(format!("IMAGINATION isn't there ({}): pick IMAGINATION.exe, from the folder you extracted IMAGINATION.zip into (or main.py in a checkout that has its .venv).", p.display())))?;
+        let mut s = self.st();
+        s.set.imagination = Some(prog.path.to_string_lossy().into_owned());
+        s.set.save();
+        Ok(())
+    }
+
     fn require_active(&self, msg: &str) -> Result<CharacterEntry> {
         self.active_entry().ok_or_else(|| user_error(msg))
     }
@@ -1012,17 +1022,29 @@ impl MainForm {
             }
             "botsPick" => {
                 let picked = self.st().set.imagination.clone();
-                let start_dir = picked.as_deref().map(Path::new).and_then(Path::parent).filter(|p| p.is_dir()).map(Path::to_path_buf)
+                // start where IMAGINATION is (picked or found), else in Downloads
+                let start_dir = bots::program_for(picked.as_deref()).map(|(p, _)| p.path).as_deref().and_then(Path::parent).filter(|p| p.is_dir()).map(Path::to_path_buf)
                     .or_else(|| std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join("Downloads")));
                 let owner = winutil::hwnd_of(self.hwnd.load(Ordering::Relaxed));
-                if let Some(p) = dialogs::open_imagination(owner, start_dir.as_deref()) {
-                    if bots::program_at(&p).is_none() {
-                        return Err(user_error("That isn't IMAGINATION: pick IMAGINATION.exe (or main.py in a checkout that has its .venv)."));
+                match dialogs::open_imagination(owner, start_dir.as_deref()) {
+                    Ok(Some(p)) => self.set_imagination(&p)?,
+                    Ok(None) => {}
+                    Err(e) => {
+                        imagine::diag::log::write(imagine::diag::log::Level::Error, &format!("botsPick: the file picker didn't open: {e}"));
+                        return Err(user_error(format!("Windows didn't open the file picker ({e}). Paste where IMAGINATION.exe is in the box under it instead.")));
                     }
-                    let mut s = self.st();
-                    s.set.imagination = Some(p.to_string_lossy().into_owned());
-                    s.set.save();
                 }
+                let picked = self.st().set.imagination.clone();
+                Ok(self.bots.info(picked.as_deref()).to_string())
+            }
+            // the same, typed or pasted on the page (when the file picker doesn't open): a file or its folder
+            "botsSetPath" => {
+                let typed = jsonx::str(args.get("path")).unwrap_or_default();
+                let typed = typed.trim().trim_matches('"').trim();
+                if typed.is_empty() {
+                    return Err(user_error("Paste where IMAGINATION.exe is, for example C:\\Users\\you\\Downloads\\IMAGINATION\\IMAGINATION.exe."));
+                }
+                self.set_imagination(Path::new(typed))?;
                 let picked = self.st().set.imagination.clone();
                 Ok(self.bots.info(picked.as_deref()).to_string())
             }
