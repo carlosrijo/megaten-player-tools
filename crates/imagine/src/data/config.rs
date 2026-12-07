@@ -184,7 +184,7 @@ impl Config {
         let repos = root.and_then(Path::parent);
         Config {
             website_content: repos.map(|r| path_string(r.join("ai-custom-smt-server").join("website").join("content"))),
-            tokusei_xml: repos.map(|r| path_string(r.join("comp_hack").join("datastore").join("data").join("tokusei"))),
+            tokusei_xml: repos.map(|r| path_string(r.join("smt-babel").join("datastore").join("data").join("tokusei"))),
             server_constants: Some(path_string(home.join("smt").join("deploy").join("data").join("config").join("constants.xml"))),
             stats_folder: Some(path_string(documents.join("smt-stats"))),
             default_character: None,
