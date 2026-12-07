@@ -8,7 +8,7 @@
 #   tools\refresh-bundled-data.ps1 [-TokuseiXml <dir>] [-Constants <file>] [-Website <content dir>]
 param(
     # the datastore repo (same files as the deployed server's, plus the LICENSE that has to go along)
-    [string]$TokuseiXml = (Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'comp_hack\datastore\data\tokusei'),
+    [string]$TokuseiXml = (Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'smt-babel\datastore\data\tokusei'),
     [string]$Constants = "$env:USERPROFILE\smt\deploy\data\config\constants.xml",
     [string]$Website = (Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'ai-custom-smt-server\website\content')
 )
