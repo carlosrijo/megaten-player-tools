@@ -210,6 +210,7 @@ the picture). The menu paths show the game's own menu pictures, cut from the cli
   while a snapshot is being read and cheers or flinches at the result. The app's messages are what it says: speech
   bubbles above its head. Hold the right mouse button on it and drag sideways to turn it around (it stays the way you
   leave it). Settings > Assistant hides it and brings it back.
+- **Pinned pages:** hover an entry in the left bar and click its pin to move it up into **Pinned**, your own top section; click the pin again to send it back. Pages under an entry (Plugins and Ranking under Demons, a planner's saved builds) move with it, and a pinned entry shows its full name ("Skill Database"). Drag a pinned entry to put Pinned in your own order (or Alt+Up / Alt+Down on it). Once something is pinned, a line under Pinned separates it from the rest, and the character pages you did not pin (Overview to History) become a group, **Your character**, above Databases. Pinned and every group fold with their arrow; what is pinned, its order and what is folded are remembered for next time. Ctrl+1 to Ctrl+6 keep opening the same pages wherever they sit.
 - **Characters:** the name is read from the running game, nothing to type. With one character in game the app shows it;
   with two clients open it asks which one. Each character keeps its own folder and spreadsheet (`data\characters.json`);
   click the name in the header to switch.
