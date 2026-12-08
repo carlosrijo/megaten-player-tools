@@ -680,7 +680,7 @@
   const PAGES = [['overview', 'Overview', 'grid'], ['bonuses', 'Bonuses', 'list'], ['gear', 'Gear', 'shield'], ['expertise', 'Expertise', 'star'], ['digitalize', 'Digitalize', 'bolt'], ['history', 'History', 'chart']];
   // Tools: pages about the game itself, not about the character (they work before the first snapshot too).
   // (in the left bar's order: a group lists its tools in this order; user, 2026-12-06)
-  const TOOLS = [['skills', 'Skill Database', 'bolt'], ['ddb', 'Demon Database', 'horns'], ['dplug', 'Demon Plugins', 'key'], ['rank', 'Demon Ranking', 'podium'], ['geardb', 'Item Database', 'shield'], ['dcm', 'DCM Locator', 'search'], ['quests', 'Quest Database', 'book'], ['keys', 'Key Items', 'key'], ['dungeons', 'Dungeon Database', 'gate'], ['guides', 'Dungeon Guides', 'map'],
+  const TOOLS = [['skills', 'Skill Database', 'bolt'], ['ddb', 'Demon Database', 'horns'], ['dplug', 'Demon Plugins', 'key'], ['rank', 'Demon Ranking', 'podium'], ['geardb', 'Item Database', 'shield'], ['tarots', 'Tarot & Soul Database', 'rune'], ['dcm', 'DCM Locator', 'search'], ['quests', 'Quest Database', 'book'], ['keys', 'Key Items', 'key'], ['dungeons', 'Dungeon Database', 'gate'], ['guides', 'Dungeon Guides', 'map'],
     ['sim', 'Character Planner', 'flask'], ['rebirth', 'Demon Planner', 'horns'], ['fusion', 'Fusion Planner', 'fuse'], ['dplan', 'Digitalize Planner', 'route'],
     ['tracker', 'Quest Tracker', 'flag'], ['dcmtrack', 'DCM Tracker', 'check'], ['bots', 'Bots', 'bot'],
     ['cbdemon', 'Demon Builds', 'horns'], ['cbplayer', 'Character Builds', 'flask']];
@@ -768,6 +768,7 @@
     keys: { q: '', cat: 'all', held: 'all', open: new Set(), pg: 0, data: null, state: 'idle', busy: false },
     dplug: { q: '', kind: 'all', pg: 0, open: new Set() },   // Demon Plugins (fusion-data.json's plugins and special fusions)
     guides: { q: '', tag: 'all', open: new Set(), outOpen: new Set(), data: null, state: 'idle' },   // Dungeon Guides: filters, opened dungeons, opened outcomes
+    tsd: { q: '', kind: 'all', slot: 'all', known: false, sort: 'name', dir: 1, open: new Set(), pg: 0 },
     gdb: { q: '', kind: 'all', cls: 'all', known: true, gender: '', align: '', src: [], range: '', aff: [], maxLv: '', sort: 'name', dir: 1, fopen: false, open: new Set(), pg: 0, data: null, state: 'idle' },
     // Fusion Planner: the engine once loaded, which view, the picked demons (forward), the demon wanted and the ones planned before it (reverse)
     dpl: { state: 'idle', eng: null, from: store.get('dpl-from') === 'scratch' ? 'scratch' : 'mine', sel: null, goals: (() => { try { const g = JSON.parse(store.get('dpl-goals') || '[]'); return Array.isArray(g) ? g : []; } catch (e) { return []; } })() },
@@ -1048,7 +1049,7 @@
   // The groups (user, 2026-12-06): Databases (look things up), Planners (plan without the game), In game (the pages that
   // work with the running game), Community Builds. Every tool is in one; a page that belongs to another sits under it.
   const NAV_GROUPS = [
-    { id: 'dbs', title: 'Databases', ids: ['skills', 'ddb', 'geardb', 'dcm', 'quests', 'keys', 'dungeons'],
+    { id: 'dbs', title: 'Databases', ids: ['skills', 'ddb', 'geardb', 'tarots', 'dcm', 'quests', 'keys', 'dungeons'],
       short: (l) => (l === 'DCM Locator' ? 'DCMs' : l.endsWith(' Database') ? l.slice(0, -' Database'.length) + 's' : l) },
     { id: 'planners', title: 'Planners', ids: ['sim', 'rebirth', 'fusion', 'dplan'], short: (l) => l.replace(/ Planner$/, '') },
     { id: 'live', title: 'In game', ids: ['tracker', 'dcmtrack', 'bots'], short: (l) => l },
@@ -1193,6 +1194,7 @@
     skills: { skl: ['q', 'type', 'who', 'el', 'sort', 'open', 'pg'] },
     ddb: { ddb: ['q', 'kind', 'race', 'align', 'sort', 'open', 'mtView', 'only'] },
     geardb: { gdb: ['q', 'kind', 'cls', 'known', 'gender', 'align', 'src', 'range', 'aff', 'maxLv', 'sort', 'dir', 'fopen', 'open', 'pg'] },
+    tarots: { tsd: ['q', 'kind', 'slot', 'known', 'sort', 'dir', 'open', 'pg'] },
     rank: { rank: ['q', 'kind', 'race', 'at', 'mt', 'sort', 'dir'] },
     dcm: { dcm: ['q', 'kind', 'align', 'open'] },
     dcmtrack: { dcmt: ['q', 'held', 'align', 'open'] },
@@ -4698,7 +4700,7 @@
       }
       // the Rebirth Planner's equipment and Demon Force steps say where each part and item comes from; the Dungeon Database's
       // drops show the item's entry (a tooltip made before this arrived is cached on its element: redraw)
-      if (S.page === 'geardb' || S.page === 'rebirth' || S.page === 'dungeons' || S.page === 'bots') render();
+      if (S.page === 'geardb' || S.page === 'tarots' || S.page === 'rebirth' || S.page === 'dungeons' || S.page === 'bots') render();
       return d;
     }));
   }
@@ -4931,6 +4933,93 @@
     page.append(h('p', { class: 'note', text: `${fmt(real.length)} items in the game data (${fmt(real.filter((x) => x.kind === 'Gear').length)} pieces of gear) and ${fmt(keys)} key items; ${fmt(real.filter((x) => x.known).length)} items with a known way to get them. Data made on ${D.data.generatedAt}. Community notes are from SnowSheet's gear reference.` }));
     if (fineCount()) D.fopen = true;   // picks kept from last time stay visible
     drawChips(); drawFilters(); drawHead(); draw();
+    return page;
+  }
+  // ---------- Tools: Tarot & Soul Database ----------
+  // Every item that fuses into a piece as a tarot or a soul, from the Item Database's data (gear-db.json): the enchant
+  // table's tarot and soul sides (`tarot`, `soul`) and which pieces take each (`tarotOn`, `soulOn`, from its equip-type
+  // mask, which the server checks). Three kinds, by which sides the item has: tarots only (Tarot Cards, Dark Tokens,
+  // Effectors), souls only (Soul Stones, Relic Pieces, Rosaries) and demon crystals (both).
+  const TSD_KINDS = [['tarot', 'Tarots', 'Fuse in as a tarot only: Tarot Cards, Dark Tokens, Effectors'],
+    ['soul', 'Soul stones', 'Fuse in as a soul only: Soul Stones, Relic Pieces, Rosaries'],
+    ['both', 'Demon crystals', 'A demon\'s crystal: fuses in as a tarot or as a soul, each with its own effect']];
+  const TSD_SLOTS = GDB_SLOTS.filter((s) => s !== 'Bullets');
+  // the columns: a tarot and a soul column, each sorted by the pieces it goes on (then the name)
+  const TSD_COLS = [['name', 'Item'], ['tarot', 'Tarot'], ['soul', 'Soul'], ['where', 'Where to get it']];
+  const tsdKind = (it) => (it.tarot.length && it.soul.length ? 'both' : it.tarot.length ? 'tarot' : 'soul');
+  // which pieces a side goes on, in words: every piece, every piece but the COMP, or the pieces
+  const tsdOn = (on) => (!on || !on.length ? 'no piece' : on.length >= 14 ? 'Any piece' : on.length === 13 && !on.includes('COMP') ? 'Any piece but the COMP'
+    : TSD_SLOTS.filter((s) => on.includes(s)).join(', '));
+  function pageTarots() {
+    const D = S.tsd, G = S.gdb, page = h('div', { class: 'page page-dcm' });
+    if (!TSD_COLS.some((c) => c[0] === D.sort)) D.sort = 'name';
+    loadGearDb();
+    page.append(pageHead('Every tarot, soul stone and demon crystal: what it gives when fused into a piece, which pieces take it, and where to get it. Click a row for the details.'));
+    if (G.state !== 'ready') {
+      page.append(h('p', { class: 'note', text: G.state === 'failed' ? 'The item list could not be loaded (gear-db.json is missing beside the page).' : 'Loading the item list…' }));
+      return page;
+    }
+    const items = G.data.items.filter((it) => it.kind === 'Enchant' && (it.tarot.length || it.soul.length));
+    const fits = (it, slot) => slot === 'all' || (it.tarotOn || []).includes(slot) || (it.soulOn || []).includes(slot);
+    const pass = (it, kind, slot) => (!D.known || it.known) && (kind === 'all' || tsdKind(it) === kind) && fits(it, slot);
+    const whereText = (it) => (it.get.length ? (it.get[0].k === 'Open' ? `Open ${it.get[0].t}` : `${it.get[0].k}: ${it.get[0].t}`) : it.how.length ? it.how[0] : it.quests.length ? `Quest: ${it.quests[0]}` : '');
+    const kindChips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter by how it fuses in' });
+    const slotChips = h('div', { class: 'chips gdb-sub-chips', role: 'group', 'aria-label': 'Filter by the piece it goes on' });
+    const body = h('tbody'), pager = h('nav', { class: 'pager', 'aria-label': 'Pages' });
+    const chip = (pressed, label, n, onclick, tip) => h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(pressed), 'data-tip': tip || null, onclick }, label, h('span', { class: 'count', text: n }));
+    const drawChips = () => {
+      kindChips.replaceChildren(...[['all', 'All', '']].concat(TSD_KINDS).map(([id, label, tip]) =>
+        chip(D.kind === id, label, items.filter((it) => pass(it, id, D.slot)).length, () => { D.kind = id; D.pg = 0; drawChips(); drawHead(); draw(); }, tip)));
+      slotChips.replaceChildren(h('span', { class: 'gdb-flabel', text: 'Goes on' }), ...[['all', 'Any piece']].concat(TSD_SLOTS.map((s) => [s, s])).map(([id, label]) =>
+        chip(D.slot === id, label, items.filter((it) => pass(it, D.kind, id)).length, () => { D.slot = id; D.pg = 0; drawChips(); draw(); })));
+    };
+    // one side's cell: which pieces it goes on, then its effects, one per line; greyed when a piece is picked and this
+    // side doesn't go on it; a dash when the item has no such side
+    const side = (label, lines, on) => {
+      if (!lines.length) return h('td', { class: 'zero', text: '—' });
+      const off = D.slot !== 'all' && !(on || []).includes(D.slot);
+      return h('td', { class: 'tsd-side' + (off ? ' tsd-off' : ''), 'data-tip': off ? `This ${label} doesn't go on the ${D.slot}: it goes on ${tsdOn(on).replace(/^Any/, 'any')}.` : null },
+        h('div', { class: 'tsd-on', text: tsdOn(on) }), lines.map((x) => h('div', { text: x })));
+    };
+    // the columns shown: with only tarots (or only souls) picked, the other side's column would be all dashes
+    const cols = () => TSD_COLS.filter(([id]) => !(id === 'tarot' && D.kind === 'soul') && !(id === 'soul' && D.kind === 'tarot'));
+    const draw = () => {
+      body.replaceChildren();
+      if (!cols().some((c) => c[0] === D.sort)) { D.sort = 'name'; D.dir = 1; drawHead(); }
+      const words = D.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const rows = items.filter((it) => pass(it, D.kind, D.slot) && words.every((w) => it.hay.includes(w)));
+      const text = (it) => (D.sort === 'tarot' ? (it.tarot.length ? tsdOn(it.tarotOn) : '') : D.sort === 'soul' ? (it.soul.length ? tsdOn(it.soulOn) : '') : whereText(it));
+      if (D.sort === 'name') { if (D.dir === -1) rows.reverse(); }
+      else rows.sort((a, b) => { const ta = text(a), tb = text(b); return (!ta !== !tb) ? (ta ? -1 : 1) : D.dir * ta.localeCompare(tb) || a.name.localeCompare(b.name); });
+      const pg = pageOf(D, rows);
+      pg.rows.forEach((it) => {
+        const open = D.open.has(it.key);
+        const toggle = () => { if (D.open.has(it.key)) D.open.delete(it.key); else D.open.add(it.key); draw(); };
+        const src = whereText(it);
+        body.append(h('tr', { class: 'row-click' + (open ? ' open' : ''), onclick: (ev) => { if (!ev.target.closest('button')) toggle(); } },
+          h('td', null, h('button', { type: 'button', class: 'row-btn', 'aria-expanded': String(open), onclick: toggle },
+            h('span', { class: 'chev' }, icon('chevron')), ddbImg(it.icon, 28, 'dcm-icon gdb-icon'), h('span', null, tlName(it.name, it.ja, 'item'),
+              it.ja ? h('span', { class: 'key-jp', lang: 'ja', text: it.ja }) : null))),
+          D.kind === 'soul' ? null : side('tarot', it.tarot, it.tarotOn), D.kind === 'tarot' ? null : side('soul', it.soul, it.soulOn),
+          h('td', { class: src ? '' : 'zero', text: src || 'Not known' })));
+        if (open) body.append(h('tr', { class: 'detail-row' }, h('td', { colspan: cols().length }, gearDbDetail(it))));
+      });
+      if (!rows.length) body.append(h('tr', null, h('td', { colspan: cols().length, class: 'empty-row', text: words.length ? `Nothing matches “${D.q.trim()}”.` : 'Nothing in this group.' })));
+      drawPager(pager, D, rows.length, pg, draw, () => page.querySelector('.tbl-wrap'));
+    };
+    const known = h('label', { class: 'gdb-check' }, h('input', { type: 'checkbox', checked: D.known ? true : null, onchange: (ev) => { D.known = ev.target.checked; D.pg = 0; drawChips(); draw(); } }), 'Only items with a known source');
+    page.append(h('div', { class: 'toolbar' }, searchBox(D.q, 'Search a name, effect or place (e.g. close-range, luck, knights)', (v) => { D.q = v; D.pg = 0; draw(); }), known));
+    page.append(kindChips, slotChips);
+    const head = h('tr');
+    const drawHead = () => head.replaceChildren(...cols().map(([id, label]) => { const on = D.sort === id;
+      return h('th', { scope: 'col', 'aria-sort': on ? (D.dir === 1 ? 'ascending' : 'descending') : null },
+        h('button', { type: 'button', class: 'th-btn', 'data-tip': `Sort by ${label.toLowerCase()}${on ? ' the other way' : ''}.`, onclick: () => { if (on) D.dir = -D.dir; else { D.sort = id; D.dir = 1; } D.pg = 0; drawHead(); draw(); } },
+          h('span', { text: label }), on ? h('span', { class: 'sort-mark', text: D.dir === 1 ? '▲' : '▼' }) : null)); }));
+    page.append(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl tsd-tbl' }, h('thead', null, head), body)));
+    page.append(pager);
+    const n = (k) => fmt(items.filter((it) => tsdKind(it) === k).length);
+    page.append(h('p', { class: 'note', text: `${fmt(items.length)} items in the game data: ${n('tarot')} tarots, ${n('soul')} soul stones and other soul-only items, ${n('both')} demon crystals; ${fmt(items.filter((x) => x.known).length)} with a known way to get them. Effects and which pieces take them are read from the IMAGINE client's enchant table; where to get them is traced through the public server data, which IMAGINE may have changed. Data made on ${G.data.generatedAt}.` }));
+    drawChips(); drawHead(); draw();
     return page;
   }
   // ---------- Tools: Dungeon Database ----------
@@ -11925,7 +12014,7 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
     return page;
   }
 
-  const RENDER = { tracker: pageTracker, sim: pageSim, overview: pageOverview, bonuses: pageBonuses, gear: pageGear, expertise: pageExpertise, digitalize: pageDigitalize, history: pageHistory, dcm: () => pageDcm(false), dcmtrack: () => pageDcm(true), quests: pageQuests, keys: pageKeys, geardb: pageGearDb, dungeons: pageDungeons, guides: pageGuides, fusion: pageFusion, dplan: pageDigiPlan, rebirth: pageRebirth, ddb: pageDemonDb, dplug: pageDemonPlugins, rank: pageRank, skills: pageSkills, cbplayer: pageCb, cbdemon: pageCb, bots: pageBots };
+  const RENDER = { tracker: pageTracker, sim: pageSim, overview: pageOverview, bonuses: pageBonuses, gear: pageGear, expertise: pageExpertise, digitalize: pageDigitalize, history: pageHistory, dcm: () => pageDcm(false), dcmtrack: () => pageDcm(true), quests: pageQuests, keys: pageKeys, geardb: pageGearDb, tarots: pageTarots,dungeons: pageDungeons, guides: pageGuides, fusion: pageFusion, dplan: pageDigiPlan, rebirth: pageRebirth, ddb: pageDemonDb, dplug: pageDemonPlugins, rank: pageRank, skills: pageSkills, cbplayer: pageCb, cbdemon: pageCb, bots: pageBots };
   // On the website: the character pages, and the tools that need the reader or the game, point to the desktop app.
   const DESKTOP_TOOLS = new Set(['tracker', 'sim', 'dcmtrack', 'bots']);
   function needsBabel() {

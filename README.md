@@ -410,6 +410,18 @@ The pictures are the game's own art, so they are not in the repository: they are
 `imagine-reader geardb ... --client <game folder>`, into `app\ui\gear-db-icons\`. Without
 them the list shows empty boxes.
 
+### Tools: Tarot & Soul Database
+
+Under **Databases → Tarot & Souls** in the left bar. Every item you can fuse into a piece of gear (752): **Tarots**
+(fuse in only as a tarot: Tarot Cards, Dark Tokens, Effectors), **Soul stones** (only as a soul: Soul Stones, Relic
+Pieces, Rosaries) and **Demon crystals** (either side, each with its own effect). Each row shows, for the tarot and the
+soul side, which pieces it goes on and what it gives, and where to get the item. The **Goes on** chips keep what fits a
+piece (pick Top to see everything you can fuse into a top); a crystal whose other side doesn't fit is greyed on that
+side. Search finds a name, an effect or a place ("close-range", "luck", "knights"); click a column header to sort (the
+Tarot and Soul columns sort by the pieces they go on). Click a row for the item's description and every way to get it,
+as in the Item Database. Effects and the pieces each side goes on come from the IMAGINE client's enchant table; where to
+get it is traced through the public server data, as in the Item Database.
+
 ### Tools: Fusion Planner
 
 Under **Planners → Fusion** in the left bar. Two views:
