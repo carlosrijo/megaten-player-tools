@@ -76,6 +76,10 @@ fn slot_name(equip: &str) -> Option<&'static str> {
     })
 }
 
+/// Which pieces take a tarot or soul side: bit n of the enchant table's equip-type mask is the game's equip type n.
+const ENCHANT_SLOTS: [&str; 14] =
+    ["Head", "Face", "Neck", "Top", "Arms", "Bottom", "Feet", "COMP", "Ring", "Earring", "Extra", "Back", "Talisman", "Weapon"];
+
 /// The page's kind of a non-gear item, from the game's sub-category (the item class, reference\item-classes.tsv) and the
 /// main category (3 = the tarot and soul crystals, which the client classes as consumables). Gear is decided by its equip
 /// type before this is asked. The kinds are the page's filter chips; the class stays beside it as the finer filter.
@@ -917,7 +921,17 @@ pub fn build(data: Arc<GameData>, decoded: &str, sheet_tsv: Option<&str>, out_fi
                     }
                     let lines = distinct(lines);
                     if !lines.is_empty() {
-                        o.insert(if is_tarot { "tarot" } else { "soul" }.into(), Value::Array(lines));
+                        let key = if is_tarot { "tarot" } else { "soul" };
+                        o.insert(key.into(), Value::Array(lines));
+                        // which pieces take it (the server checks the piece's equip type against this mask), for the
+                        // Tarot & Soul Database's "Goes on" column
+                        if let Some(side) = data.enchant_effect(eid, is_tarot)? {
+                            let on: Vec<&str> =
+                                ENCHANT_SLOTS.iter().enumerate().filter(|(b, _)| side.mask & (1 << b) != 0).map(|(_, s)| *s).collect();
+                            if !on.is_empty() {
+                                o.insert(format!("{key}On"), json!(on));
+                            }
+                        }
                     }
                 }
             }

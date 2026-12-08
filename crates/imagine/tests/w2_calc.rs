@@ -401,10 +401,12 @@ fn gear_database_matches_the_csharp_file() {
     // file before, the effect lines of 16 items (the Azure Tears and Azure Sacred Earrings and their +1 to +3 versions) list
     // "Attack / Spin / Rush / Shot / Rapid Damage +X%" as one line each instead of one text blob: -627 bytes, only in
     // "effects"; no item added or removed (17,963 items).
-    assert_eq!((text.len(), fnv(body.as_bytes())), (7107761, GEARDB_FNV));
+    // Since 2026-12-08 (the Tarot & Soul Database), a tarot or soul side also lists the pieces it goes on ("tarotOn",
+    // "soulOn", from the enchant table's equip-type mask): +71,284 bytes, exactly the 1,122 new lists; nothing else.
+    assert_eq!((text.len(), fnv(body.as_bytes())), (7179045, GEARDB_FNV));
 }
 
 /// FNV-1a of the `geardb` output (the C# one, with all CorrectTbl lines in "stats", plus "mods", plus every non-gear item
-/// and the key items since the Item Database, plus the crystallize and craft lines, plus BABEL's English and Demon Force)
-/// with the date of its "generatedAt" cut out.
-const GEARDB_FNV: u64 = 12685228446816209602;
+/// and the key items since the Item Database, plus the crystallize and craft lines, plus BABEL's English and Demon Force,
+/// plus the pieces each tarot and soul goes on) with the date of its "generatedAt" cut out.
+const GEARDB_FNV: u64 = 6611932128732986951;

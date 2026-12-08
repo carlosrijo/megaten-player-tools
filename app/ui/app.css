@@ -1275,6 +1275,12 @@ body.has-assistant .toast:last-child::after { content: ""; position: absolute; r
 .gdb-list li { overflow-wrap: anywhere; }
 .gdb-with { color: var(--text-2); font-size: 12px; }
 .gdb-kind { display: inline-block; min-width: 96px; margin-right: 8px; color: var(--text-2); font-size: 12px; }
+/* Tarot & Soul Database: a side's cell (which pieces take it, then its effects); greyed when it doesn't go on the picked piece */
+.tsd-tbl td { vertical-align: top; }
+.tsd-side { font-size: 12px; white-space: normal; }
+.tsd-side > div + div { margin-top: 2px; }
+.tsd-on { color: var(--text-2); font-size: 11.5px; }
+.tsd-side.tsd-off { opacity: .45; }
 .gdb-rate { margin-left: 10px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .gdb-sub { padding-left: 22px; }
 .ddb-get-row { display: flex; align-items: baseline; }
