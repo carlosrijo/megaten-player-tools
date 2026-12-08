@@ -44,7 +44,7 @@ pub fn parse(text: &str) -> Result<Value> {
 
 /// `File.ReadAllText`: UTF-8 (a BOM is detected and dropped). Invalid bytes become U+FFFD like .NET's decoder.
 pub fn read_all_text(path: &Path) -> Result<String> {
-    let bytes = std::fs::read(path)?;
+    let bytes = super::memfs::read(path)?;
     Ok(decode_text(&bytes))
 }
 
@@ -214,6 +214,10 @@ pub fn save(path: impl AsRef<Path>, value: &Value) -> Result<()> {
 /// open (the CSV in Excel) gives a message for the person instead of an OS error.
 pub fn write_atomic(path: impl AsRef<Path>, contents: impl AsRef<[u8]>) -> Result<()> {
     let path = path.as_ref();
+    if super::memfs::active() && !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
+        // Capture live: kept in memory (data::memfs), never on disk
+        return super::memfs::write(path, contents).map_err(|e| explain_write_error(path, e));
+    }
     let mut tmp_name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
     tmp_name.push(".tmp");
     let tmp = path.with_file_name(tmp_name);
@@ -250,8 +254,8 @@ pub fn explain_write_error(path: &Path, e: std::io::Error) -> anyhow::Error {
 /// first, so a CSV open in Excel stops it before the caches move on). A missing file is fine: it will be created.
 pub fn ensure_writable(path: impl AsRef<Path>) -> Result<()> {
     let path = path.as_ref();
-    if !path.exists() {
-        return Ok(());
+    if !path.exists() || super::memfs::active() {
+        return Ok(()); // (a file kept in memory is never held by another program)
     }
     match std::fs::OpenOptions::new().append(true).open(path) {
         Ok(_) => Ok(()),
@@ -264,7 +268,7 @@ pub fn ensure_writable(path: impl AsRef<Path>) -> Result<()> {
 pub fn save_if_changed(path: impl AsRef<Path>, value: &Value) -> Result<()> {
     let path = path.as_ref();
     let text = to_string(value);
-    if path.exists() {
+    if super::memfs::exists(path) {
         // catch (IOException) { }: an unreadable file is simply rewritten
         if let Ok(old) = read_all_text(path) {
             if old == text {
@@ -281,7 +285,7 @@ pub fn save_if_changed(path: impl AsRef<Path>, value: &Value) -> Result<()> {
 pub fn create_parent(path: &Path) -> Result<()> {
     if let Some(dir) = path.parent() {
         if !dir.as_os_str().is_empty() {
-            std::fs::create_dir_all(dir)?;
+            super::memfs::create_dir_all(dir)?;
         }
     }
     Ok(())

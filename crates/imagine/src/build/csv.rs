@@ -1,5 +1,6 @@
 //! Port of `src/Build/Csv.cs`: the snapshot spreadsheet: one row per snapshot, every field quoted (same format as before).
 
+use crate::data::memfs::MemPath;
 use std::path::Path;
 
 use indexmap::IndexMap;
@@ -19,7 +20,7 @@ impl CsvTable {
     pub fn load(path: impl AsRef<Path>) -> Result<CsvTable> {
         let path = path.as_ref();
         let mut t = CsvTable::default();
-        if !path.exists() {
+        if !path.mem_exists() {
             return Ok(t);
         }
         let mut records: Vec<Vec<String>> = parse(&json::read_all_text(path)?).into_iter().map(|r| r.into_iter().map(unmark).collect()).collect();

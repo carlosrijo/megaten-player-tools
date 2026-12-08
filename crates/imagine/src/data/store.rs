@@ -1,5 +1,6 @@
 //! Port of `src/Data/Store.cs`: the tool's own files: caches from earlier snapshots and the page data it builds.
 
+use crate::data::memfs::MemPath;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -78,6 +79,9 @@ impl Store {
         skill_icon_dir: "dash", "skill-icons";
         /// The game client's folder as last seen running, so icons can be read from it when the game is closed.
         client_dir_path: "cache", "client-dir.txt";
+        /// The status effects (incense, food, buff items...) on the character at the last "Capture live", with when each
+        /// ends (calc::live_effects).
+        live_effects_path: "cache", "live-effects.json";
         tooltips_path: "tooltips.txt";
         expertise_ranks_path: "expertise-ranks.json";
     }
@@ -171,7 +175,7 @@ impl Store {
     }
 
     fn save_toggles_as(&self, ids: impl IntoIterator<Item = i32>, from_game: bool) -> Result<()> {
-        let alignment = if self.profile_path().exists() { Some(self.alignment()?) } else { None };
+        let alignment = if self.profile_path().mem_exists() { Some(self.alignment()?) } else { None };
         let mut distinct: Vec<i32> = Vec::new();
         for i in ids {
             if !distinct.contains(&i) {
@@ -270,7 +274,7 @@ impl Store {
 
     /// Changes some profile keys and keeps the rest.
     fn update_profile(&self, set: impl FnOnce(&mut Map<String, Value>)) -> Result<()> {
-        std::fs::create_dir_all(self.cache_dir())?;
+        crate::data::memfs::create_dir_all(self.cache_dir())?;
         let path = self.profile_path();
         let mut o = match self.load_json(&path)?.unwrap_or(Value::Null) {
             Value::Object(m) => m,
@@ -386,7 +390,7 @@ impl Store {
                 sb.push_str("\r\n");
             }
         }
-        std::fs::create_dir_all(&self.dir)?;
+        crate::data::memfs::create_dir_all(&self.dir)?;
         crate::data::json::write_atomic(self.tooltips_path(), sb)?;
         Ok(())
     }
@@ -415,7 +419,7 @@ impl Store {
     /// The character level saved with tooltips.txt (0 when not saved).
     pub fn tooltips_level(&self) -> Result<i32> {
         let path = self.tooltips_path();
-        if !path.exists() {
+        if !path.mem_exists() {
             return Ok(0);
         }
         let text = json::read_all_text(&path)?;
@@ -500,6 +504,6 @@ impl Store {
     /// `File.Exists(path) ? Json.Load(path) : null`.
     pub fn load_json(&self, path: impl AsRef<Path>) -> Result<Option<Value>> {
         let path = path.as_ref();
-        if path.exists() { Ok(Some(json::load(path)?)) } else { Ok(None) }
+        if path.mem_exists() { Ok(Some(json::load(path)?)) } else { Ok(None) }
     }
 }

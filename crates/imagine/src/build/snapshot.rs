@@ -5,6 +5,7 @@
 //!  * Information window closed -> gear from the gear grid, level from the nameplate, the 12 stats and HP/MP from the
 //!                                 last window snapshot, gear bonuses from cached tooltips.
 
+use crate::data::memfs::MemPath;
 use std::sync::Arc;
 
 use chrono::{Local, NaiveDateTime};
@@ -84,7 +85,7 @@ fn slot_label(k: usize) -> String {
 
 /// `File.GetLastWriteTime` as a local time.
 fn last_write_time(path: &std::path::Path) -> Option<NaiveDateTime> {
-    let t = std::fs::metadata(path).ok()?.modified().ok()?;
+    let t = crate::data::memfs::modified(path)?;
     Some(chrono::DateTime::<Local>::from(t).naive_local())
 }
 
@@ -102,7 +103,7 @@ impl Snapshot {
     /// what it adds per combat stat worked out at that row's level. Older rows keep the demon they were taken with.
     /// False when the CSV has no rows.
     pub fn put_demon_on_latest_row(&self, csv_path: &str, d: &DigitalizeSave) -> Result<bool> {
-        if !std::path::Path::new(csv_path).exists() {
+        if !std::path::Path::new(csv_path).mem_exists() {
             return Ok(false);
         }
         let mut t = CsvTable::load(csv_path)?;
@@ -129,13 +130,20 @@ impl Snapshot {
     }
 
     pub fn take(&self, name: &str, csv_path: &str, ignore_window: bool) -> Result<SnapshotResult> {
+        self.take_with(name, csv_path, ignore_window, false)
+    }
+
+    /// [`Self::take`]; `keep_digitalize`: the digitalize demon is the saved one (not looked for in the game: 1.5 s of
+    /// the read). Capture live's quick read after a gear or stats change, when the game's digitalize flag and demon
+    /// have not changed since its last whole read.
+    pub fn take_with(&self, name: &str, csv_path: &str, ignore_window: bool, keep_digitalize: bool) -> Result<SnapshotResult> {
         let store: &Store = &self.ctx.store;
         let data = &*self.ctx.data;
         let proc = client_reader::find_client(name)?;
         let mem = GameMemory::new(proc.id())?;
         let started = std::time::Instant::now();
         crate::log_info!("snapshot: reading client pid {} ({}), game memory opened read-only", proc.id(), proc.folder);
-        std::fs::create_dir_all(store.cache_dir())?;
+        crate::data::memfs::create_dir_all(store.cache_dir())?;
         let now = Local::now().naive_local();
 
         let known_items = data.items()?;
@@ -156,7 +164,7 @@ impl Snapshot {
         }
 
         // Game's equipment-set table (static game data): re-read once per client start.
-        if !store.set_table_path().exists() || last_write_time(&store.set_table_path()).is_none_or(|t| t < proc.started) {
+        if !store.set_table_path().mem_exists() || last_write_time(&store.set_table_path()).is_none_or(|t| t < proc.started) {
             let sets = log::timed("snapshot: equipment-set table", || client_reader::read_set_table(&mem), |t| match t {
                 Some(t) => format!("found, {} sets", t.len()),
                 None => "not found".into(),
@@ -168,17 +176,22 @@ impl Snapshot {
 
         // The digitalize demon (the one in use now, else the saved one). While digitalized, the window's stats include
         // the demon, so they're not taken as the character's own: the saved ones are used instead.
-        let digi = log::timed("snapshot: digitalize demon", || DigitalizeSave::read(&mem, store, data, now), |r| match r {
-            Ok(Some(d)) => format!("found, {}", if d.digitalized_when_taken { "digitalized now" } else { "not digitalized" }),
-            Ok(None) => "no demon to go by".into(),
-            Err(_) => "failed".into(),
-        })?;
-        if let Some(d) = &digi {
-            d.save(store)?;
-            if let Some(dm) = &d.demon {
-                DigitalizeSave::save_icon(store, data, proc.id(), dm.r#type)?;
+        let digi = if keep_digitalize {
+            DigitalizeSave::load(store)?
+        } else {
+            let digi = log::timed("snapshot: digitalize demon", || DigitalizeSave::read(&mem, store, data, now), |r| match r {
+                Ok(Some(d)) => format!("found, {}", if d.digitalized_when_taken { "digitalized now" } else { "not digitalized" }),
+                Ok(None) => "no demon to go by".into(),
+                Err(_) => "failed".into(),
+            })?;
+            if let Some(d) = &digi {
+                d.save(store)?;
+                if let Some(dm) = &d.demon {
+                    DigitalizeSave::save_icon(store, data, proc.id(), dm.r#type)?;
+                }
             }
-        }
+            digi
+        };
         let mut tips = store.load_tooltip_cache()?;
         // Digitalized or not is the game's own flag (the progress object's digitalized demon), not whether that demon's
         // record was found: when the record isn't loaded, the saved demon stands in and its object id doesn't match,
@@ -285,7 +298,7 @@ impl Snapshot {
             r.texts = r.items.iter().map(|id| tip_text(&tips, *id)).collect();
         } else {
             r.source = "cache".into();
-            if !store.last_stats_path().exists() {
+            if !store.last_stats_path().mem_exists() {
                 return Err(user_error("No saved stats yet: the stats couldn't be read now (while digitalized they include the demon). Take the first snapshot when not digitalized."));
             }
             let Some(live) = &live else {
@@ -307,7 +320,7 @@ impl Snapshot {
         // Tarot/soul enchant ids come from the live gear grid (same items as the window when the window is trusted).
         // Each worn item's record (when read): its bonuses then come from ids and server data, not its tooltip.
         let WornRead { tarot, soul, details, kept } = worn_records(grid.as_ref(), &r.items, || {
-            if store.tooltips_path().exists() { store.load_tooltips().ok() } else { None }
+            if store.tooltips_path().mem_exists() { store.load_tooltips().ok() } else { None }
         });
         if kept > 0 {
             crate::log_info!("snapshot: item records not read for {kept} slot{}; kept the last snapshot's (same items worn)", if kept == 1 { "" } else { "s" });
@@ -424,7 +437,7 @@ impl Snapshot {
         let gear_cols: Vec<String> = t.columns.iter().filter(|c| c.starts_with("Gear: ")).cloned().collect();
         // What the latest snapshot read, slot by slot: the only place an unlisted item's id survives for rows without ids.
         let mut last_read: Option<Vec<i32>> = None;
-        if store.tooltips_path().exists() {
+        if store.tooltips_path().mem_exists() {
             let mut recs = store.load_tooltips()?;
             recs.sort_by_key(|r| r.index);
             if recs.len() == 15 {
@@ -576,10 +589,10 @@ impl Snapshot {
         let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let dir = path.parent().map(std::path::Path::to_path_buf).unwrap_or_else(|| std::path::PathBuf::from("."));
         let backup = dir.join(format!("{stem}.backup-before-item-names-{}.csv", Local::now().format("%Y%m%d-%H%M%S")));
-        if backup.exists() {
+        if backup.mem_exists() {
             return Err(anyhow::anyhow!("The file '{}' already exists.", backup.display()));
         }
-        std::fs::copy(csv_path, &backup)?;
+        crate::data::memfs::copy(csv_path, &backup)?;
         t.save(csv_path)?;
         Ok((log, Some(backup)))
     }

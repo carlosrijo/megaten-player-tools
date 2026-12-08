@@ -4,6 +4,7 @@
 //!
 //!   clients                                                     list the running clients and who is logged in to each
 //!   snapshot  [--name N] [--csv path] [--ignore-window]         read the game, append a CSV row, rebuild the page data
+//!   live      [--name N]                                        read the effects on the character now (incense, buffs...), rebuild (no CSV row)
 //!   rebuild   [--name N] [--csv path]                           rebuild the page data from saved files (no game needed)
 //!   recalc    [--name N] [--csv path]                           recompute every CSV row's gear bonuses, then rebuild
 //!   gear-names [--name N] [--csv path]                          name every CSV row's gear the game's way (backup first), then rebuild
@@ -120,7 +121,7 @@ fn run(opts: &HashMap<String, String>) -> Result<i32> {
             _ => return Err(user_error(format!("--log-level must be debug, info or warn, not '{v}'."))),
         },
     };
-    if matches!(cmd, "snapshot" | "rebuild" | "recalc" | "gear-names" | "sets" | "alignment" | "demon" | "expertise" | "toggles" | "extras" | "simulate" | "serve" | "clients" | "digilevels" | "doctor" | "crash-test") {
+    if matches!(cmd, "snapshot" | "live" | "rebuild" | "recalc" | "gear-names" | "sets" | "alignment" | "demon" | "expertise" | "toggles" | "extras" | "simulate" | "serve" | "clients" | "digilevels" | "doctor" | "crash-test") {
         let root = opts.get("data").map(PathBuf::from).unwrap_or_else(find_data_dir);
         let logs = root.join("logs");
         if log::init(&logs, level, &format!("{}, command '{cmd}'", about::build_info().line())) {
@@ -183,7 +184,7 @@ fn run(opts: &HashMap<String, String>) -> Result<i32> {
     }
     if cmd == "seal" {
         // Data into reference\sealed\data.bin (encrypted; the readable files never go in git):
-        //   seal [--tokusei <tokusei XML>] [--labels <labels.tsv>] [--gear-db <gear-db.local.json>] [--out <file>]
+        //   seal [--tokusei <tokusei XML>] [--sstatus <sstatus.xml>] [--labels <labels.tsv>] [--gear-db <gear-db.local.json>] [--out <file>]
         // An entry not given is kept from the sealed file as it is. Key: BABEL_PACK_KEY or .secrets\pack.key.
         use imagine::data::pack;
         let key = pack::key_for_sealing()?.ok_or_else(|| user_error("seal needs the key: .secrets\\pack.key (64 hex digits) or BABEL_PACK_KEY."))?;
@@ -199,6 +200,9 @@ fn run(opts: &HashMap<String, String>) -> Result<i32> {
         };
         if let Some(f) = get("tokusei") {
             put(pack::TOKUSEI, pack::strip_xml(&imagine::data::json::read_all_text(Path::new(f))?).into_bytes());
+        }
+        if let Some(f) = get("sstatus") {
+            put(pack::SSTATUS, pack::strip_xml(&imagine::data::json::read_all_text(Path::new(f))?).into_bytes());
         }
         if let Some(f) = get("labels") {
             put(pack::LABELS, std::fs::read(f)?);
@@ -352,7 +356,7 @@ fn run(opts: &HashMap<String, String>) -> Result<i32> {
     }
     // The character a command works on, with its pipeline (the C# `name`, `csv` and `pipe`).
     let mut chosen: Option<(Target, Pipeline)> = None;
-    if matches!(cmd, "snapshot" | "rebuild" | "recalc" | "gear-names" | "sets" | "alignment" | "demon" | "expertise" | "toggles" | "extras" | "simulate" | "serve" | "comp-demons" | "community-build") {
+    if matches!(cmd, "snapshot" | "live" | "rebuild" | "recalc" | "gear-names" | "sets" | "alignment" | "demon" | "expertise" | "toggles" | "extras" | "simulate" | "serve" | "comp-demons" | "community-build") {
         // Which character: --name, else the one logged in (snapshot, sets) or the only one with saved data (rebuild, recalc).
         // Each character has its own folder and CSV (data\characters.json). --data / --csv point somewhere else instead,
         // which is how tests run on copies.
@@ -369,6 +373,53 @@ fn run(opts: &HashMap<String, String>) -> Result<i32> {
             print_snapshot(&t.name, &r);
             console::write_line(&format!("Expertise: {ranks} ranked (incl. computed chains)"));
             rebuild(t, pipe)?;
+            Ok(0)
+        }
+        "live" => {
+            // "Capture live" without the snapshot: the status effects on the character now (incense, food, buff items,
+            // skills' buffs) and what they give, worked out like the page data. Nothing is written: as in the app's
+            // Capture live, every data file stays in memory (data::memfs).
+            let _mem = imagine::data::memfs::enter(imagine::data::memfs::Overlay::new());
+            let (t, pipe) = need(&chosen)?;
+            pipe.capture_live_effects(&t.name)?;
+            rebuild(t, pipe)?;
+            let live = imagine::data::json::load(imagine::data::store::Store::new(&t.data_dir).dash_dir().join("live.json"))?;
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+            for e in imagine::data::json::arr(live.get("effects")) {
+                let left = match e.get("ends").and_then(serde_json::Value::as_i64) {
+                    Some(end) => format!("{} min left", (end - now).max(0) / 60),
+                    None => "no timer".to_string(),
+                };
+                let stack = imagine::data::json::int(e.get("stack"));
+                let lines: Vec<String> = imagine::data::json::arr(e.get("lines")).filter_map(|l| imagine::data::json::str(l.get("text"))).collect();
+                console::write_line(&format!("{}{} ({left}): {}", imagine::data::json::str(e.get("name")).unwrap_or_default(), if stack > 1 { format!(" x{stack}") } else { String::new() }, if lines.is_empty() { "no numbers".to_string() } else { lines.join(", ") }));
+            }
+            // --watch S: the app's live loop for S seconds (a tick every 2 s): HP/MP, digitalized, and when the effects change
+            if let Some(secs) = get("watch").and_then(|s| s.parse::<u64>().ok()) {
+                let end = std::time::Instant::now() + std::time::Duration::from_secs(secs);
+                let mut session = None;
+                while std::time::Instant::now() < end {
+                    match pipe.live_tick(&t.name, &mut session) {
+                        Ok(k) => {
+                            let v = &k.vitals;
+                            // the gear as a short fingerprint: worn pieces, and a checksum of item and object ids
+                            let gear = match &k.gear {
+                                Some(g) => format!("gear {} worn #{:08x}", g.iter().filter(|x| x.0 > 0).count(), g.iter().fold(0u32, |a, x| a.rotate_left(5) ^ (x.0 as u32) ^ (x.1 as u32))),
+                                None => "gear not read".to_string(),
+                            };
+                            console::write_line(&format!(
+                                "Lv {} HP {}/{} MP {}/{}{} · {} effects · {gear}{}",
+                                v.level, v.hp, v.max_hp, v.mp, v.max_mp, if v.digitalized { " · digitalized" } else { "" }, k.effects, if k.changed { " · changed" } else { "" }
+                            ));
+                            if k.changed {
+                                rebuild(t, pipe)?;
+                            }
+                        }
+                        Err(e) => console::write_line(&format!("not read: {e}")),
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                }
+            }
             Ok(0)
         }
         "toggles" => {
@@ -623,7 +674,7 @@ fn resolve_character(cmd: &str, opts: &HashMap<String, String>) -> Result<Target
     let with_data = opts.contains_key("data");
     let mut known = if with_data { Some(Characters::read_only(&root)) } else { Some(Characters::new(&root, &default_name(), &default_csv()?)?) };
     let mut name = opts.get("name").cloned();
-    if name.is_none() && matches!(cmd, "snapshot" | "sets" | "demon" | "expertise") {
+    if name.is_none() && matches!(cmd, "snapshot" | "live" | "sets" | "demon" | "expertise") {
         let in_game = logged_in();
         if in_game.is_empty() {
             return Err(user_error("No running client has a character logged in."));

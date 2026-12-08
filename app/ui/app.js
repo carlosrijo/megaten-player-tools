@@ -185,6 +185,8 @@
       const pending = new Map();
       wv.addEventListener('message', (ev) => {
         const m = ev.data;
+        // the app's own messages: the live capture (live.rs)
+        if (m && m.live && m.id === undefined) { window.dispatchEvent(new CustomEvent('babel-live', { detail: m.live })); return; }
         if (!m || !pending.has(m.id)) return;
         const p = pending.get(m.id); pending.delete(m.id);
         if (m.ok) p.resolve(m.result); else p.reject(Object.assign(new Error(m.error || 'Something went wrong.'), { kind: m.kind }));
@@ -195,7 +197,7 @@
     // the theme is kept in the browser. Anything else needs the desktop app.
     if (WEB) {
       const settings = { theme: store.get('theme') || 'system' };
-      const none = { snapshots: [], gear: [], expertise: [], bonuses: [], ranks: null, digitalize: null, icons: {}, unlocks: [], summoned: null, meta: {} };
+      const none = { snapshots: [], gear: [], expertise: [], bonuses: [], ranks: null, digitalize: null, icons: {}, unlocks: [], summoned: null, live: null, meta: {} };
       let demo = null;   // what the character pages show, once fetched: the player's own (Open in browser) or the demo
       // the player's own character, sent from BABEL: { gone } when it isn't there any more (30 days without an upload).
       // The browser preview (on this PC) keeps its pretend uploads in this browser instead (ids starting "Preview").
@@ -319,10 +321,12 @@
           snapshots = snapshots.filter((x) => !fakeGone.has(x.taken_at));   // deleted here: gone until the page is reloaded
           // (the saved one when there is one, as the app shows it: its real skills, Demon Force, ranks and stats)
           const summoned = empty ? null : Q.get('summoned') === '0' ? null : (await get(dd + 'dash/summoned.json', null)) || (await this.call('compDemons', { cached: true })).find((d) => d.summoned) || null;
+          // the effects on the character at the last Capture live (dashlive.json); ?live=0 shows none
+          const live = empty || Q.get('live') === '0' ? null : await get(dd + 'dash/live.json', null);
           const pf = empty ? null : await get('../../data/cache/profile.json', null);
           const savedAt = pf && /^Updated (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(String(pf.note || ''));
           const togglesSource = !pf ? null : pf.toggles_source || (pf.toggles && savedAt ? 'saved, ' + savedAt[1] : null);
-          return { snapshots, gear, expertise, bonuses, ranks, digitalize, icons, unlocks, summoned, meta: { togglesSource, character: fake.active, alignment: (fake.align && fake.align[fake.active]) || 'NEUTRAL', alignmentKnown: fake.active === 'Rubito' || !!(fake.align && fake.align[fake.active]), csv: settings.csv, dataDir: settings.dataDir, gameRunning: fake.clients.length > 0, picture: fakePic[fake.active] || null, autoPicture: fakeAuto[fake.active] !== false, demonPicture: empty ? null : '../../data/dash/demon.png', skillIcons: empty ? null : '../../data/dash/skill-icons/' } };
+          return { snapshots, gear, expertise, bonuses, ranks, digitalize, icons, unlocks, summoned, live, meta: { togglesSource, character: fake.active, alignment: (fake.align && fake.align[fake.active]) || 'NEUTRAL', alignmentKnown: fake.active === 'Rubito' || !!(fake.align && fake.align[fake.active]), csv: settings.csv, dataDir: settings.dataDir, gameRunning: fake.clients.length > 0, picture: fakePic[fake.active] || null, autoPicture: fakeAuto[fake.active] !== false, demonPicture: empty ? null : '../../data/dash/demon.png', skillIcons: empty ? null : '../../data/dash/skill-icons/' } };
         }
         // Open in browser: the export is the page data with no paths; "sending" keeps it in this browser (the website
         // mode reads it back, ids "Preview...") and opens the website mode in a new tab, as BABEL opens the website
@@ -346,6 +350,19 @@
           if (Q.get('snap') === 'fail') throw Object.assign(new Error('ImagineClient is not running.'), { kind: 'user' });
           return { source: Q.get('snap') === 'live' ? 'window' : 'cache', statsNote: 'Saved 2026-11-22 21:06', missing: '', level: 95, ranks: 31 };
         }
+        // Capture live: the stand-in can't read the game. Start answers as the app would and opens the live panel's own
+        // page (live.html, which shows a sample in the browser); the page shows the saved dash\live.json
+        if (cmd === 'liveStart') {
+          await wait(1200);
+          if (Q.get('snap') === 'fail') throw Object.assign(new Error('ImagineClient is not running.'), { kind: 'user' });
+          fake.live = { running: true, name: fake.active, since: new Date().toISOString().slice(0, 19) };
+          if (Q.get('panel') !== '0') fake.liveWin = window.open('live.html', 'babel-live', 'popup,width=340,height=640');
+          return fake.live;
+        }
+        if (cmd === 'liveStop') { fake.live = { running: false }; return fake.live; }
+        if (cmd === 'liveState') return fake.live || { running: false };
+        // the panel's numbers: straight to the preview's panel window (the app keeps them and sends them with each reading)
+        if (cmd === 'livePanelSheet') { if (fake.liveWin && !fake.liveWin.closed) fake.liveWin.postMessage({ sheet: args.sheet }, location.origin); return true; }
         if (cmd === 'status') return { gameRunning: fake.clients.length > 0, busy: false, clientsChanged: false };
         if (cmd === 'menuIcons') return {};   // the menu bar's buttons come from the game's files: just the words here
         if (cmd === 'pictureSource') return fakeSrc[fake.active] || null;
@@ -663,6 +680,48 @@
     const kinds = [...new Set(((row && row.parts) || []).filter((p) => p.kind === 'expertise' || p.kind === 'clan').map((p) => KIND[p.kind]))];
     return kinds.length ? kinds.join(' + ') : 'Expertise';
   };
+  /** The effects on the character at the last Capture live that are still on (dash\live.json), soonest end first. */
+  const liveEffects = () => {
+    const L = S.data && S.data.live, now = Date.now() / 1000;
+    return (L && Array.isArray(L.effects) ? L.effects : []).filter((e) => e.ends === null || e.ends === undefined || e.ends > now)
+      .sort((a, b) => (a.ends ?? Infinity) - (b.ends ?? Infinity));
+  };
+  /** "12 min left", "3 h 5 min left", "2 days left"; "no timer" for an effect without one. */
+  const timeLeft = (ends) => {
+    if (ends === null || ends === undefined) return 'no timer';
+    const s = Math.max(0, ends - Date.now() / 1000);
+    if (s < 60) return 'less than a minute left';
+    if (s < 3600) return `${Math.floor(s / 60)} min left`;
+    if (s < 86400) return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min left`;
+    const d = Math.floor(s / 86400);
+    return `${d} day${d === 1 ? '' : 's'} left`;
+  };
+  /**
+   * The bonus rows without the active effects whose time is up since the page data was made: their parts go, and
+   * the totals (and "live") lose what they gave. A row only they made goes too. Changes S.data.bonuses in place.
+   */
+  function dropEndedEffects() {
+    const now = Date.now() / 1000;
+    const ended = (p) => p.kind === 'live' && p.ends !== null && p.ends !== undefined && p.ends <= now;
+    S.data.bonuses = (S.data.bonuses || []).filter((row) => {
+      const parts = Array.isArray(row.parts) ? row.parts : [];
+      const gone = parts.filter(ended);
+      if (!gone.length) return true;
+      if (gone.length === parts.length) return false;
+      row.parts = parts.filter((p) => !ended(p));
+      if (isTrue(row.counted)) gone.forEach((p) => {
+        const v = n0(p.value), digiOnly = isTrue(p.digi);
+        if (!digiOnly) { row.total = round2(n0(row.total) - v); row.live = round2(n0(row.live) - v); }
+        if (row.total_digi !== null && row.total_digi !== undefined) row.total_digi = round2(n0(row.total_digi) - v);
+        row.live_digi = round2(n0(row.live_digi) - v);
+      });
+      return true;
+    });
+    // again when the next one runs out (the page then counts it no longer)
+    clearTimeout(dropEndedEffects.timer);
+    const next = Math.min(...S.data.bonuses.flatMap((r) => (r.parts || []).filter((p) => p.kind === 'live' && p.ends > now).map((p) => p.ends)));
+    if (Number.isFinite(next)) dropEndedEffects.timer = setTimeout(() => { derive(); render(); }, Math.min(2 ** 31 - 1, (next - now) * 1000 + 500));
+  }
   /** "Alilat (summoned)": the summoned demon's name as its bonus parts carry it (empty when it gives nothing). */
   // "Alilat (summoned)". Only a "summoned" part's source is the demon: the partner's own parts are named by what gives them
   // (an epitaph such as God's Majesty, a trait, a skill), so when a partner has only those, its name comes from the demon list.
@@ -689,7 +748,7 @@
     ['Combat', 'Combat', 'You · combat'], ['Stats', 'Stats', 'You · stats'], ['Affinity', 'Affinity', 'You · affinity'], ['Other', 'Other', 'You · other'],
     ['Partner', 'Partner', 'Your partner'], ['Only in some fights', 'Situational', 'Only in some fights · not added to the totals'],
   ];
-  const KIND = { item: 'Item', mod: 'Mod', tarot: 'Tarot', soul: 'Soul fusion', appearance: 'Appearance', set: 'Set bonus', 'fusion set': 'Fusion set', expertise: 'Expertise', clan: 'Clan bonuses', dlevel: 'Digitalize level', quest: 'Quest bonus', compendium: 'Compendium', demon: 'Digitalize demon', summoned: 'Summoned demon', own: 'Its own', epitaph: 'Demon equipment', feature: 'Feature', skill: 'Its skill', force: 'Demon Force', 'mitama set': 'Mitama', mitama: 'Mitama', stats: 'Your stats' };
+  const KIND = { item: 'Item', mod: 'Mod', tarot: 'Tarot', soul: 'Soul fusion', appearance: 'Appearance', set: 'Set bonus', 'fusion set': 'Fusion set', expertise: 'Expertise', clan: 'Clan bonuses', dlevel: 'Digitalize level', quest: 'Quest bonus', compendium: 'Compendium', demon: 'Digitalize demon', summoned: 'Summoned demon', own: 'Its own', epitaph: 'Demon equipment', feature: 'Feature', skill: 'Its skill', force: 'Demon Force', 'mitama set': 'Mitama', mitama: 'Mitama', stats: 'Your stats', live: 'Active effect' };
   /** What the summoned partner's own skills, equipment and Demon Force give the partner itself (the bonus list's part kinds). */
   const OWN_KINDS = new Set(['epitaph', 'feature', 'skill', 'force', 'mitama set', 'own']);
   const KIND_ORDER = ['item', 'mod', 'tarot', 'soul', 'appearance', 'set', 'fusion set', 'expertise', 'clan', 'dlevel', 'quest', 'compendium', 'demon', 'epitaph', 'feature', 'skill', 'force', 'mitama set', 'own'];
@@ -747,6 +806,7 @@
 
   const S = {
     data: null, meta: {}, v: null,
+    live: { running: false },   // Capture live (live.rs): { running, name, since }
     settings: { character: 'Rubito', csv: '', theme: 'system', dataDir: '' },
     mode: Q.get('mode') || store.get('mode') || 'normal',
     page: Q.get('page') || 'overview',   // always opens on Overview (the last page is not remembered; the website's is the demo character's)
@@ -811,6 +871,7 @@
 
   /** Everything worked out from the loaded data, once per load. */
   function derive() {
+    dropEndedEffects();
     const d = S.data;
     const snaps = d.snapshots.slice().sort((a, b) => String(a.taken_at).localeCompare(String(b.taken_at)));
     const latest = snaps[snaps.length - 1] || null;
@@ -829,17 +890,19 @@
       const summoned = n0((bonusRowOf(k, label, unit) || {}).summoned);
       // what VIT and SPD take off cooldown, each mode with its own stats
       const statsRow = bonusRowOf(k, label, unit) || {}, stats = n0(statsRow.stats), statsDigi = n0(statsRow.stats_digi);
-      by[k] = { stat: k, label, unit, gear, gearDigi, exp, demon, summoned, stats, statsDigi };
+      // what the effects on you now give (incense, food, buff items: Capture live), in both modes
+      const live = n0(statsRow.live), liveDigi = n0(statsRow.live_digi);
+      by[k] = { stat: k, label, unit, gear, gearDigi, exp, demon, summoned, stats, statsDigi, live, liveDigi };
     });
     // XP lines: no snapshot column, they come from the Bonuses rows (gear, expertise / clan, demon as that page works them out)
     OTHER_STATS.forEach(([k, label, unit]) => {
       const row = bonusRowOf(k, label, unit);
       // always a line, 0% when the character has nothing for it (no Bonuses row then): the sheet reads the same for everyone
-      if (!row) { by[k] = { stat: k, label, unit, gear: 0, gearDigi: 0, exp: 0, demon: 0, summoned: 0, stats: 0, statsDigi: 0 }; return; }
-      if (k === 'xp_partner') { by[k] = { stat: k, label, unit, gear: 0, gearDigi: 0, exp: 0, demon: 0, summoned: 0, stats: 0, statsDigi: 0 }; return; }   // worked out in stat(): it follows the summoned demon
+      if (!row) { by[k] = { stat: k, label, unit, gear: 0, gearDigi: 0, exp: 0, demon: 0, summoned: 0, stats: 0, statsDigi: 0, live: 0, liveDigi: 0 }; return; }
+      if (k === 'xp_partner') { by[k] = { stat: k, label, unit, gear: 0, gearDigi: 0, exp: 0, demon: 0, summoned: 0, stats: 0, statsDigi: 0, live: 0, liveDigi: 0 }; return; }   // worked out in stat(): it follows the summoned demon
       const gear = n0(row.gear);
       by[k] = { stat: k, label, unit, gear, gearDigi: row.gear_digi === null || row.gear_digi === undefined ? gear : n0(row.gear_digi),
-        exp: n0(row.expertise), demon: n0(row.demon), summoned: n0(row.summoned), stats: n0(row.stats), statsDigi: n0(row.stats_digi) };
+        exp: n0(row.expertise), demon: n0(row.demon), summoned: n0(row.summoned), stats: n0(row.stats), statsDigi: n0(row.stats_digi), live: n0(row.live), liveDigi: n0(row.live_digi) };
     });
     // Which bonuses each item / set contributes to: from the per-source parts of the all-bonuses list.
     const setKey = (text) => { const m = /\((?:\d+\/\d+, )?(fusion set|set) (\d+)\)\s*$/.exec(String(text || '')); return m ? `${m[1]}:${m[2]}` : null; };
@@ -890,6 +953,47 @@
     const gearOf = (part) => gearByKey.get(partKey(part));
     S.v = { snaps, latest, by, gear, ranks, cols, gearOf };
     if (!gear.some((g) => g.row === S.gear.sel)) S.gear.sel = gear.length ? gear[0].row : null;
+    if (S.live && S.live.running) sendLiveSheet();
+  }
+
+  /**
+   * The Overview's "Key stats and affinities" for the live panel (live.html), in both modes so the panel follows the
+   * game (digitalized or not): the sheet's groups and lines as the Overview has them (`SHEET`, `stat()`), each line with
+   * its cap and the effects in it (to drop one the moment it ends), and the affinity table (`affinity()`). Sent to the
+   * app (`livePanelSheet`), which passes it on with every reading; again after every load while Capture live runs.
+   */
+  function liveSheet() {
+    const keep = S.mode, out = { groups: [], aff: {} };
+    const parts = (k, label, unit) => ((bonusRowOf(k, label, unit) || {}).parts || []).filter((p) => p.kind === 'live')
+      .map((p) => ({ value: n0(p.value), ends: p.ends ?? null, digi: isTrue(p.digi), source: p.source }));
+    try {
+      const modes = { normal: {}, digi: {} };
+      for (const m of ['normal', 'digi']) {
+        S.mode = m;
+        SHEET.flat().forEach(([, stats]) => stats.forEach(([k]) => { const r = stat(k); if (r) modes[m][k] = r.total; }));
+        out.aff[m] = affinity();
+      }
+      SHEET.flat().forEach(([title, stats]) => out.groups.push({
+        title,
+        rows: stats.filter(([k]) => k in modes.normal).map(([k, label]) => {
+          const r = S.v.by[k];
+          return { key: k, label, unit: r.unit, cap: CAPS[k] ?? null, total: modes.normal[k], totalDigi: modes.digi[k], live: parts(k, r.label, r.unit) };
+        }),
+      }));
+      // the affinity table's rows: element, boost, cap, resistance
+      const rows = (a) => a.boost.map((b, i) => ({ name: b.name, boost: b.total, cap: a.cap[i].total, res: a.resistance[i].total }));
+      out.aff = { normal: rows(out.aff.normal), digi: rows(out.aff.digi) };
+    } finally {
+      S.mode = keep;
+    }
+    out.demon = S.data.digitalize ? S.data.digitalize.demon || null : null;
+    return out;
+  }
+  let liveSheetTimer = 0;
+  /** Send the live panel the Overview's numbers (a moment after a load, once). */
+  function sendLiveSheet() {
+    clearTimeout(liveSheetTimer);
+    liveSheetTimer = setTimeout(() => { if (S.v && S.data) host.call('livePanelSheet', { sheet: liveSheet() }).catch(() => {}); }, 50);
   }
   /** One combat stat in the current mode. */
   function stat(k) {
@@ -897,8 +1001,8 @@
     if (!r) return null;
     if (k === 'xp_partner') r = { ...r, exp: digi() ? 0 : partnerXp(bonusRowOf(k, r.label, r.unit)).value };
     const gear = digi() ? r.gearDigi : r.gear;
-    const demonNow = digi() ? r.demon : 0, summonedNow = digi() ? 0 : r.summoned, statsNow = digi() ? r.statsDigi : r.stats;
-    return { ...r, gearNow: gear, demonNow, summonedNow, statsNow, total: round2(gear + r.exp + demonNow + summonedNow + statsNow), extra: round2(r.gearDigi - r.gear) };
+    const demonNow = digi() ? r.demon : 0, summonedNow = digi() ? 0 : r.summoned, statsNow = digi() ? r.statsDigi : r.stats, liveNow = n0(digi() ? r.liveDigi : r.live);
+    return { ...r, gearNow: gear, demonNow, summonedNow, statsNow, liveNow, total: round2(gear + r.exp + demonNow + summonedNow + statsNow + liveNow), extra: round2(r.gearDigi - r.gear) };
   }
 
   // ---------- tooltip ----------
@@ -1298,9 +1402,18 @@
     g.dataset.tip = !st.scanned ? 'Checking which characters are logged in' : mine ? `Logged in on ${mine.folder || 'a game client'}` : others.length ? `In game now: ${others.map((c) => c.character).join(', ')}. Click the name on the left to switch.` : 'Start the game and log in';
     const snap = $('#snap');
     snap.disabled = S.busy;
-    $('#snap-label').textContent = S.busy ? 'Reading the game…' : 'Take snapshot';
+    $('#snap-label').textContent = S.busy && S.busyWhat !== 'live' ? 'Reading the game…' : 'Take snapshot';
     const ic = snap.querySelector('.btn-icon');
-    ic.replaceChildren(S.busy ? h('span', { class: 'spin' }) : icon('camera'));
+    ic.replaceChildren(S.busy && S.busyWhat !== 'live' ? h('span', { class: 'spin' }) : icon('camera'));
+    // Capture live: start, or, while it runs, stop (a live dot instead of the bolt)
+    const live = $('#live'), on = !!(S.live && S.live.running), working = S.busy && S.busyWhat === 'live';
+    live.disabled = S.busy;
+    live.classList.toggle('live-on', on);
+    live.setAttribute('aria-pressed', String(on));
+    live.dataset.tip = on ? `Reading ${S.live.name || 'your character'} live: effects, HP/MP, toggles. Click to stop.`
+      : 'Start reading the game live: your expertise, demons and the effects on you (incense, food, buff items), with a small window over the game. Everything it reads is kept in memory, nothing is saved: when you stop, the pages go back to your last snapshot. Read-only.';
+    $('#live-label').textContent = working ? (on ? 'Stopping…' : 'Starting…') : on ? 'Stop live' : 'Capture live';
+    live.querySelector('.btn-icon').replaceChildren(working ? h('span', { class: 'spin' }) : on ? h('span', { class: 'live-dot' }) : icon('bolt'));
   }
 
   // ---------- shared page pieces ----------
@@ -1542,17 +1655,18 @@
       // an element's affinity and cap are in the Affinity group ("Weapon based Affinity" is not an element: Other)
       if (!m || (m[2].toLowerCase() !== 'resist' && r.group !== 'Affinity')) return;
       const k = m[2].toLowerCase(), name = m[1].charAt(0).toUpperCase() + m[1].slice(1), map = by[k === 'affinity cap' ? 'cap' : k === 'resist' ? 'resistance' : 'boost'];
-      const e = map.get(name) || { name, gear: 0, exp: 0, demon: 0 };
+      const e = map.get(name) || { name, gear: 0, exp: 0, demon: 0, live: 0 };
       e.gear = round2(e.gear + n0(digi() && r.gear_digi !== null && r.gear_digi !== undefined ? r.gear_digi : r.gear));
       e.exp = round2(e.exp + n0(r.expertise));
       if (digi()) e.demon = round2(e.demon + n0(r.demon));
+      e.live = round2(e.live + n0(digi() ? r.live_digi : r.live));   // the effects on you (Capture live), in both modes
       map.set(name, e);
     });
     const rank = (n) => { const i = AFF_ORDER.indexOf(n); return i < 0 ? AFF_ORDER.length : i; };
     // the series share their spokes: every element with a boost, a resistance or a raised cap, in the game's order
-    const names = [...new Set([...by.boost.values(), ...by.resistance.values(), ...by.cap.values()].filter((e) => round2(e.gear + e.exp + e.demon)).map((e) => e.name))]
+    const names = [...new Set([...by.boost.values(), ...by.resistance.values(), ...by.cap.values()].filter((e) => round2(e.gear + e.exp + e.demon + e.live)).map((e) => e.name))]
       .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-    const list = (map) => names.map((name) => { const e = map.get(name) || { name, gear: 0, exp: 0, demon: 0 }; return { ...e, total: round2(e.gear + e.exp + e.demon) }; });
+    const list = (map) => names.map((name) => { const e = map.get(name) || { name, gear: 0, exp: 0, demon: 0, live: 0 }; return { ...e, total: round2(e.gear + e.exp + e.demon + e.live) }; });
     // the cap on each spoke: 100 plus what raises it (the raise keeps its gear / expertise / demon split)
     const cap = list(by.cap).map((e) => ({ ...e, raise: e.total, total: round2(100 + e.total) }));
     return { boost: list(by.boost), resistance: list(by.resistance), cap };
@@ -2145,7 +2259,7 @@
         : px.value ? `${px.demon.name} is ${px.demon.race}: the Sympathy skill for that race adds this to its XP.`
         : `${px.demon.name} is ${px.demon.race}, and no Sympathy skill you have covers that race (${px.races.length ? 'they cover ' + px.races.join(', ') : 'you have no Sympathy skill yet'}).`;
       const srcs = [['sw-gear', 'Gear', r.gearNow], ['sw-exp', px ? 'Demonology Sympathy' : expShareName(bonusRow0), r.exp], ...(digi() && DG ? [['sw-demon', DG.demon, r.demonNow]] : []),
-        ...(!digi() ? [['sw-demon', summonedName(), r.summonedNow]] : []), ['sw-base', 'Your stats', r.statsNow]].filter(([, , v]) => v);
+        ...(!digi() ? [['sw-demon', summonedName(), r.summonedNow]] : []), ['sw-base', 'Your stats', r.statsNow], ['sw-live', 'Active effects', r.liveNow]].filter(([, , v]) => v);
       const open = S.over.open === k;
       // a bar only where there is a cap, so every bar on the sheet means the same thing: how close to the cap
       // (full and soft red when past it, with an "Over cap" tag beside the name; by how much is in the tooltip and under the opened line)
@@ -2197,9 +2311,39 @@
     // affinity follow the shown mode, so the heading says which.
     page.append(sect('Key stats and affinities', digi() && DG ? `While digitalized with ${DG.demon}` : 'Not digitalized', null,
       h('div', { class: 'over-grid' }, h('div', { class: 'over-left' }, sheet, changesCard()), affinityCard())));
+    const fx = liveEffectsSect();
+    if (fx) page.append(fx);
 
-    page.append(h('p', { class: 'note', text: 'Not included anywhere: buffs, clan and title bonuses, and your partner demon\u2019s own stats. The game only works those out on the server. Pick your digitalize demon above to add what it gives.' }));
+    page.append(h('p', { class: 'note', text: (fx ? 'The effects above count in the totals while Capture live runs. ' : 'Incense, food and buff items count only while Capture live runs. ') + 'Not included anywhere: clan and title bonuses, and your partner demon\u2019s own stats. The game only works those out on the server. Pick your digitalize demon above to add what it gives.' }));
     return page;
+  }
+
+  /**
+   * The effects on the character at the last Capture live that are still on (incense, food, buff items, skills'
+   * buffs): the game's picture and name, what each gives as the totals count it, and the time left (the game's own
+   * description in its tooltip). Null when there are none.
+   */
+  function liveEffectsSect() {
+    const list = liveEffects();
+    if (!list.length) return null;
+    const L = S.data.live || {};
+    const shown = (l) => l.cond !== 'unparsed' && l.cond !== 'inactive';
+    const rows = list.map((e) => {
+      const pic = e.icon && S.meta.skillIcons ? S.meta.skillIcons + e.icon + '.png' : null;
+      const lines = (e.lines || []).filter(shown);
+      const what = lines.length ? lines.map((l) => l.text + (l.cond === 'digitalized' ? ' while digitalized' : l.cond === 'situational' ? ` (${l.note || 'only in some fights'})` : l.target === 'partner' ? ' (your partner)' : '')).join(' · ')
+        : 'Nothing the totals can count';
+      return h('li', { tabindex: 0, 'data-tip': [e.name, e.tip].filter(Boolean).join('\n') },
+        pic ? h('img', { class: 'live-ic', src: pic, alt: '' }) : h('span', { class: 'live-ic' }),
+        h('span', { class: 'live-name', text: e.name + (e.stack > 1 ? ` ×${e.stack}` : '') }),
+        h('span', { class: 'live-what' + (lines.length ? '' : ' zero'), text: what }),
+        h('span', { class: 'tag tag-live', text: timeLeft(e.ends) }));
+    });
+    const read = L.read_at ? when(new Date(L.read_at * 1000).toISOString()) : null;
+    return sect('Active effects', `${list.length} on you${read ? ` at Capture live, ${read}` : ''}`, null,
+      h('section', { class: 'card' }, h('ul', { class: 'live-list' }, rows),
+        h('p', { class: 'note', text: 'Numbers come from the game’s data for each effect, or, where that has none, from the effect’s own description.'
+          + (L.rough ? ' No day-long item was on, so the times left are worked out roughly and may run a little long.' : '') })));
   }
 
   /**
@@ -2406,6 +2550,7 @@
         piece ? withTip(gearIcon(piece), gearTip(piece)) : withTip(gearIcon(other), sourceTip(p, other)),
         h('span', { class: 'kind', text: KIND[p.kind] || p.kind || '' }),
         h('span', null, String(p.source).replace(/\s*\((?:fusion )?set \d+\)\s*$/, ''), crystal ? h('span', { class: 'part-from', text: crystal }) : null, isTrue(p.digi) && p.kind !== 'stats' ? h('span', { class: 'tag ' + (digi() ? 'tag-digi' : 'tag-off'), style: 'margin-left:8px', text: 'Digi only' }) : null, isTrue(p.toggle) ? toggleTag('margin-left:8px') : null,
+          p.kind === 'live' ? h('span', { class: 'tag tag-live', style: 'margin-left:8px', 'data-tip': 'On your character at the last Capture live. It counts until it runs out' + (p.ends ? ` (${timeLeft(p.ends)})` : '') + '.', text: timeLeft(p.ends) }) : null,
           p.kind === 'summoned' ? h('span', { class: 'tag ' + (digi() ? 'tag-off' : 'tag-demon'), style: 'margin-left:8px', 'data-tip': String(p.source).replace(/ \(summoned\)$/, '') + ' gives you this only while it is summoned beside you, not while you are digitalized', text: 'While summoned' }) : null,
           notes.length ? h('small', { text: notes.join(' · ') }) : null),
         h('span', { class: 'pv', text: p.value === null || p.value === undefined ? '' : fmt(p.value, row.unit, true) }));
@@ -2434,7 +2579,8 @@
     const passives = (r) => round2(n0(r.expertise) + (r.group === 'Partner' ? n0(r.mitama) : 0));
     const all = rowsOf.filter((r) => (digi() ? !summonedOnly(r) : !demonOnly(r)));
     const SM = digi() ? '' : summonedName();   // "Alilat (summoned)": a column of its own while a partner is out
-    const DG = S.data.digitalize, ncol = 4 + (digi() ? 1 : 0) + (SM ? 1 : 0);
+    const LV = all.some((r) => (r.parts || []).some((p) => p.kind === 'live'));   // an "Effects" column while effects are on
+    const DG = S.data.digitalize, ncol = 4 + (digi() ? 1 : 0) + (SM ? 1 : 0) + (LV ? 1 : 0);
     const page = h('div', { class: 'page' });
     page.append(pageHead(digi() && DG ? `Everything your gear, expertise and ${DG.demon} (digitalized) give. Click a row to see where each part comes from.`
       : 'Everything your gear and expertise give. Click a row to see where each part comes from.'));
@@ -2477,6 +2623,7 @@
                 counted ? capTag(n0(total), capOfBonus(r), r.unit, 'margin-left:8px') : null,
                 counted && toggleShare(r) ? h('span', { class: 'tag tag-off', style: 'margin-left:8px', 'data-tip': toggleShareText(r, 'this total'), text: `${fmt(toggleShare(r), r.unit, true)} from toggles` }) : null))),
             cell(gear), cell(passives(r)), digi() ? cell(r.demon) : null, SM ? cell(r.summoned === undefined ? 0 : r.summoned) : null,
+            LV ? cell(n0(digi() ? r.live_digi : r.live)) : null,
             counted ? cell(total, 'emph')
               : h('td', { class: 'num zero', 'data-tip': 'Depends on the fight, so it is not added up', text: '—' }));
           body.append(tr);
@@ -2497,6 +2644,7 @@
       h('thead', null, h('tr', null, h('th', { scope: 'col', text: 'Bonus' }), h('th', { scope: 'col', class: 'num', text: 'Gear' }),
         h('th', { scope: 'col', class: 'num', text: 'Passives', 'data-tip': 'What your passives give: expertise skills, digitalize levels, quest bonus, compendium, clan and other learned passives. On the Your partner rows it also has the partner’s Mitama bonuses.' }), digi() ? h('th', { scope: 'col', class: 'num', text: DG ? DG.demon : 'Demon' }) : null,
         SM ? h('th', { scope: 'col', class: 'num', text: SM, 'data-tip': 'Counts only while this demon is summoned beside you. It is left out of the digitalized totals.' }) : null,
+        LV ? h('th', { scope: 'col', class: 'num', text: 'Effects', 'data-tip': 'What the effects on you give (incense, food, buff items), read with Capture live. Each counts until it runs out.' }) : null,
         h('th', { scope: 'col', class: 'num', text: digi() ? 'Total, digitalized' : 'Total' }))), body)));
     page.append(h('p', { class: 'note', text: 'Gear includes tarot, soul fusions, mods, complete sets and appearance bonuses. For bonuses that only apply in some fights, the largest single value is shown.'
       + ' Cooldown and incantation totals also count what your stats take off: 2.5% per 10 VIT (cooldown) or INT (incantation), and 1.5% per 10 SPD for both. Cooldown stops at 95% off.'
@@ -12002,7 +12150,7 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
   // ---------- actions ----------
   async function reload() {
     const d = await host.call('load');
-    S.data = { snapshots: d.snapshots || [], gear: d.gear || [], expertise: d.expertise || [], bonuses: d.bonuses || [], ranks: d.ranks || null, digitalize: d.digitalize || null, icons: d.icons || {}, unlocks: d.unlocks || [], summoned: d.summoned || null };
+    S.data = { snapshots: d.snapshots || [], gear: d.gear || [], expertise: d.expertise || [], bonuses: d.bonuses || [], ranks: d.ranks || null, digitalize: d.digitalize || null, icons: d.icons || {}, unlocks: d.unlocks || [], summoned: d.summoned || null, live: d.live || null };
     S.meta = d.meta || {};
     keepGameArt(S.data.icons);
     if (!S.data.digitalize) S.mode = 'normal';   // no demon saved: there is nothing to be digitalized with (the choice itself is kept)
@@ -12578,7 +12726,75 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
       S.busy = false; renderChrome();
     }
   }
+  /**
+   * Capture live (live.rs): a live capture the player starts and stops. Starting reads everything a snapshot reads, the
+   * demons and the effects on the character (incense, food, buff items, skills' buffs) and opens the live panel over
+   * the game; then the app keeps reading every second and tells the page when something changed ({ live: { changed } }:
+   * the page loads again). The effects count in the totals while it runs (the page drops one when its time is up).
+   * Everything it reads is kept in memory (data::memfs): stopping (here, or the panel's Stop / ×) throws it away and the
+   * page loads the saved files again.
+   */
+  async function captureLive() {
+    if (S.busy) return;
+    // running: stopping asks first whether to keep this moment as a snapshot (#live-stop)
+    if (S.live.running) { $('#live-stop').showModal(); return; }
+    S.busy = true; S.busyWhat = 'live'; renderChrome();
+    assistantReact('work');
+    try {
+      S.live = await host.call('liveStart');
+      S.demons = null;
+      await reload();
+      assistantReact('ok');
+      const n = liveEffects().length;
+      toast('ok', 'Capture live is on', `${n ? `${n} effect${n === 1 ? '' : 's'} on you, counted in your totals.` : 'No effects on you right now.'} The live panel stays over the game; stop it there or here.`, 7000);
+    } catch (e) {
+      assistantReact('fail');
+      const [title, text] = explain(String(e && e.message || e));
+      toast('err', title, text, 0);
+      if (/No running client has|No character is selected/i.test(String(e && e.message))) scanClients();
+    } finally {
+      S.busy = false; S.busyWhat = null; renderChrome();
+    }
+  }
+  /** Stop Capture live; `save`: then a Take snapshot (it reads the game once more: this moment becomes a row). */
+  async function stopLive(save) {
+    if (S.busy) return;
+    S.busy = true; S.busyWhat = 'live'; renderChrome();
+    try {
+      S.live = await host.call('liveStop');
+    } catch (e) {
+      const [title, text] = explain(String(e && e.message || e));
+      toast('err', title, text, 0);
+    } finally {
+      S.busy = false; S.busyWhat = null; renderChrome();
+    }
+    afterLiveStop(save);
+  }
+  /** The pages after a stop: the saved files again, or (save) a snapshot of this moment first. */
+  async function afterLiveStop(save) {
+    if (save) { await takeSnapshot(); return; }
+    await reload();
+    toast('ok', 'Capture live stopped', 'Nothing was saved: the pages show your last snapshot again.', 5000);
+  }
+  document.querySelectorAll('[data-live-stop]').forEach((b) => b.addEventListener('click', () => {
+    $('#live-stop').close();
+    if (b.dataset.liveStop !== 'cancel') stopLive(b.dataset.liveStop === 'save');
+  }));
+  // what the live capture tells the page: it stopped (the panel's Stop: { save } says what the player picked there), or
+  // what it reads changed (load again)
+  window.addEventListener('babel-live', (ev) => {
+    const m = ev.detail || {};
+    if (m.running === false) {
+      const fromPanel = S.live.running && !S.busy;   // a stop from here is busy until its answer comes
+      S.live = { running: false }; renderChrome();
+      if (fromPanel) afterLiveStop(!!m.save);
+      return;
+    }
+    if (m.changed && !S.busy) reload();
+  });
+  host.call('liveState').then((s) => { if (s && typeof s === 'object') { S.live = s; renderChrome(); if (s.running) sendLiveSheet(); } }).catch(() => {});
   $('#snap').addEventListener('click', takeSnapshot);
+  $('#live').addEventListener('click', captureLive);
   $('#snap-help').addEventListener('click', openSnapSteps);
   $('#snap-steps-close').addEventListener('click', () => $('#snap-steps').close());
   $('#snap-steps-go').addEventListener('click', () => { $('#snap-steps').close(); takeSnapshot(); });
@@ -13934,7 +14150,7 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
         // the website: a character sent from BABEL that broke the page can be let go of here
         WEB && SHARE.saved() ? h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => { SHARE.forget(); location.reload(); } }, 'Forget on this browser') : null)));
     }
-    window.__babel = { S, takeSnapshot, assistant: A, host };   // for checking the page from DevTools (and for scripted runs: tours)
+    window.__babel = { S, takeSnapshot, assistant: A, host, liveSheet };   // for checking the page from DevTools (and for scripted runs: tours)
     cbFromLink();   // a Community Builds link (#build=<id>): that build
     window.addEventListener('hashchange', cbFromLink);
     // The saved data is on screen; now see who is in game. One character: show it. Several: ask.

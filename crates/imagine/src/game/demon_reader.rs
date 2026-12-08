@@ -480,6 +480,102 @@ pub fn find_own_at(mem: &GameMemory) -> Option<OwnAt> {
     found
 }
 
+/// Where the status effects' std::map {head, size} sits in the own status object.
+const STATUSES_AT: usize = 696;
+
+/// One status effect on the own character (buff, debuff, incense, item effect, a toggle that is on).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveStatus {
+    /// the status id (the server's StatusData id, the client's CStatusData id)
+    pub id: i32,
+    /// full length in ms (for a day-long item: the Unix time it ends)
+    pub duration: u32,
+    /// when it ends, on the game's effects clock in seconds (negative: no timer)
+    pub expiry: f32,
+    /// how many times it is stacked (node byte +20; Max HP Up EX used five times reads 5)
+    pub stack: i32,
+    /// the node's raw 40 bytes (for finding more fields; never logged)
+    pub raw: Vec<u8>,
+}
+
+/// The status effects on the own character now: own status object +696 (0x2B8) std::map {head, size}; node +0 left,
+/// +4 parent, +8 right, +12 status id (u16), +20 stack count (u8), +24 full length (ms), +28 expiry (f32, the effects' clock, -1 = no
+/// timer). Found 2026-11-25 for the buff overlay (LIVE-DATA.md). None when `own.status` is not a status object or the
+/// map can't be read whole.
+pub fn read_statuses(mem: &GameMemory, own: OwnAt) -> Option<Vec<LiveStatus>> {
+    if own.status == 0 {
+        return None;
+    }
+    let s = mem.read(own.status, STATUSES_AT + 8)?;
+    if u32_at(&s, 0) != STATUS_VTABLE {
+        return None;
+    }
+    let head = u32_at(&s, STATUSES_AT) as i64;
+    let size = i32_at(&s, STATUSES_AT + 4);
+    if head < 0x10000 || !(0..=500).contains(&size) {
+        return None;
+    }
+    let mut res = Vec::new();
+    if size == 0 {
+        return Some(res);
+    }
+    let hb = mem.read(head, 8)?;
+    let mut seen = std::collections::HashSet::new();
+    let mut stack = vec![u32_at(&hb, 4) as i64];
+    while let Some(n) = stack.pop() {
+        if n < 0x10000 || n == head || !seen.insert(n) || seen.len() > size as usize + 1 {
+            continue;
+        }
+        let nb = mem.read(n, 40)?;
+        res.push(LiveStatus {
+            id: u16_at(&nb, 12) as i32,
+            duration: u32_at(&nb, 24),
+            expiry: f32::from_le_bytes(nb[28..32].try_into().ok()?),
+            stack: nb[20] as i32,
+            raw: nb.to_vec(),
+        });
+        stack.push(u32_at(&nb, 0) as i64);
+        stack.push(u32_at(&nb, 8) as i64);
+    }
+    (res.len() == size as usize).then_some(res)
+}
+
+/// What Capture live reads each tick besides the effects: level, HP/MP (own status object, as
+/// `client_reader::read_own_status` reads them) and whether the character is digitalized (progress +96).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LiveVitals {
+    pub level: i32,
+    pub hp: i32,
+    pub max_hp: i32,
+    pub mp: i32,
+    pub max_mp: i32,
+    pub digitalized: bool,
+    /// the object id of the demon digitalized with (0: not digitalized), progress +104
+    pub digi_demon: u32,
+    /// alignment points (LNC), status object +106 (as `client_reader::read_lnc`)
+    pub lnc: i32,
+    /// the 12 stats (base, bonus), max HP/MP and level: what a gear or stats change moves (current HP/MP left out:
+    /// they move all the time in a fight)
+    pub stats: Vec<i32>,
+}
+
+/// [`LiveVitals`] from the objects at `own` (two small reads); None when they are not the character's objects any more.
+pub fn read_live_vitals(mem: &GameMemory, own: OwnAt) -> Option<LiveVitals> {
+    let p = mem.read(own.progress, 112)?;
+    if u32_at(&p, 0) != PROGRESS_VTABLE || own.status == 0 {
+        return None;
+    }
+    let s = mem.read(own.status, 264)?;
+    if u32_at(&s, 0) != STATUS_VTABLE {
+        return None;
+    }
+    let o = super::client_reader::own_status_of(&s, false)?;
+    let digi_demon = digitalized_demon_of(&p);
+    let mut stats = o.pairs.clone();
+    stats.extend([o.max_hp, o.max_mp, o.level]);
+    Some(LiveVitals { level: o.level, hp: o.hp, max_hp: o.max_hp, mp: o.mp, max_mp: o.max_mp, digitalized: digi_demon != 0, digi_demon, lnc: i16_at(&s, 106) as i32, stats })
+}
+
 /// Where the Demonic Compendium mask sits in the progress object, and its length.
 const COMPENDIUM_AT: usize = 0x294;
 const COMPENDIUM_LEN: usize = 512;

@@ -786,7 +786,7 @@ pub fn read_own_status(mem: &GameMemory, digitalized: bool) -> Option<OwnStatus>
 
 /// The numbers [`read_own_status`] takes from one own-character status object (`s`: its first 264 bytes, vtable already
 /// checked), or None when they can't be a live status.
-fn own_status_of(s: &[u8], _digitalized: bool) -> Option<OwnStatus> {
+pub(crate) fn own_status_of(s: &[u8], _digitalized: bool) -> Option<OwnStatus> {
     const IDX: [usize; 12] = [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 19, 20]; // STAT_NAMES order
     let mut pairs = vec![0i32; 24];
     for i in 0..12 {
@@ -1195,6 +1195,30 @@ fn accept(found: WornRecords, worn: &[i32]) -> Result<WornRecords, &'static str>
         return Err(if found.unread.iter().any(|u| u.1 == UNREAD_FLAGS) { "no item record with known flags" } else { "no item record found" });
     }
     Ok(found)
+}
+
+/// The own character's equipment objects (one pass over memory), for [`gear_signature`] to read again cheaply.
+pub fn own_equipment_at(mem: &GameMemory) -> Vec<i64> {
+    own_equipment_objects(mem).into_iter().collect()
+}
+
+/// What the character wears, cheaply (a few small reads of the equipment objects found by [`own_equipment_at`]): per
+/// slot (SLOT_NAMES order) the item id and that piece's object id (0 for an empty slot). Another piece in a slot changes
+/// it, also the same item with other enchants (another object). None when the objects can't be read (they moved: find
+/// them again).
+pub fn gear_signature(mem: &GameMemory, equips: &[i64]) -> Option<Vec<(i32, u64)>> {
+    let own: IndexSet<i64> = equips.iter().copied().collect();
+    let worn = read_worn_items_in(mem, &own)?;
+    let mut sig: Vec<(i32, u64)> = worn.iter().map(|&i| (i, 0)).collect();
+    for &equip in equips {
+        if let Ok(objs) = worn_object_ids(mem, equip, &worn) {
+            for ((_, obj), slot) in objs {
+                sig[slot].1 = obj;
+            }
+            return Some(sig);
+        }
+    }
+    None
 }
 
 /// The worn-items object-id map of one equipment object (equipment +60 / +64, see above): (item id, object id) -> slot.

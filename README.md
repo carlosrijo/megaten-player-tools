@@ -139,6 +139,32 @@ does for you.
 
 "BABEL": one window with Overview, Bonuses, Gear (opens on "By piece", each piece with its icon from the game; hovering an icon shows a game-style tooltip), Expertise, Digitalize and History, a digitalize demon picker on the Overview ("No demon" is the normal view, a demon is the digitalized one, for every page),
 and a **Take snapshot** button (F5) that runs the same read-only snapshot as the command line and then refreshes the page.
+Beside it, the purple **Capture live** button starts reading the game live, until you stop it (the same button, now
+"Stop live", or Stop on the live panel). It reads everything a snapshot reads (gear, the 12 stats, expertise and
+toggles), every demon the game has loaded and the effects on your character (incense, food, buff items, skills'
+buffs), then keeps reading every second (the expertise and toggles every 10 seconds). It tells what changed (gear,
+stats, alignment, digitalize, effects, expertise) and reads again only that: a gear swap shows in a second or two. The
+pages update when something changes. Nothing is saved: everything it reads
+is kept in memory (your spreadsheet and files are not touched), and when you stop, the pages go back to your last
+snapshot. Stopping asks whether to save this moment as a snapshot first (it reads the game once more and adds the
+row). **The live panel**, a narrow window that stays above
+the game, opens as tall as its content (at most your desktop's height), centred against the right edge of your
+desktop (the rightmost screen, if you have several;
+drag it anywhere after, or resize it from any edge or corner), and shows on top your name and level with the effects on
+you as small pictures right after it (hover one for its name, time left and what it gives), then HP and MP and
+everything the Overview has under
+"Key stats and affinities" in the same groups (Offence, Experience, Skill costs, Damage dealt, Damage taken, Action
+boosts, Speed, and the affinity table), with what the effects add (in green), in the mode the game is in (digitalized
+or not), and the effects with their time left counting down. A row whose value just changed lights up for a few
+seconds: green when the change is good for you, red when it is bad (for damage taken, cooldown, incantation and skill
+costs, lower is better), purple when it went both ways. The **–** button minimizes it to the taskbar (click it there to bring it back). **Sections** (the sliders
+button) lists every part of the window (HP and MP, each stat group, Affinity, Effects on you): the eye hides or shows
+one, the handle drags it up or down (or the arrow keys on it), Reset brings back all of them in the Overview's order.
+BABEL remembers the choice.
+While it runs, the effects count in your totals until they run out: the Overview lists them under **Active effects** (the game's picture, what each gives,
+the time left), and the Bonuses page shows them as their own source ("Active effect", with its time left) and in an
+**Effects** column. An effect's numbers come from the game's data for it, or, where that has none (NewMoon's own
+incenses), from its own description. Effects with no numbers (the COMP Expansion Card) are listed but add nothing.
 It shows `data\dash\*.json`, so it opens with the last saved data even when the game is closed.
 
 **Back and forward**: the arrows on either side of the page's name in the top bar (also Alt+Left / Alt+Right and the
@@ -822,6 +848,7 @@ target\release\imagine-reader.exe clients    # which clients are running and who
 target\release\imagine-reader.exe doctor     # the self-check: files, game build, each reader found? (pass / warn / fail; --json for machines)
 target\release\imagine-reader.exe --version  # which build this is: version, commit, build date
 target\release\imagine-reader.exe snapshot   # read the game, add a row to the CSV, rebuild page data
+target\release\imagine-reader.exe live       # read the effects on the character now (incense, buffs...), and what they give (nothing is written); --watch S: Capture live's reading for S seconds
 target\release\imagine-reader.exe rebuild    # rebuild page data from saved files (game not needed)
 target\release\imagine-reader.exe recalc     # recompute every CSV row's gear bonuses, then rebuild
 target\release\imagine-reader.exe gear-names # name every CSV row's gear the game's way (copies the CSV first), then rebuild
@@ -923,6 +950,7 @@ every bonus they give.
 | Fusion (soul/tarot) set bonuses | Each slot's tarot/soul enchant ids (the worn item's own record; the gear grid as fallback) checked against the enchant-set table: active only when every enchant in the set is worn |
 | Expertise ranks | The client's expertise tree; chain expertises use IMAGINE's chain formulas and rank skills (client data, `reference/expertise-*.tsv`). Toggle skills count only while switched on (read from the game: the learned-skill map's "on" flag; the Bonuses page and the Overview tag a toggle's lines "Toggle · on", say how much of a total the toggles give and when they were read) |
 | Other learned passives | Every learned passive skill that no expertise rank or Digitalization Level gives (Additional HP/MP, "Additional" affinity skills, Quickness, clan skills, Quickdraw...), from the learned-skill map; shown as "Other learned skills" on the Expertise tab |
+| Active effects (Capture live) | The status effects on the character in memory (id, stack, when each ends), with what each does from the game's status table (`reference/status-effects.tsv`: the stat table, picture and description of every status); a status with no stat table is read from its description ("+15% LB Power"). Counted until each ends; a stat table counts once per stack where the game stacks it (Max HP Up EX x5: +50%) |
 | Digitalization Levels | The character's progress data in memory (level and points per race); each level's "extend" passive skill counts like an expertise passive (one group per race on the Digitalize page, which also shows the digitalize demon) |
 | The assistant (Black Frost) | The client's own 3D files: `Devil\bone\D2_11_003a_Base.nif` (model, bones, texture) and the 15 animations its `.kfm` lists (Jack Frost's `.kf` files, which the game itself uses for Black Frost). Read by `data/nif.rs`, turned into one file for the page by `build/demon_model.rs` |
 | COMP demons (`demon`) | Each demon's records in memory (`game/demon_reader.rs`): level, growth type, rebirth ranks, Mitama slots, skill slots, learned skills; base values, growth, traits and Mitama tables from the server's demon tables (`reference\`) |

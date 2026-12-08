@@ -3,6 +3,7 @@
 //! Data files for the "Rubito Build Tracker" page: snapshots.json (one row per CSV snapshot), gear.json (what each piece
 //! and set adds) and bonuses.json (every bonus from gear and expertise, merged, with its sources).
 
+use crate::data::memfs::MemPath;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
@@ -19,6 +20,7 @@ use crate::calc::digitalize::{self, Digitalize, DigitalizeResult, MITAMA_NAMES};
 use crate::calc::effect::{Effect, rx};
 use crate::calc::gear_effects::GearResult;
 use crate::calc::item_effects::{ItemEffects, title};
+use crate::calc::live_effects;
 use crate::calc::tooltip_parser::TooltipParser;
 use crate::context::Context;
 use crate::data::demon_tables::Assist;
@@ -303,6 +305,8 @@ pub struct Part {
     pub demon_stat: bool,
     /// From a toggle (switch) skill that is switched on, or from another skill's effect that needs one on. Toggles that are off never get this far (they have no effects).
     pub toggle: bool,
+    /// An active effect's end (kind "live"; Unix seconds), None when it has no timer or is not an active effect.
+    pub ends: Option<i64>,
 }
 
 /// The part an effect gives, from where it comes (`from` is the effect's item; the caller changes what differs).
@@ -475,8 +479,8 @@ impl Dashboard {
         let data = self.data();
         let path = store.dash_dir().join("digitalize.json");
         let Some((s, r, demon, devil)) = s.zip(r).and_then(|(s, r)| Some((s, r, s.demon.as_ref()?, r.devil.as_ref()?))) else {
-            if path.exists() {
-                std::fs::remove_file(&path)?;
+            if path.mem_exists() {
+                crate::data::memfs::remove_file(&path)?;
             }
             return Ok(());
         };
@@ -686,9 +690,9 @@ impl Dashboard {
         let data = self.data();
         let path = store.dash_dir().join("digi-unlocks.json");
         let t = data.demons()?;
-        let levels: Vec<Value> = if store.expertise_ranks_path().exists() { json::arr(json::load(store.expertise_ranks_path())?.at("digitalize_levels")).cloned().collect() } else { Vec::new() };
+        let levels: Vec<Value> = if store.expertise_ranks_path().mem_exists() { json::arr(json::load(store.expertise_ranks_path())?.at("digitalize_levels")).cloned().collect() } else { Vec::new() };
         let mut in_comp: HashSet<String> = HashSet::new(); // by name: a COMP demon can be a Mitama-fused type of the same demon
-        if store.comp_demons_path().exists() {
+        if store.comp_demons_path().mem_exists() {
             // catch (JsonException) { }
             if let Ok(Value::Array(a)) = json::load(store.comp_demons_path()) {
                 for e in &a {
@@ -796,7 +800,7 @@ impl Dashboard {
         }
         let mut parts = Dashboard::parts(gear, &self.short_names(&recs)?, dres.as_ref(), expertise_rows);
         // What VIT, INT and SPD take off cooldown and incantation time (from the last saved normal stats)
-        if store.last_stats_path().exists() {
+        if store.last_stats_path().mem_exists() {
             let last = json::load(store.last_stats_path())?;
             let pairs: Vec<i32> = json::arr(last.at("pairs")).map(|p| json::int(Some(p))).collect();
             if pairs.len() >= 10 {
@@ -814,11 +818,48 @@ impl Dashboard {
             };
             parts.extend(self.summoner_parts(partner, boost)?);
         }
+        parts.extend(self.live_parts()?);
         let sorted = self.bonus_rows(&mut parts, Some(&mut icons))?;
         json::save(store.dash_dir().join("bonuses.json"), &rows_value(sorted.clone()))?;
         let icons_json: serde_json::Map<String, Value> = icons.iter().filter_map(|(k, v)| v.as_ref().map(|v| (k.clone(), json!(v)))).collect();
         json::save(store.dash_dir().join("icons.json"), &Value::Object(icons_json))?;
         Ok(sorted)
+    }
+
+    /// The effects on the character at the last "Capture live" that are still on (incense, food, buff items, skills'
+    /// buffs: calc::live_effects), as bonus parts of kind "live" (counted in both totals: they stay on while digitalized),
+    /// each with when it ends. Also writes dash\live.json, the list the page shows: every effect with its picture, when it
+    /// ends and its lines, the ones that give no number included.
+    fn live_parts(&self) -> Result<Vec<Part>> {
+        let store = self.store();
+        let path = store.dash_dir().join("live.json");
+        let Some(live) = live_effects::LiveSave::load(store)? else {
+            if path.mem_exists() {
+                crate::data::memfs::remove_file(&path)?;
+            }
+            return Ok(Vec::new());
+        };
+        let now = chrono::Utc::now().timestamp();
+        let fx = ItemEffects::new(Arc::clone(&self.ctx.data), &store.alignment()?, store.tooltips_level()?, store.expertise_ranks()?);
+        let mut parts = Vec::new();
+        let mut list = Vec::new();
+        for s in live.active(now) {
+            let name = live_effects::status_label(s.id);
+            let effects = live_effects::effects_of(&fx, self.data(), s)?;
+            let icon = live_effects::status_icon(s.id).and_then(|n| item_icons::client_asset(store, n, 0).map(|_| n.to_string()));
+            let stacks = if s.stack > 1 { format!("{} stacks", s.stack) } else { String::new() };
+            for e in effects.iter().filter(|e| e.value.is_some() && !matches!(e.cond.as_str(), "inactive" | "unparsed")) {
+                let note = [stacks.as_str(), e.cond_note.as_str()].iter().filter(|t| !t.is_empty()).copied().collect::<Vec<_>>().join("; ");
+                parts.push(Part { ends: s.ends, picture: icon.clone().unwrap_or_default(), ..part_of("live", e, note) });
+            }
+            let lines: Vec<Value> = effects
+                .iter()
+                .map(|e| json!({ "text": fx_text(e), "cond": e.cond, "note": e.cond_note, "target": e.target }))
+                .collect();
+            list.push(json!({ "id": s.id, "name": name, "stack": s.stack, "ends": s.ends, "icon": icon, "lines": lines, "tip": live_effects::status_text(s.id) }));
+        }
+        json::save(&path, &json!({ "read_at": live.read_at, "rough": live.rough, "effects": list }))?;
+        Ok(parts)
     }
 
     /// Every bonus line of a build, source by source: the gear's, the digitalize demon's, then the expertise rows'.
@@ -1024,6 +1065,10 @@ impl Dashboard {
             // what the summoned partner gives its summoner (kind "summoned"): in the normal totals, not the digitalized ones
             let mut summoned_a = sum("summoned", &["always"]);
             let has_summoned = list.iter().any(|p| p.kind == "summoned");
+            // the effects on the character at the last Capture live (kind "live"): in both totals (they stay on while digitalized)
+            let mut live_a = sum("live", &["always"]);
+            let mut live_d = sum("live", &["always", "digitalized"]);
+            let has_live = list.iter().any(|p| p.kind == "live");
             // what the character's own stats take off (kind "stats"): one part per mode, each in its own total
             let has_stats = list.iter().any(|p| p.kind == "stats");
             let stats_a = sum("stats", &["always"]);
@@ -1044,6 +1089,8 @@ impl Dashboard {
                 exp_a = best("expertise");
                 demon_d = best("demon");
                 summoned_a = best("summoned");
+                live_a = best("live");
+                live_d = live_a;
             }
             let unit = if f.pct { "%" } else { "" };
             let fmt_v = |v: f64| format!("{}{}{unit}", if v > 0.0 { "+" } else { "" }, r2(v));
@@ -1071,7 +1118,7 @@ impl Dashboard {
                 } else if p.kind == "summoned" && p.target != "self" {
                     // what the summoned demon's own skills / equipment give the demon itself (in the partner's total)
                     "own".into()
-                } else if p.kind == "expertise" || p.kind == "demon" || p.kind == "summoned" || p.kind == "stats" {
+                } else if p.kind == "expertise" || p.kind == "demon" || p.kind == "summoned" || p.kind == "stats" || p.kind == "live" {
                     p.kind.clone()
                 } else if src.to_uppercase().starts_with("SET: ") {
                     "set".into()
@@ -1196,6 +1243,9 @@ impl Dashboard {
                 if let Some(k) = &set_key {
                     part.insert("set_key".into(), json!(k));
                 }
+                if let Some(end) = p.ends {
+                    part.insert("ends".into(), json!(end)); // an active effect's end: the page stops counting it then
+                }
                 if p.toggle {
                     part.insert("toggle".into(), json!(true)); // a toggle skill that is on: the page tags it, and says how much of a total the toggles give
                 }
@@ -1206,8 +1256,8 @@ impl Dashboard {
                 "row": id_text.trim_matches('-').to_lowercase(),
                 "group": f.group, "bonus": f.bonus, "unit": unit, "counted": counted,
                 "gear": fmt::round(gear_a, 2), "gear_digi": fmt::round(gear_d, 2), "expertise": fmt::round(exp_a, 2), "demon": fmt::round(demon_d, 2),
-                "total": if counted { json!(fmt::round(gear_a + exp_a + summoned_a + stats_a, 2)) } else { Value::Null },
-                "total_digi": if counted { json!(fmt::round(gear_d + exp_a + demon_d + stats_d, 2)) } else { Value::Null },
+                "total": if counted { json!(fmt::round(gear_a + exp_a + summoned_a + stats_a + live_a, 2)) } else { Value::Null },
+                "total_digi": if counted { json!(fmt::round(gear_d + exp_a + demon_d + stats_d + live_d, 2)) } else { Value::Null },
                 "from": from_text, "parts": rows_value(parts),
             }));
             if has_stats {
@@ -1215,13 +1265,18 @@ impl Dashboard {
                 row.insert("stats".into(), json!(fmt::round(stats_a, 2)));
                 row.insert("stats_digi".into(), json!(fmt::round(stats_d, 2)));
             }
+            if has_live {
+                // what the active effects give (in "total" and "total_digi")
+                row.insert("live".into(), json!(fmt::round(live_a, 2)));
+                row.insert("live_digi".into(), json!(fmt::round(live_d, 2)));
+            }
             if has_summoned {
                 // only with a partner out: what it gives the character (in "total", never in "total_digi")
                 row.insert("summoned".into(), json!(fmt::round(summoned_a, 2)));
             }
             let s2 = match COMBAT_ORDER.get(&f.bonus) {
                 Some(&ci) if f.group == "Combat" => ci as f64,
-                _ => 1000.0 - (gear_d + exp_a + demon_d + summoned_a + stats_a).abs().min(999.0),
+                _ => 1000.0 - (gear_d + exp_a + demon_d + summoned_a + stats_a + live_d).abs().min(999.0),
             };
             rows.push((row, group_order(&f.group), s2, bonus_lower.clone()));
         }
