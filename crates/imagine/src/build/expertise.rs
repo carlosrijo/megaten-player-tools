@@ -3,6 +3,7 @@
 //! Expertise ranks from the client's expertise tree (regular ids 0-37), chain expertises computed with the game's chain
 //! formula (expertises.json), and the passive skills they unlock with what each adds.
 
+use crate::data::memfs::MemPath;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
@@ -555,7 +556,7 @@ impl Expertise {
                 store.save_counts(quest_count.or(q), book_count.or(book), v2_game.or(v2), quest_count.is_some(), book_count.is_some())?;
             }
         }
-        let existing = || -> Result<Option<Value>> { if store.expertise_ranks_path().exists() { Ok(Some(json::load(store.expertise_ranks_path())?)) } else { Ok(None) } };
+        let existing = || -> Result<Option<Value>> { if store.expertise_ranks_path().mem_exists() { Ok(Some(json::load(store.expertise_ranks_path())?)) } else { Ok(None) } };
         let dlv: Value = match prog.as_ref().and_then(|p| p.levels.as_ref()) {
             None => existing()?.and_then(|v| v.at("digitalize_levels").cloned()).unwrap_or(Value::Null),
             Some(levels) => {
@@ -826,7 +827,7 @@ impl Expertise {
         let sctx = SkillCtx { stat_by_tbl, active_toggles, icons, enables: RefCell::new(Vec::new()), toggles_key: format!("{toggles:?}"), stats_key: format!("{stats:?}"), used_stats: Cell::new(false) };
 
         // (no ranks file: a simulator base with no character behind it, which has learned nothing)
-        let saved: Option<Value> = if store.expertise_ranks_path().exists() { Some(json::load(store.expertise_ranks_path())?) } else { None };
+        let saved: Option<Value> = if store.expertise_ranks_path().mem_exists() { Some(json::load(store.expertise_ranks_path())?) } else { None };
         let learned = Expertise::learned_of(saved.as_ref());
 
         let mut rows: Vec<Row> = Vec::new();

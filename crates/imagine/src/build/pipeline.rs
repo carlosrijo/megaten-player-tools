@@ -3,6 +3,7 @@
 //! The whole "read the game, save, rebuild the page data" sequence in one place, shared by the command line
 //! (the `imagine-reader` crate) and the desktop app.
 
+use crate::data::memfs::MemPath;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,6 +26,44 @@ use crate::error::is_user_error;
 use crate::game::{DemonRecord, SetRecord, client_reader, demon_reader};
 use crate::memory::{self, GameMemory};
 use crate::{Result, user_error};
+
+/// A live capture's hold on the game: the client's memory and where the character's objects are, and the effects at
+/// the last save (to tell when they change). See [`Pipeline::live_tick`].
+pub struct LiveSession {
+    mem: GameMemory,
+    own: demon_reader::OwnAt,
+    /// the character's equipment objects, for the gear fingerprint (client_reader::gear_signature)
+    equips: Vec<i64>,
+    equips_found: std::time::Instant,
+    last: Option<Vec<(i32, i32, Option<i64>)>>,
+}
+
+/// The parts of the page data a rebuild may leave out ([`Pipeline::rebuild_some`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RebuildParts {
+    /// the Digitalize page's unlock list (dash\digi-unlocks.json, ~1 MB): needs the Digitalization Levels and the demons
+    pub unlocks: bool,
+    /// the demon summoned beside the character (dash\summoned.json)
+    pub summoned: bool,
+}
+
+impl RebuildParts {
+    pub const ALL: RebuildParts = RebuildParts { unlocks: true, summoned: true };
+    /// what a change of gear, stats, alignment or effects touches: neither
+    pub const CHARACTER: RebuildParts = RebuildParts { unlocks: false, summoned: false };
+}
+
+/// What one live tick read.
+#[derive(Debug, Clone)]
+pub struct LiveTick {
+    /// the effects changed and were saved: the page data needs a rebuild
+    pub changed: bool,
+    pub vitals: demon_reader::LiveVitals,
+    /// how many effects are on
+    pub effects: usize,
+    /// what is worn (item id and object id per slot), to tell a gear change; None when it couldn't be read this tick
+    pub gear: Option<Vec<(i32, u64)>>,
+}
 
 use super::csv::CsvTable;
 use super::dashboard::{Dashboard, DemonOffer};
@@ -238,7 +277,7 @@ pub fn find_key<'a>(entries: impl Iterator<Item = (&'a String, &'a DemonRecord)>
 pub fn load_seen(store: &Store) -> Result<IndexMap<String, SeenDemon>> {
     let mut res: IndexMap<String, SeenDemon> = IndexMap::new();
     let path = store.comp_demons_path();
-    if path.exists() {
+    if path.mem_exists() {
         let text = json::read_all_text(&path)?;
         // catch (JsonException) { }
         if let Ok(Value::Array(a)) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) {
@@ -255,7 +294,7 @@ pub fn load_seen(store: &Store) -> Result<IndexMap<String, SeenDemon>> {
 }
 
 fn write_seen(store: &Store, seen: &IndexMap<String, SeenDemon>) -> Result<()> {
-    std::fs::create_dir_all(store.cache_dir())?;
+    crate::data::memfs::create_dir_all(store.cache_dir())?;
     let list = seen.iter().map(|(k, s)| {
         let mut v = s.to_value();
         if let Value::Object(m) = &mut v {
@@ -415,13 +454,89 @@ impl Pipeline {
         let _shared = memory::share_sweeps();
         let align = log::timed("snapshot: alignment", || Pipeline::read_alignment(name), |a| match a { Ok(Some(_)) => "read".into(), Ok(None) => "not read".into(), Err(_) => "failed".into() })?;
         if let Some(align) = align {
-            if align != self.store().alignment()? || !self.store().profile_path().exists() {
+            if align != self.store().alignment()? || !self.store().profile_path().mem_exists() {
                 self.set_alignment(csv, &align)?;
             }
         }
         let ranks = log::timed("snapshot: expertise ranks", || self.exp.read(name), |r| match r { Ok(r) => format!("found, {} ranked", r.len()), Err(_) => "failed".into() })?;
         let r = Snapshot::new(Arc::clone(&self.ctx)).take(name, csv, ignore_window)?;
         Ok((r, ranks.len()))
+    }
+
+    /// One tick of a live capture: the effects on the character, its HP/MP and level, and whether it is digitalized,
+    /// from the client `session` holds (found again when there is none, or its objects moved: a relog, a zone change).
+    /// The effects are saved (cache\live-effects.json) only when they changed: one put on, one gone, a stack or an end
+    /// that moved (refreshed); `changed` then says the page data needs a rebuild. A tick is a few small reads; finding the
+    /// character again is one pass over memory.
+    pub fn live_tick(&self, name: &str, session: &mut Option<LiveSession>) -> Result<LiveTick> {
+        use crate::game::demon_reader as dr;
+        for attempt in 0..2 {
+            if session.is_none() {
+                let p = client_reader::find_client(name)?;
+                let mem = GameMemory::new(p.id())?;
+                let own = dr::find_own_at(&mem).ok_or_else(|| user_error(format!("{name} isn't logged in right now.")))?;
+                let equips = client_reader::own_equipment_at(&mem);
+                *session = Some(LiveSession { mem, own, equips, equips_found: std::time::Instant::now(), last: None });
+            }
+            let s = session.as_mut().expect("set above");
+            let (Some(list), Some(vitals)) = (dr::read_statuses(&s.mem, s.own), dr::read_live_vitals(&s.mem, s.own)) else {
+                // the objects moved (or the client closed): look again once
+                *session = None;
+                if attempt == 0 {
+                    continue;
+                }
+                return Err(user_error(format!("Couldn't read {name} right now.")));
+            };
+            let save = crate::calc::live_effects::LiveSave::from_read(&list, chrono::Utc::now().timestamp());
+            let key: Vec<(i32, i32, Option<i64>)> = save.statuses.iter().map(|x| (x.id, x.stack, x.ends)).collect();
+            // an end that moves by under 30 s is the same effect (the clock is placed from rounded numbers)
+            let same = s.last.as_ref().is_some_and(|l| {
+                l.len() == key.len()
+                    && l.iter().zip(&key).all(|(a, b)| a.0 == b.0 && a.1 == b.1 && match (a.2, b.2) {
+                        (Some(x), Some(y)) => (x - y).abs() < 30,
+                        (x, y) => x == y,
+                    })
+            });
+            if !same {
+                save.save(self.store())?;
+                s.last = Some(key);
+            }
+            let mut gear = client_reader::gear_signature(&s.mem, &s.equips);
+            if gear.is_none() && s.equips_found.elapsed() >= std::time::Duration::from_secs(30) {
+                // the equipment objects moved (or were never found): one pass to find them, at most every 30 s
+                s.equips = client_reader::own_equipment_at(&s.mem);
+                s.equips_found = std::time::Instant::now();
+                gear = client_reader::gear_signature(&s.mem, &s.equips);
+            }
+            return Ok(LiveTick { changed: !same, vitals, effects: save.statuses.len(), gear });
+        }
+        unreachable!("the loop returns")
+    }
+
+    /// Capture live's quick read after a change: a snapshot (gear, its records, the 12 stats; into the CSV) without the
+    /// alignment and expertise reads (`Snapshot::take_with`); `keep_digitalize`: with the saved digitalize demon (a gear
+    /// or stats change), else the demon is looked for again (a digitalize change).
+    pub fn live_snapshot(&self, name: &str, csv: &str, keep_digitalize: bool) -> Result<SnapshotResult> {
+        Snapshot::new(Arc::clone(&self.ctx)).take_with(name, csv, false, keep_digitalize)
+    }
+
+    /// "Capture live": the status effects on the character now (incense, food, buff items, skills' buffs), saved with
+    /// when each ends (cache\live-effects.json) for the page data's "Active effects". Returns how many there are.
+    pub fn capture_live_effects(&self, name: &str) -> Result<usize> {
+        let p = client_reader::find_client(name)?;
+        let mem = GameMemory::new(p.id())?;
+        let list = log::timed(
+            "capture live: status effects",
+            || crate::game::demon_reader::find_own_at(&mem).and_then(|own| crate::game::demon_reader::read_statuses(&mem, own)),
+            |l| match l {
+                Some(l) => format!("found, {}", l.len()),
+                None => "not found".into(),
+            },
+        )
+        .ok_or_else(|| user_error("Couldn't read the effects on your character. Try again in a moment."))?;
+        let save = crate::calc::live_effects::LiveSave::from_read(&list, chrono::Utc::now().timestamp());
+        save.save(self.store())?;
+        Ok(save.statuses.len())
     }
 
     /// The character's alignment as the game has it right now (`client_reader::read_lnc`), or None when it can't be read.
@@ -455,7 +570,7 @@ impl Pipeline {
             return Err(user_error("Alignment must be LAW, NEUTRAL or CHAOS."));
         }
         let store = self.store();
-        let was_saved = store.profile_path().exists();
+        let was_saved = store.profile_path().mem_exists();
         let same = store.alignment()? == alignment;
         let none = |changed: bool| AlignmentResult { changed, rows: 0, changed_rows: 0, backup: None, log: Vec::new() };
         if was_saved && same {
@@ -465,21 +580,21 @@ impl Pipeline {
         if same {
             return Ok(none(false)); // it was already being treated as this one
         }
-        if !Path::new(csv).exists() || CsvTable::load(csv)?.rows.is_empty() {
+        if !Path::new(csv).mem_exists() || CsvTable::load(csv)?.rows.is_empty() {
             return Ok(none(true));
         }
         let stem = Path::new(csv).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let dir = Path::new(csv).parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
         let backup = dir.join(format!("{stem}.backup-before-alignment-{}.csv", Local::now().format("%Y%m%d-%H%M%S")));
-        if backup.exists() {
+        if backup.mem_exists() {
             return Err(anyhow::anyhow!("The file '{}' already exists.", backup.display()));
         }
-        std::fs::copy(csv, &backup)?;
+        crate::data::memfs::copy(csv, &backup)?;
         let log = self.recalc(csv)?;
         self.rebuild(csv)?;
         let changed = log.iter().filter(|l| !l.ends_with(": no change")).count();
         let backup = if changed == 0 {
-            std::fs::remove_file(&backup)?;
+            crate::data::memfs::remove_file(&backup)?;
             None
         } else {
             Some(backup.to_string_lossy().into_owned())
@@ -514,7 +629,7 @@ impl Pipeline {
     /// The character's Digitalization Level per race as last read (expertise-ranks.json), None when never read.
     fn saved_race_levels(&self) -> Result<Option<HashMap<i32, i32>>> {
         let path = self.store().expertise_ranks_path();
-        if !path.exists() {
+        if !path.mem_exists() {
             return Ok(None);
         }
         // catch (JsonException or IOException or InvalidOperationException or FormatException or ArgumentException) { return null; }
@@ -549,7 +664,7 @@ impl Pipeline {
     /// change: a rebuild (a snapshot ends with one) and a read of the demons for the picker.
     fn save_summoned(&self, d: Option<&CompDemon>) -> Result<()> {
         let store = self.store();
-        std::fs::create_dir_all(store.dash_dir())?;
+        crate::data::memfs::create_dir_all(store.dash_dir())?;
         let v = d.map(CompDemon::to_value).unwrap_or(Value::Null);
         crate::data::json::write_atomic(store.dash_dir().join("summoned.json"), compact(&v))?;
         Ok(())
@@ -732,17 +847,17 @@ impl Pipeline {
         let save = DigitalizeSave::new(Some(iso_s(Local::now().naive_local())), active, demon.clone(), assists, boost);
         save.save(store)?;
         if let Some(png) = DigitalizeSave::icon(store, data, pid, demon.r#type)? {
-            std::fs::create_dir_all(store.dash_dir())?;
-            std::fs::write(store.demon_picture_path(), png)?;
+            crate::data::memfs::create_dir_all(store.dash_dir())?;
+            crate::data::memfs::write(store.demon_picture_path(), png)?;
         }
 
         let mut backup: Option<PathBuf> = None;
         let mut row = false;
-        if Path::new(csv).exists() && !CsvTable::load(csv)?.rows.is_empty() {
+        if Path::new(csv).mem_exists() && !CsvTable::load(csv)?.rows.is_empty() {
             let stem = Path::new(csv).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
             let dir = Path::new(csv).parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
             let b = dir.join(format!("{stem}.backup-before-demon-switch.csv"));
-            std::fs::copy(csv, &b)?;
+            crate::data::memfs::copy(csv, &b)?;
             row = Snapshot::new(Arc::clone(&self.ctx)).put_demon_on_latest_row(csv, &save)?;
             self.rebuild(csv)?;
             backup = Some(b);
@@ -760,7 +875,7 @@ impl Pipeline {
     /// on it); a snapshot of the same second as the latest counts as the latest. The CSV is copied first
     /// (`<name>.backup-before-delete-<time>.csv`). Returns the backup's file name.
     pub fn delete_snapshot(&self, csv: &str, taken_at: &str) -> Result<String> {
-        if csv.is_empty() || !Path::new(csv).exists() {
+        if csv.is_empty() || !Path::new(csv).mem_exists() {
             return Err(user_error("There is no spreadsheet of snapshots for this character."));
         }
         let mut t = CsvTable::load(csv)?;
@@ -775,7 +890,7 @@ impl Pipeline {
         let stem = Path::new(csv).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let dir = Path::new(csv).parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
         let backup = dir.join(format!("{stem}.backup-before-delete-{}.csv", Local::now().format("%Y%m%d-%H%M%S")));
-        std::fs::copy(csv, &backup)?;
+        crate::data::memfs::copy(csv, &backup)?;
         t.rows.remove(i);
         t.save(csv)?;
         self.rebuild(csv)?;
@@ -804,17 +919,40 @@ impl Pipeline {
 
     /// Rebuild data\dash\*.json from the CSV and the saved files (no game needed).
     pub fn rebuild(&self, csv: &str) -> Result<Counts> {
+        self.rebuild_some(csv, RebuildParts::ALL, &mut Vec::new())
+    }
+
+    /// [`Self::rebuild`], making only `parts` of the page data that can be left out (Capture live remakes what a change
+    /// touched: a gear swap can't change the Digitalize page's unlock list or the summoned demon). `times`: how long each
+    /// step took (ms), for measuring.
+    pub fn rebuild_some(&self, csv: &str, parts: RebuildParts, times: &mut Vec<(&'static str, u128)>) -> Result<Counts> {
+        let mut t = std::time::Instant::now();
+        let mut lap = |what: &'static str, times: &mut Vec<(&'static str, u128)>| {
+            times.push((what, t.elapsed().as_millis()));
+            t = std::time::Instant::now();
+        };
         let table = CsvTable::load(csv)?;
+        lap("csv", times);
         let snaps = self.dash.build_snapshots(&table)?;
+        lap("snapshots", times);
         let (gear, gear_fx) = self.dash.build_gear(&table)?;
+        lap("gear", times);
         // snaps.OrderBy(taken_at, Ordinal).Last(): the largest, the last of equals
         let latest = snaps.iter().max_by_key(|r| r.get("taken_at").and_then(Value::as_str).unwrap_or("")).ok_or_else(|| anyhow::anyhow!("Sequence contains no elements"))?;
         let latest = Value::Object(latest.clone());
         let exp_rows = self.exp.build(Some(&latest))?;
+        lap("expertise", times);
         let bonuses = self.dash.build_bonuses(&exp_rows, &gear_fx)?;
-        self.dash.build_unlocks()?;
-        let summoned = self.list_demons(None, false, true)?;
-        self.save_summoned(summoned.first())?;
+        lap("bonuses", times);
+        if parts.unlocks {
+            self.dash.build_unlocks()?;
+            lap("unlocks", times);
+        }
+        if parts.summoned {
+            let summoned = self.list_demons(None, false, true)?;
+            self.save_summoned(summoned.first())?;
+            lap("summoned", times);
+        }
         Ok(Counts { snapshots: snaps.len(), gear: gear.len(), expertise: exp_rows.len(), bonuses: bonuses.len() })
     }
 }

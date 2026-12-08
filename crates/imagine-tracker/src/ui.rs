@@ -34,13 +34,37 @@ pub enum UserEvent {
     Resize { w: i32, h: i32, reply: Reply<()> },
     /// `Close()`
     Close,
-    /// The quest panel (a small always-on-top window over the game, panel.html): open it (near the game window `near`,
-    /// when known) or hide it.
-    Panel { open: bool, near: Option<isize> },
-    /// A message for the quest panel's page (the live quest progress, as JSON text).
-    PanelPost(String),
+    /// A panel (a small always-on-top window over the game: the quest panel, panel.html, or the live panel,
+    /// live.html): open it (near the game window `near`, when known) or hide it.
+    Panel { kind: PanelKind, open: bool, near: Option<isize> },
+    /// A message for a panel's page (as JSON text: the quest progress, or what Capture live read).
+    PanelPost(PanelKind, String),
     /// The panel's page asks to be moved: start dragging its window with the mouse button that is down.
-    PanelDrag,
+    PanelDrag(PanelKind),
+    /// The panel's page asks to be minimized (to the taskbar, where it gets a button until it is restored).
+    PanelMinimize(PanelKind),
+    /// The panel's page asks to be resized from one edge or corner (its grips): start the window's own resize drag.
+    PanelResize(PanelKind, tao::window::ResizeDirection),
+    /// The panel's page asks for the height that shows all its content (CSS pixels): see main.rs `Panel::fit`.
+    PanelFit(PanelKind, f64),
+}
+
+/// The small windows BABEL keeps above the game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelKind {
+    /// the quest panel (Quest Tracker), panel.html
+    Quests,
+    /// Capture live's compact stats, live.html
+    Live,
+}
+
+impl PanelKind {
+    pub fn index(self) -> usize {
+        match self {
+            PanelKind::Quests => 0,
+            PanelKind::Live => 1,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -107,15 +131,27 @@ impl Ui {
         let _ = self.send(UserEvent::Close);
     }
 
-    pub fn panel(&self, open: bool, near: Option<isize>) {
-        let _ = self.send(UserEvent::Panel { open, near });
+    pub fn panel(&self, kind: PanelKind, open: bool, near: Option<isize>) {
+        let _ = self.send(UserEvent::Panel { kind, open, near });
     }
 
-    pub fn panel_post(&self, json: String) {
-        let _ = self.send(UserEvent::PanelPost(json));
+    pub fn panel_post(&self, kind: PanelKind, json: String) {
+        let _ = self.send(UserEvent::PanelPost(kind, json));
     }
 
-    pub fn panel_drag(&self) {
-        let _ = self.send(UserEvent::PanelDrag);
+    pub fn panel_drag(&self, kind: PanelKind) {
+        let _ = self.send(UserEvent::PanelDrag(kind));
+    }
+
+    pub fn panel_minimize(&self, kind: PanelKind) {
+        let _ = self.send(UserEvent::PanelMinimize(kind));
+    }
+
+    pub fn panel_fit(&self, kind: PanelKind, height: f64) {
+        let _ = self.send(UserEvent::PanelFit(kind, height));
+    }
+
+    pub fn panel_resize(&self, kind: PanelKind, dir: tao::window::ResizeDirection) {
+        let _ = self.send(UserEvent::PanelResize(kind, dir));
     }
 }

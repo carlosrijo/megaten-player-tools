@@ -30,6 +30,8 @@
   --up: #3d7a12;            /* Build Planner: a number that got better / worse. Tokyo Night Day's green and red, a step deeper so small text holds up on the light surface */
   --down: #c4264f;
   --base: #b5b3aa;          /* de-emphasised: a stat's own base */
+  --changed: #9854f1;       /* the live panel: a row whose value just changed (Tokyo Night Day purple) */
+  --live: #3d7a12;          /* series: the effects on you now (Capture live): Tokyo Night (Day) green, a step deeper (as --up), so a buff's boost is easy to spot (the user's choice, 2026-12-08) */
   --accent: #4c1d95;        /* the app's own colour: deep purple, as in the logo (blue stays the "gear" data colour) */
   --accent-hover: #5b21b6;
   --accent-ink: #ffffff;
@@ -79,6 +81,8 @@
   --up: #9ece6a;            /* Tokyo Night green and red */
   --down: #f7768e;
   --base: #5e5d58;
+  --live: #9ece6a;          /* Tokyo Night green */
+  --changed: #bb9af7;       /* Tokyo Night purple */
   --accent: #4c1d95;
   --accent-hover: #5b21b6;
   --accent-ink: #ffffff;
@@ -161,6 +165,7 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 .char-name { font: 600 14px/1.3 var(--font-display); }
 .char-line { color: var(--text-2); font-size: 12px; }
 .chooser-foot { display: flex; align-items: center; gap: 12px; }
+.live-stop-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .who-name { font: 600 15px/1.2 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .who-sub { color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top-actions { display: flex; align-items: center; gap: 10px; flex: none; }
@@ -222,6 +227,10 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 .btn-icon { display: inline-grid; }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* Capture live while it runs: a pulsing dot in the purple button */
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent-ink); animation: live-pulse 1.4s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: .35; transform: scale(.75); } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 
 .seg { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); }
 .seg button { all: unset; box-sizing: border-box; height: 26px; padding: 0 12px; border-radius: 7px; color: var(--text-2); cursor: pointer; font-size: 12px; white-space: nowrap; display: inline-flex; align-items: center; }
@@ -267,7 +276,7 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 .legend { display: inline-flex; flex-wrap: wrap; gap: 12px; color: var(--text-2); font-size: 12px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .swatch { width: 10px; height: 10px; border-radius: 3px; }
-.sw-gear { background: var(--gear); } .sw-exp { background: var(--exp); } .sw-demon { background: var(--demon); } .sw-base { background: var(--base); } .sw-bonus { background: var(--bonus); }
+.sw-gear { background: var(--gear); } .sw-exp { background: var(--exp); } .sw-demon { background: var(--demon); } .sw-base { background: var(--base); } .sw-live { background: var(--live); } .sw-bonus { background: var(--bonus); }
 .note { color: var(--text-2); font-size: 12px; max-width: 80ch; }
 
 .notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); }
@@ -563,6 +572,14 @@ html.vt-view::view-transition-group(ov-partner) { border-radius: 12px; overflow:
 .parts .part-from::before { content: "·"; margin: 0 6px; color: var(--text-3); }
 .parts .pv { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .parts small, .sub { display: block; color: var(--text-2); font-size: 12px; }
+/* Overview: the effects on you at the last Capture live */
+.live-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.live-list li { display: grid; grid-template-columns: 24px minmax(120px, 220px) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 5px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.live-list li:first-child { border-top: 0; }
+.live-ic { width: 24px; height: 24px; border-radius: 4px; }
+.live-name { font-weight: 600; }
+.live-what { color: var(--text-2); }
+.live-what.zero { color: var(--text-3); }
 .empty-row { padding: 22px 12px; color: var(--text-2); text-align: center; }
 
 /* ---------- gear ---------- */
@@ -988,6 +1005,7 @@ body.has-assistant .toast:last-child::after { content: ""; position: absolute; r
 .name-btn .chev svg.icon { width: 14px; height: 14px; }
 .strack i:not(:last-child) { border-radius: 0; }   /* only the last part of a bar has a rounded end */
 .tag-demon { border-color: color-mix(in srgb, var(--demon) 60%, transparent); color: var(--text); background: color-mix(in srgb, var(--demon) 14%, transparent); }
+.tag-live { border-color: color-mix(in srgb, var(--live) 60%, transparent); color: var(--text); background: color-mix(in srgb, var(--live) 14%, transparent); }
 /* its stats: the player's tiny bars, four columns of three, HP and MP first */
 .dg-bars { display: grid; grid-template-rows: repeat(3, 20px); align-items: center; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 14px; }
 .dg-row { grid-template-columns: 40px minmax(20px, 1fr) 42px; gap: 6px; height: 18px; font-size: 12px; white-space: nowrap; }

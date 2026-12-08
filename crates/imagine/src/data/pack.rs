@@ -28,6 +28,8 @@ pub const TOKUSEI: &str = "tokusei.xml";
 pub const GEAR_DB: &str = "gear-db.json";
 /// The entry with wording for ids comp_hack's schema doesn't have (`data::stat_labels`).
 pub const LABELS: &str = "labels.tsv";
+/// The entry with the server's status effect -> tokusei list (SStatusData, its sstatus.xml; comments and layout taken out).
+pub const SSTATUS: &str = "sstatus.xml";
 
 static OPENED: OnceLock<HashMap<String, Vec<u8>>> = OnceLock::new();
 

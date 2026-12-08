@@ -84,8 +84,8 @@ pub fn client_asset(store: &Store, name: &str, pid: u32) -> Option<String> {
         return Some(name.to_string());
     }
     let png = client_png(&client_dir(store, pid)?, name, &[])?;
-    std::fs::create_dir_all(cached.parent()?).ok()?;
-    std::fs::write(&cached, &png).ok()?;
+    crate::data::memfs::create_dir_all(cached.parent()?).ok()?;
+    crate::data::memfs::write(&cached, &png).ok()?;
     Some(name.to_string())
 }
 
@@ -102,11 +102,11 @@ pub fn client_data_uri(store: &Store, name: &str, pid: u32) -> Option<String> {
     }
     let cached = store.ui_icon_path(name);
     if cached.is_file() {
-        return uri(std::fs::read(&cached).ok().as_deref());
+        return uri(crate::data::memfs::read(&cached).ok().as_deref());
     }
     let png = client_png(&client_dir(store, pid)?, name, &[])?;
-    std::fs::create_dir_all(cached.parent()?).ok()?;
-    std::fs::write(&cached, &png).ok()?;
+    crate::data::memfs::create_dir_all(cached.parent()?).ok()?;
+    crate::data::memfs::write(&cached, &png).ok()?;
     uri(Some(&png))
 }
 
@@ -174,7 +174,7 @@ pub const MENU_ICONS: [(&str, i32, i32); 10] = [
 /// The menu's pictures (MENU_ICONS) as data: URIs, by name. Read from the client each time; nothing is saved. Empty
 /// when the client folder or the sheet isn't there.
 pub fn menu_icons(client_dir: &Path) -> Vec<(&'static str, String)> {
-    let Ok(sheet) = std::fs::read(client_dir.join("Interface").join("tga").join("menu_icon_00.tga")) else { return Vec::new() };
+    let Ok(sheet) = crate::data::memfs::read(client_dir.join("Interface").join("tga").join("menu_icon_00.tga")) else { return Vec::new() };
     MENU_ICONS
         .iter()
         .filter_map(|&(name, x, y)| uri(tga::to_png_crop(&sheet, Some((x, y, 32, 32))).as_deref()).map(|u| (name, u)))
@@ -186,18 +186,18 @@ fn menu_icon(store: &Store, name: &str, x: i32, y: i32, pid: u32, file: &str, si
     // catch (IOException or UnauthorizedAccessException) { return null; }
     let run = || -> std::io::Result<Option<String>> {
         if cached.is_file() {
-            return Ok(uri(Some(&std::fs::read(&cached)?)));
+            return Ok(uri(Some(&crate::data::memfs::read(&cached)?)));
         }
         let Some(dir) = client_dir(store, pid) else { return Ok(None) };
         let sheet = dir.join("Interface").join("tga").join(file);
         if !sheet.is_file() {
             return Ok(None);
         }
-        let Some(png) = tga::to_png_crop(&std::fs::read(&sheet)?, Some((x, y, size, size))) else { return Ok(None) };
+        let Some(png) = tga::to_png_crop(&crate::data::memfs::read(&sheet)?, Some((x, y, size, size))) else { return Ok(None) };
         if let Some(parent) = cached.parent() {
-            std::fs::create_dir_all(parent)?;
+            crate::data::memfs::create_dir_all(parent)?;
         }
-        std::fs::write(&cached, &png)?;
+        crate::data::memfs::write(&cached, &png)?;
         Ok(uri(Some(&png)))
     };
     run().unwrap_or(None)
@@ -210,7 +210,7 @@ fn uri(png: Option<&[u8]>) -> Option<String> {
 fn load(cached: &Path, table: Option<&str>, icon: (i32, Option<String>), pid: u32, store: &Store) -> Option<Vec<u8>> {
     let run = || -> std::io::Result<Option<Vec<u8>>> {
         if cached.is_file() {
-            return Ok(Some(std::fs::read(cached)?));
+            return Ok(Some(crate::data::memfs::read(cached)?));
         }
         let Some(dir) = client_dir(store, pid) else { return Ok(None) };
         let from_table = match table {
@@ -222,9 +222,9 @@ fn load(cached: &Path, table: Option<&str>, icon: (i32, Option<String>), pid: u3
         let name = if asset.len() >= 5 && asset[..5].eq_ignore_ascii_case("icon_") { asset } else { format!("icon_{asset}") };
         let Some(png) = client_png(&dir, &name, &[]) else { return Ok(None) };
         if let Some(parent) = cached.parent() {
-            std::fs::create_dir_all(parent)?;
+            crate::data::memfs::create_dir_all(parent)?;
         }
-        std::fs::write(cached, &png)?;
+        crate::data::memfs::write(cached, &png)?;
         Ok(Some(png))
     };
     run().unwrap_or(None)
@@ -242,11 +242,11 @@ pub fn client_png(client_dir: &Path, name: &str, folders: &[&str]) -> Option<Vec
         let tga_path = client_dir.join("Interface").join(f).join(format!("{name}.tga"));
         if tga_path.is_file() {
             // File.ReadAllBytes failing (IOException) would throw in C#; the picture is simply not there here
-            return tga::to_png(&std::fs::read(&tga_path).ok()?);
+            return tga::to_png(&crate::data::memfs::read(&tga_path).ok()?);
         }
         let dds = client_dir.join("Interface").join(f).join(format!("{name}.dds"));
         if dds.is_file() {
-            return dds_to_png(&std::fs::read(&dds).ok()?);
+            return dds_to_png(&crate::data::memfs::read(&dds).ok()?);
         }
     }
     None
@@ -297,8 +297,8 @@ fn find_client_dir(store: &Store, pid: u32) -> Option<PathBuf> {
         }
         let mut dir = dir.filter(|d| !d.as_os_str().is_empty());
         if let Some(d) = &dir {
-            std::fs::create_dir_all(store.cache_dir())?;
-            std::fs::write(store.client_dir_path(), d.to_string_lossy().as_bytes())?;
+            crate::data::memfs::create_dir_all(store.cache_dir())?;
+            crate::data::memfs::write(store.client_dir_path(), d.to_string_lossy().as_bytes())?;
         } else if store.client_dir_path().is_file() {
             let text = crate::data::json::read_all_text(&store.client_dir_path()).map_err(std::io::Error::other)?;
             dir = Some(PathBuf::from(text.trim()));
@@ -318,7 +318,7 @@ fn icon_table(client_dir: &Path, file: &str) -> std::io::Result<IconTable> {
     }
     let mut t = HashMap::new();
     if path.is_file() {
-        let b = std::fs::read(&path)?;
+        let b = crate::data::memfs::read(&path)?;
         const REC: usize = 40;
         let n = if b.len() >= 4 { u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as u64 } else { 0 };
         if 4 + n * REC as u64 <= b.len() as u64 {

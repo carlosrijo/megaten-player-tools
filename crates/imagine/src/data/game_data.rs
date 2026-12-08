@@ -876,6 +876,11 @@ impl GameData {
         self
     }
 
+    /// Whether this is [`Self::without_sealed_data`].
+    pub fn without_sealed(&self) -> bool {
+        self.no_sealed
+    }
+
     /// The text of one of the server's tokusei XML files ("tokusei_00010000.xml"): from the tokuseiXml folder when it has
     /// the file, else the bundled copy; `None` when neither has it. [`SEALED_TOKUSEI`] only ever comes
     /// from the sealed data (`None` without it, or for [`Self::without_sealed_data`]).
@@ -890,6 +895,40 @@ impl GameData {
             }
         }
         Ok(bundled_text(&format!("tokusei/{file}")))
+    }
+
+    /// The server's tokusei of a status effect (SStatusData, the server's sstatus.xml): NewMoon's own list once it is in
+    /// the sealed data ([`super::pack::SSTATUS`], `seal --sstatus`), else comp_hack's (the file beside the tokuseiXml
+    /// folder, else the bundled copy, reference\bundled\sstatus.xml). Empty when the status has none. comp_hack
+    /// TokuseiManager adds them once for each status the entity has. comp_hack's list is right for most statuses (Incense
+    /// of the Heavens' 640: +20% LB chance and power, as NewMoon's item text says) but not for those NewMoon changed
+    /// (Beef Bowl, 600, is "+380% damage at 38% HP or less" there; NewMoon's text: "+100% Digitalize duration, -25%
+    /// damage while digitalized"): `live_effects::effects_of` reads it only for a status whose own data and text have no
+    /// numbers.
+    pub fn status_tokusei(&self, id: i32) -> Vec<i32> {
+        static MAP: OnceLock<HashMap<i32, Vec<i32>>> = OnceLock::new();
+        static OBJ: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?s)<object name="MiSStatusData">(.*?)</object>"#).unwrap());
+        static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"<member name="ID">(\d+)</member>"#).unwrap());
+        static EL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"<element>(-?\d+)</element>"#).unwrap());
+        if self.no_sealed && super::pack::entry(super::pack::SSTATUS).is_some() {
+            return Vec::new(); // what is committed never carries NewMoon's own list
+        }
+        let map = MAP.get_or_init(|| {
+            let text = super::pack::entry(super::pack::SSTATUS)
+                .map(|b| String::from_utf8_lossy(b).into_owned())
+                .or_else(|| {
+                    let dir = self.tokusei_xml_dir.as_deref().map(Path::new)?;
+                    std::fs::read_to_string(dir.parent()?.join("sstatus.xml")).ok()
+                })
+                .or_else(|| bundled_text("sstatus.xml"));
+            let mut m = HashMap::new();
+            for o in OBJ.captures_iter(&strip_xml_comments(text.as_deref().unwrap_or(""))) {
+                let Some(id) = ID.captures(&o[1]).and_then(|c| crate::fmt::parse_i32(&c[1])) else { continue };
+                m.insert(id, EL.captures_iter(&o[1]).filter_map(|c| crate::fmt::parse_i32(&c[1])).collect());
+            }
+            m
+        });
+        map.get(&id).cloned().unwrap_or_default()
     }
 
     /// MITAMA_SET_BOOST (constants.xml): the skill that upgrades Mitama set bonuses; 0 when unknown.

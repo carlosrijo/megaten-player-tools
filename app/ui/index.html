@@ -41,8 +41,11 @@
       </div>
       <div class="top-actions">
         <span class="game" id="game" tabindex="0" hidden data-desktop><i class="game-dot" aria-hidden="true"></i><span id="game-text"></span></span>
-        <button type="button" class="btn btn-primary" id="snap" data-desktop data-tip="Read the game now (F5). Read-only.">
+        <button type="button" class="btn" id="snap" data-desktop data-tip="Read the game now (F5). Read-only.">
           <span class="btn-icon" data-icon="camera" aria-hidden="true"></span><span id="snap-label">Take snapshot</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="live" data-desktop data-tip="Start reading the game live, with a small window over the game. Read-only.">
+          <span class="btn-icon" data-icon="bolt" aria-hidden="true"></span><span id="live-label">Capture live</span>
         </button>
         <button type="button" class="btn btn-ghost btn-square" id="snap-help" data-desktop aria-label="Before a snapshot" data-tip="What to open in game before a snapshot">
           <span data-icon="info" aria-hidden="true"></span>
@@ -298,6 +301,22 @@
       </div>
       <div class="snap-steps-body" id="snap-steps-body"></div>
       <div><button type="button" class="btn btn-primary" id="snap-steps-go"><span class="btn-icon" data-icon="camera" aria-hidden="true"></span>Take snapshot</button></div>
+    </div>
+  </dialog>
+
+  <!-- Stop live: keep this moment as a snapshot (a row in the spreadsheet), or just stop (live.rs keeps nothing) -->
+  <dialog class="dlg" id="live-stop" aria-labelledby="live-stop-title">
+    <div class="dlg-body">
+      <div class="dlg-head">
+        <h2 id="live-stop-title">Stop Capture live</h2>
+        <button type="button" class="btn btn-ghost btn-square" data-live-stop="cancel" aria-label="Keep it running"><span data-icon="x" aria-hidden="true"></span></button>
+      </div>
+      <p class="field-help" style="margin-top:-6px">Save what you have now as a snapshot? It reads the game once more and adds a row to your spreadsheet. Without saving, the pages go back to your last snapshot.</p>
+      <div class="live-stop-foot">
+        <button type="button" class="btn btn-primary" data-live-stop="save"><span class="btn-icon" data-icon="camera" aria-hidden="true"></span>Save as snapshot</button>
+        <button type="button" class="btn" data-live-stop="stop">Don’t save</button>
+        <button type="button" class="btn btn-ghost" data-live-stop="cancel">Keep running</button>
+      </div>
     </div>
   </dialog>
 

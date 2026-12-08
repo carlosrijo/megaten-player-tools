@@ -1,0 +1,1858 @@
+#status id	stackType (2: counted once per stack)	maxStack	icon file (Interface\tga or tga2, from CStatusData iconID)	correct table (ID,Type,Value;...) from StatusData.xml	the game's description (CStatusData desc, line breaks written \n)
+1	1	100	icon_SB_0001a	PDEF,0,5;RES_FIRE,0,-30;RES_STRIKE,0,-30	Unable to move or act. Physical Defense is\nincreased, but resistance to Fire and Blunt affinities\nis slightly lowered.
+3	1	100	icon_SB_0003a	HP_REGEN,1,200;MP_REGEN,1,200	Unable to move or act, but HP and MP Regeneration\nare increased.
+4	1	100	icon_SB_0004a	MP_REGEN,1,0	Unable to move or act; MP gradually decreases and\nits regeneration is halted.
+5	1	100	icon_SB_0005a	COOLDOWN_TIME,1,100	The cooldown period for all skills is doubled.
+6	2	100	icon_SB_0006a	RATE_CLSR,1,-2;RATE_LNGR,1,-2;RATE_SPELL,1,-2	近接・射撃・魔法攻撃が一時的にがダウンする。
+7	1	100			Unable to move or act while HP decreases from\nFire damage.
+8	1	100			Unable to move or act while HP is sapped by\nIce damage.
+9	1	100			Unable to move or act while HP is drained through\nElectric damage.
+10	1	100			Unable to move or act while HP is lost through\nForce damage.
+11	1	100	icon_SB_0011a		Temporarily forget skills, making it impossible\nto use them.\n\n* Some demon skills and temporarily-acquired skills\nare exempted.
+12	1	100	icon_SB_0012a		Unable to use Spell-based skills.
+13	1	100	icon_SB_0013a		Unable to use Special Moves.
+14	1	100	icon_SB_0014a	CLSR,0,3;PDEF,0,-3	Unable to use Spell-based skills; Physical Defense\nis decreased, but Close-Range damage dealt is\nraised.
+15	1	100	icon_SB_0011a	MP_REGEN,1,0	MP is gradually decreased and its regeneration\nis stopped.
+16	1	100	icon_SB_0809a	RATE_CLSR,1,-25;RATE_LNGR,1,-25;RATE_SPELL,1,-25;PDEF,2,-25;MDEF,2,-25;CRIT_DEF,2,-25;CRITICAL,2,-25	Deprived of sight; both attack and defense are \ndecreased.
+17	1	100	icon_SB_0017a	CLSR,0,-10	Unable to move while suffering continuous damage;\nClose-Range damage dealt is lowered.
+18	1	100	icon_SB_0018a	CLSR,0,-10	Unable to move; Close-Range damage dealt is \nlowered.
+19	1	100	icon_SB_0019a	HP_REGEN,1,0;CLSR,0,-5	HP is gradually decreased and its regeneration\nis stopped; Close-Range damage dealt is lowered.
+20	0	1	icon_SB_0020a		Some equipment has lost all of its durability and\nno longer provides benefits.
+21	0	100	icon_SB_0056a		Unable to move or act.
+22	1	100	icon_SB_0022a	CRIT_DEF,0,-50;HP_REGEN,1,0;CLSR,0,-5	HP and MP are gradually decreased while HP \nRegeneration is stopped; Close-Range damage\ndealt and Critical Defense are lowered.
+24	1	100		STR,0,-50;MAGIC,0,-50;VIT,0,-50;INT,0,-50;SPEED,0,-50;LUCK,0,-50	Cursed to become a fly; all ability scores are \nlowered.
+25	0	100	icon_SB_0056a		Unable to move or act.
+26	1	100	icon_SB_0056a		Unable to move or act.
+28	3	100	icon_SB_0019a	HP_REGEN,1,0;RATE_CLSR_TAKEN,1,1;RATE_LNGR_TAKEN,1,1;RATE_SPELL_TAKEN,1,1	継続ダメージを受けるとともに、\n近接・射撃・魔法防御が一時的にがダウンする。\nＨＰ自然回復が０になる。
+31	0	1	icon_SB_0031a		Some items that are equipped cannot be used.
+32	0	100			Immediately fall dead.
+33	1	100	icon_SB_0057a	RATE_CLSR,1,5;RATE_LNGR,1,-10;RATE_SPELL,1,-10	Disoriented due to an immense amount of vaporized \nalcohol. Unable to cast Spells or use Talk skills.\nClose-Range damage dealt is increased, but\nLong-Range and Spell damage dealt are lowered.
+34	1	100		RATE_CLSR,1,5;RATE_LNGR,1,-10;RATE_SPELL,1,-10	
+35	1	100			Unable to move or act.
+36	0	1	icon_SB_0036a		Astaroth's heinous poison. HP gradually decreases\nand its regeneration is stopped.
+37	0	1			Unable to move or act.
+38	1	1	icon_SB_0019a	HP_REGEN,1,0;CLSR,0,-5	Lasts 5 minutes. HP is gradually decreased and its\nregeneration is stopped; Close-Range damage dealt\nis lowered.
+39	1	1	icon_SB_0012a		Lasts 5 minutes. Unable to use Spell-based skills.
+41	1	1	icon_SB_0004a	MP_REGEN,1,0	Lasts 1 minute. Unable to move or act; MP\ngradually decreases as its regeneration is\nstopped.
+42	1	1	icon_SB_0019a	HP_REGEN,1,0;CLSR,0,-5	HP is gradually decreased and its regeneration\nis stopped; Close-Range damage dealt is lowered.
+43	1	100	icon_SB_0001a	HP_REGEN,1,-100;MP_REGEN,1,-100;RES_FIRE,0,-100;RES_STRIKE,0,-100;PDEF,0,-50;MDEF,0,-50;CRIT_DEF,0,-50	Unable to move or act. Physical Defense is \ndecreased, and resistance to Fire and Blunt \naffinities is significantly lowered.
+44	1	100	icon_SB_0058a	MP_REGEN,1,0;PDEF,0,-10	Physical Defense is lowered, while MP is gradually\ndecreased and its regeneration is stopped.
+45	1	100	icon_SB_0822a	CLSR,0,25;LNGR,0,25;SPELL,0,25;CRITICAL,0,25;PDEF,0,-75;MDEF,0,-75;CRIT_DEF,0,-75	Close-Range, Long-Range, Spell, and Critical Rate \nare all increased. However, Physical Defense,\nMagical Defense, and Critical Defense are all\nlowered. Talk skills cannot be used.
+46	0	1	icon_SB_0409a		The incantation time of skills is extended.
+47	0	1	icon_SB_0409a		The cooldown of skills is extended.
+48	0	1	icon_SB_0824a	FINAL_CRIT_CHANCE,0,5;HP_MAX,1,-60;HP_REGEN,1,-100	Final Critical Correction increases\nslightly, but HP is continually \ndrained as HP and MP regeneration\nis stopped. Finally, maximum HP\nis greatly reduced.
+49	0	1	icon_SB_0834a	RES_SLASH,0,-50;RES_THRUST,0,-50;RES_STRIKE,0,-50;RES_LNGR,0,-50;RES_PIERCE,0,-50;RES_SPREAD,0,-50	Resistance to Slash, Thrust, Blunt, Handgun,\nPenetrate, and Spread affinities are\ngreatly reduced.
+50	2	1	icon_SB_0416a	RATE_CLSR_TAKEN,1,30;RATE_LNGR_TAKEN,1,30;RATE_SPELL_TAKEN,1,30	Close-Range, Long-Range, and Spell damage\ntaken is increased.
+51	2	4	icon_SB_0051a	CLSR,0,-10;LNGR,0,-10	Close-Range and Long-Range are reduced.\nCan be applied up to 4 times simultaneously.
+52	2	4	icon_SB_0052a	SPELL,0,-10;SUPPORT,0,-10	Spell and Support are reduced.\nCan be applied up to 4 times simultaneously.
+53	2	4	icon_SB_0053a	CRIT_DEF,0,-20;CRITICAL,0,-20	Critical Rate and Critical Defense are reduced.\nCan be applied up to 4 times simultaneously.
+54	2	4	icon_SB_0054a	PDEF,0,-6	Physical Defense is reduced.\nCan be applied up to 4 times simultaneously.
+55	2	4	icon_SB_0055a	MDEF,0,-6	Magical Defense is reduced.\nCan be applied up to 4 times simultaneously.
+71	2	4	icon_SG_0071a	CLSR,0,8;LNGR,0,8	Close-Range and Long-Range are increased.\nCan be applied up to 4 times simultaneously.
+72	2	4	icon_SG_0072a	CRIT_DEF,0,15;CRITICAL,0,15	Critical Rate and Critical Defense are increased.\nCan be applied up to 4 times simultaneously.
+73	2	4	icon_SG_0073a	SPELL,0,8;SUPPORT,0,8	Spell and Support are increased.\nCan be applied up to 4 times simultaneously.
+74	2	4	icon_SG_0074a	PDEF,0,5	Physical Defense is increased.\nCan be applied up to 4 times simultaneously.
+75	2	4	icon_SG_0075a	MDEF,0,5	Magical Defense is increased.\nCan be applied up to 4 times simultaneously.
+76	2	4	icon_SB_0051a	CLSR,0,-4;LNGR,0,-4	Close-Range and Long-Range are greatly reduced.\nCan be applied up to 4 times simultaneously.
+77	2	4	icon_SB_0052a	SPELL,0,-6;SUPPORT,0,-6	Spell and Support are greatly reduced.\nCan be applied up to 4 times simultaneously.
+78	2	4	icon_SB_0053a	CRIT_DEF,0,-10	Critical Rate and Critical Defense are greatly \nreduced. Can be applied up to 4 times\nsimultaneously.
+79	2	4	icon_SB_0054a	PDEF,0,-3	Physical Defense is greatly reduced.\nCan be applied up to 4 times simultaneously.
+80	2	4	icon_SB_0055a	MDEF,0,-5	Magical Defense is greatly reduced.\nCan be applied up to 4 times simultaneously.
+81	2	4	icon_SG_0071a	CLSR,0,4;LNGR,0,4	Close-Range and Long-Range are greatly increased.\nCan be applied up to 4 times simultaneously.
+82	2	4	icon_SG_0072a	CRIT_DEF,0,10	Critical Rate and Critical Defense are greatly \nincreased. Can be applied up to 4 times\nsimultaneously.
+83	2	4	icon_SG_0073a	SPELL,0,6;SUPPORT,0,6	Spell and Support are greatly increased. \nCan be applied up to 4 times simultaneously.
+84	2	4	icon_SG_0074a	PDEF,0,3	Physical Defense is greatly increased.\nCan be applied up to 4 times simultaneously.
+85	2	4	icon_SG_0075a	MDEF,0,5	Magical Defense is greatly increased.\nCan be applied up to 4 times simultaneously.
+86	0	1	icon_SG_0623a	COOLDOWN_TIME,1,10	Knockback from damage taken is nullified,\nbut skill incantation time and cooldown are\nslightly increased.
+87	0	1	icon_SB_0825a	RES_MAGICFORCE,0,-200	一時的に行動不能となり、\n付与された者は以下の効果をうける。\n\n・魔力相性スキルの被ダメージ量が大幅に増加する。\n・行動・移動・魔法使用・特技使用・交渉これらが\n　不可能となる。
+88	1	100	icon_SG_0630a	NRA_SLASH,3,100;NRA_THRUST,3,100;NRA_STRIKE,3,100;NRA_LNGR,3,100;NRA_PIERCE,3,100;NRA_SPREAD,3,100;NRA_FIRE,3,100;NRA_ICE,3,100;NRA_ELEC,3,100;NRA_FORCE,3,100;NRA_ALMIGHTY,3,100;NRA_EXPEL,3,100;NRA_CURSE,3,100;NRA_MAGICFORCE,3,100;NRA_NERVE,3,100;NRA_MIND,3,100;NRA_SUICIDE,3,100	Most damage will be nullified.
+101	0	4	icon_SG_0101a	NRA_PHYS,0,2	Physical attacks will be repelled.
+102	0	4	icon_SG_0102a	NRA_MAGIC,0,2	Magical attacks will be repelled.
+103	0	4	icon_SG_0103a	NRA_EXPEL,0,1;NRA_CURSE,0,1	One Expel or Death-affinity attack will be \nnullified.
+105	0	1	icon_SG_0105a	HP_REGEN,1,200;MP_REGEN,1,200	HP and MP regeneration are increased.
+106	0	1	icon_SG_0106a	MP_REGEN,1,200	MP regeneration is increased.
+107	0	1	icon_SG_0640a	RATE_CLSR,1,75;RATE_LNGR,1,75;RATE_SPELL,1,75;RATE_CLSR_TAKEN,1,100;RATE_LNGR_TAKEN,1,100;RATE_SPELL_TAKEN,1,100;HP_MAX,1,-50;MP_MAX,1,-50;HP_REGEN,1,-100;MP_REGEN,1,-100	肉体に鬼を降ろし、\n限界以上に力を引き出し、\n30秒間以下の効果を得る。\n\n・与近接、射撃、魔法ダメージ+75%\n・被近接、射撃、魔法ダメージ+100%\n・最大ＨＰ、最大ＭＰが減少\n・ＨＰ、ＭＰの自然回復量が減少\n・被ダメージ時の硬直と詠唱中断、\n　ノックバックを無効化
+109	2	100	icon_SG_0109a	HP_REGEN,0,1	HP regeneration is increased.
+110	2	100	icon_SG_0110a	MP_REGEN,0,1	MP regeneration is increased.
+111	2	100	icon_SG_0111a	RES_STATUS,0,-80	Ailment Resistance is increased.
+113	1	5	icon_SG_0113a	MOVE1,1,20;MOVE2,1,20	Movement speed is increased, except during combat.
+114	1	5	icon_SG_0114a	RATE_XP,0,20	The amount of Experience Points earned is \nincreased.
+115	1	5	icon_SG_0115a	RATE_EXPERTISE,0,20	The amount of Expertise Points earned is\nincreased.
+116	1	100	icon_SG_0116a	HP_MAX,2,10	Maximum HP is increased.
+117	1	100	icon_SG_0117a	MP_MAX,2,10	Maximum MP is increased.
+119	1	100	icon_SG_0119a	STR,0,1	Strength is increased.
+120	1	100	icon_SG_0120a	MAGIC,0,1	Magic is increased.
+121	1	100	icon_SG_0121a	VIT,0,1	Vitality is increased.
+122	1	100	icon_SG_0122a	INT,0,1	Intelligence is increased.
+123	1	100	icon_SG_0123a	SPEED,0,1	Speed is increased.
+124	1	100	icon_SG_0124a	LUCK,0,1	Luck increased.
+125	1	100	icon_SG_0119a	STR,0,5	Strength is increased.
+126	1	100	icon_SG_0120a	MAGIC,0,5	Magic is increased.
+127	1	100	icon_SG_0121a	VIT,0,5	Vitality is increased.
+128	1	100	icon_SG_0122a	INT,0,5	Intelligence is increased.
+129	1	100	icon_SG_0123a	SPEED,0,5	Speed is increased.
+130	1	100	icon_SG_0124a	LUCK,0,5	Luck is increased.
+131	1	5	icon_SG_0113a	MOVE1,1,50;MOVE2,1,50	Movement speed is increased, except during combat.
+132	1	100	icon_SG_0121a	VIT,0,10	Vitality is increased.
+133	1	100	icon_SG_0122a	INT,0,10	Intelligence is increased.
+134	1	100	icon_SG_0124a	LUCK,0,10	Luck is increased.
+135	0	1	icon_SG_0135a	INT,0,10;LUCK,0,-50	Cursed by the sacred winds produced by Omoikane. \nLuck is reduced, while Intelligence is increased.
+136	0	1	icon_SG_0136a	HP_REGEN,1,0;MP_REGEN,1,0	Overcome by the miasma in the Shibuya Metro. \nHP and MP are continuously drained and their \nregeneration is stopped.
+137	0	1	icon_SG_0136a	HP_REGEN,1,0;MP_REGEN,1,0	Overcome by the miasma in the Shibuya Metro. \nHP and MP are continuously drained and their \nregeneration is stopped.
+138	0	1	icon_SG_0136a	HP_REGEN,1,0;MP_REGEN,1,0	Overcome by the miasma in the Shibuya Metro. \nHP and MP are continuously drained and their \nregeneration is stopped.
+139	0	1	icon_SG_0136a	HP_REGEN,1,0;MP_REGEN,1,0	Overcome by the miasma in the Shibuya Metro. \nHP and MP are continuously drained and their \nregeneration is stopped.
+140	0	1	icon_SG_0140a	CRITICAL,0,500	Critical Rate is increased.
+141	0	1	icon_SG_0141a	CRITICAL,0,500	Limit Break Chance is increased.
+142	1	1	icon_SG_0141a		Limit Break Chance is increased for 5 minutes.
+143	1	1			
+144	2	1	icon_SG_0144a	PDEF,0,-10;MDEF,0,-10;CRIT_DEF,0,-20;RES_STATUS,1,20	One's cool is lost temporarily, lowering all \ndefenses.
+145	2	1	icon_SG_0145a		Limit Break Chance and Power are increased for 30\nminutes.
+146	2	1	icon_SG_0146a		Close-Range, Long-Range, and Spell damage dealt \nagainst Kappa Bullies are increased for 30\nminutes.
+147	2	1	icon_SG_0147a		Knockback from enemies' attacks is disabled for 30 \nminutes. \n  \n* Skill interruption and inability to move are also\ndisabled.
+148	2	1	icon_SG_0148a		The HP/MP costs of skills is reduced for 30 \nminutes.
+156	2	100	icon_SG_0115a	RATE_EXPERTISE,0,900	The amount of Expertise Points earned is \nincreased.
+157	1	100	icon_SG_0157a	SUMMON_SPEED,0,10	Summoning speed is increased and its cooldown is \nreduced to 0.
+159	1	100	icon_SG_0159a	RATE_EXPERTISE,0,50	The rate in which a summoned demon awakens to \nan inherited skill is increased.
+160	2	100	icon_SG_0113a	MOVE1,1,50;MOVE2,1,50	Movement speed is increased, except during combat.
+161	2	100	icon_SG_0114a	RATE_XP,0,100	The amount of Experience Points earned is \nincreased.
+162	2	100	icon_SG_0115a	RATE_EXPERTISE,0,100	The amount of Expertise Points earned is \nincreased.
+164	2	100	icon_SG_0159a	RATE_EXPERTISE,0,500	The rate in which a summoned demon awakens to\nan inherited skill is increased.
+165	2	100	icon_SG_0158a	RATE_CLSR,1,10	Close-Range damage dealt is increased.
+166	2	100	icon_SG_0158a	RATE_SPELL,1,10	Spell damage dealt is increased.
+167	2	100	icon_SG_0158a	RATE_LNGR,1,10	Long-Range damage dealt is increased.
+168	2	100	icon_SG_0158a	RATE_CLSR_TAKEN,1,-10	Close-Range damage taken is reduced.
+169	2	100	icon_SG_0158a	RATE_SPELL_TAKEN,1,-10	Spell damage taken is reduced.
+170	2	100	icon_SG_0158a	RATE_LNGR_TAKEN,1,-10	Long-Range damage taken is reduced.
+171	2	100	icon_SG_0158a	RATE_MACCA,1,10	The amount of Macca obtained is increased.
+172	2	100	icon_SG_0158a	RATE_MAG,1,10	The amount of Magnetite obtained is increased.
+173	2	100	icon_SG_0116a	HP_MAX,2,10	Maximum HP is increased.
+174	2	100	icon_SG_0117a	MP_MAX,2,10	Maximum MP is increased.
+175	2	100	icon_SG_0158a	RATE_CLSR,1,10	Close-Range damage dealt is increased.
+176	2	100	icon_SG_0158a	RATE_SPELL,1,10	Spell damage dealt is increased.
+177	2	100	icon_SG_0158a	RATE_LNGR,1,10	Long-Range damage dealt is increased.
+178	2	100	icon_SG_0158a	RATE_CLSR_TAKEN,1,-10	Close-Range damage taken is reduced.
+179	2	100	icon_SG_0158a	RATE_SPELL_TAKEN,1,-10	Spell damage taken is reduced.
+180	2	100	icon_SG_0158a	RATE_LNGR_TAKEN,1,-10	Long-Range damage taken is reduced.
+181	2	100	icon_SG_0114a	RATE_XP,0,200	The amount of Experience Points earned is \nincreased.
+182	2	100	icon_SG_0115a	RATE_EXPERTISE,0,200	The amount of Expertise Points earned is \nincreased.
+183	2	100	icon_SG_0114a	RATE_XP,0,100	The amount of Experience Points earned is \nincreased.
+184	2	100	icon_SG_0115a	RATE_EXPERTISE,0,100	The amount of Expertise Points earned is \nincreased.
+185	2	100	icon_SG_0113a	MOVE1,1,50;MOVE2,1,50	Movement speed is increased, except during combat.
+186	2	100	icon_SG_0158a	RATE_CLSR,1,10	Close-Range damage dealt is increased.
+187	2	100	icon_SG_0158a	RATE_SPELL,1,10	Spell damage dealt is increased.
+188	2	100	icon_SG_0158a	RATE_LNGR,1,10	Long-Range damage dealt is increased.
+189	2	100	icon_SG_0158a	RATE_CLSR_TAKEN,1,-10	Close-Range damage taken is reduced.
+190	2	100	icon_SG_0158a	RATE_SPELL_TAKEN,1,-10	Spell damage taken is reduced.
+191	2	100	icon_SG_0158a	RATE_LNGR_TAKEN,1,-10	Long-Range damage taken is reduced
+192	2	100	icon_SG_0159a	RATE_EXPERTISE,0,500	The rate in which a summoned demon awakens to\nan inherited skill is increased.
+193	2	100	icon_SG_0160a		The amount of Experience Points lost after\nresurrection will be halved.
+194	2	100	icon_SG_0194a	RATE_CLSR,1,20;RATE_LNGR,1,20;RATE_SPELL,1,20	All damage dealt is increased by 20%.
+195	2	100	icon_SG_0195a	RATE_XP,0,20	The amount of Experience Points earned is \nincreased.
+196	2	100	icon_SG_0114a	RATE_XP,0,400	The amount of Experience Points earned is \nincreased.
+197	2	100	icon_SG_0197a		The following ailments are nullified:\n\nStone, Sleep, Charm, Panic, Blaze, Freeze,\nElectroshock, Stun, Muddle, Mute, Paralyze, \nBind, and Poison.
+198	2	100	icon_SG_0198a		The amount of HP consumed by skill costs is \nreduced.
+199	2	100	icon_SG_0199a		The amount of MP consumed by skill costs is \nreduced.
+201	2	100	icon_SB_0052a	RES_SLASH,0,-10	Resistance against Slash-affinity skills is \nreduced.
+202	2	100	icon_SB_0052a	RES_THRUST,0,-10	Resistance against Thrust-affinity skills is \nreduced.
+203	2	100	icon_SB_0052a	RES_STRIKE,0,-10	Resistance against Blunt-affinity skills is \nreduced.
+204	2	100	icon_SB_0052a	RES_LNGR,0,-10	Resistance against Handgun-affinity skills is \nreduced.
+205	2	100	icon_SB_0052a	RES_PIERCE,0,-10	Resistance against Penetrate-affinity skills is \nreduced.
+206	2	100	icon_SB_0052a	RES_SPREAD,0,-10	Resistance against Spread-affinity skills is \nreduced.
+207	2	100	icon_SB_0052a	RES_FIRE,0,-10	Resistance against Fire-affinity skills is \nreduced.
+208	2	100	icon_SB_0052a	RES_ICE,0,-10	Resistance against Ice-affinity skills is \nreduced.
+209	2	100	icon_SB_0052a	RES_ELEC,0,-10	Resistance against Electric-affinity skills is \nreduced.
+210	2	100	icon_SB_0052a	RES_FORCE,0,-10	Resistance against Force-affinity skills is \nreduced.
+211	2	100	icon_SB_0052a	RES_EXPEL,0,-10	Resistance against Expel-affinity skills is \nreduced.
+212	2	100	icon_SB_0052a	RES_CURSE,0,-10	Resistance against Death-affinity skills is \nreduced.
+213	2	100	icon_SB_0052a	RES_HEAL,0,50;RATE_HEAL_TAKEN,0,-50	Healing received is reduced.
+214	2	10	icon_SB_0052a	RES_SLASH,0,-10	Resistance against Slash-affinity skills is \nmomentarily reduced.
+215	2	10	icon_SB_0052a	RES_THRUST,0,-10	Resistance against Thrust-affinity skills is \nmomentarily reduced.
+216	2	10	icon_SB_0052a	RES_STRIKE,0,-10	Resistance against Blunt-affinity skills is \nmomentarily reduced.
+217	2	10	icon_SB_0052a	RES_LNGR,0,-10	Resistance against Thrust-affinity skills is \nmomentarily reduced.
+218	2	10	icon_SB_0052a	RES_PIERCE,0,-10	Resistance against Penetrate-affinity skills is \nmomentarily reduced.
+219	2	10	icon_SB_0052a	RES_SPREAD,0,-10	Resistance against Thrust-affinity skills is \nmomentarily reduced.
+220	2	100	icon_SG_0158a	RATE_CLSR_TAKEN,1,-5	Close-Range damage taken is reduced.
+221	2	100	icon_SG_0158a	RATE_SPELL_TAKEN,1,-5	Spell damage taken is reduced.
+222	2	100	icon_SG_0158a	RATE_LNGR_TAKEN,1,-5	Long-Range damage taken is reduced.
+223	0	100	icon_SG_0158a		Bethel gain is increased by 100%.
+224	0	100	icon_SG_0158a		Bethel gain is increased by 100%.
+225	2	100	icon_SB_0052a	RES_SLASH,0,-10	Resistance against Slash-affinity skills is \nreduced.
+226	2	100	icon_SB_0052a	RES_THRUST,0,-10	Resistance against Thrust-affinity skills is \nreduced.
+227	2	100	icon_SB_0052a	RES_STRIKE,0,-10	Resistance against Blunt-affinity skills is \nreduced.
+228	2	100	icon_SB_0052a	RES_LNGR,0,-10	Resistance against Handgun-affinity skills is \nreduced.
+229	2	100	icon_SB_0052a	RES_PIERCE,0,-10	Resistance against Penetrate-affinity skills is \nreduced.
+230	2	100	icon_SB_0052a	RES_SPREAD,0,-10	Resistance against Spread-affinity skills is \nreduced.
+231	2	100	icon_SB_0052a	RES_FIRE,0,-10	Resistance against Fire-affinity skills is \nreduced.
+232	2	100	icon_SB_0052a	RES_ICE,0,-10	Resistance against Ice-affinity skills is \nreduced.
+233	2	100	icon_SB_0052a	RES_ELEC,0,-10	Resistance against Electric-affinity skills is \nreduced.
+234	2	100	icon_SB_0052a	RES_FORCE,0,-10	Resistance against Force-affinity skills is \nreduced.
+235	2	100	icon_SB_0052a	RES_ALMIGHTY,0,-10	Resistance against Almighty-affinity skills is \nreduced.
+236	2	100	icon_SB_0052a	RES_EXPEL,0,-10	Resistance against Expel-affinity skills is \nreduced.
+237	2	100	icon_SB_0052a	RES_CURSE,0,-10	Resistance against Death-affinity skills is \nreduced.
+238	2	100	icon_SB_0052a	RES_MAGICFORCE,0,-10	Resistance against Mystic-affinity skills is \nreduced.
+239	2	100	icon_SB_0052a	RES_NERVE,0,-10	Resistance against Nerve-affinity skills is \nreduced.
+240	2	100	icon_SB_0052a	RES_MIND,0,-10	Resistance against Mind-affinity skills is \nreduced.
+241	2	100	icon_SB_0052a	RES_SUICIDE,0,-10	Resistance against Suicide-affinity skills is \nreduced.
+242	0	1	icon_SB_0052a	NRA_FIRE,0,3	Fire-affinity skills received will be\nabsorbed.
+243	0	1	icon_SB_0052a	NRA_ICE,0,3	Ice-affinity skills received will be\nabsorbed.
+244	0	1	icon_SB_0052a	NRA_ELEC,0,3	Electric-affinity skills received will be\nabsorbed.
+245	0	1	icon_SB_0052a	NRA_FORCE,0,3	Force-affinity skills received will be\nabsorbed.
+246	0	1	icon_SG_0103a	NRA_WORD,0,2	特定の攻撃を反射する。
+247	0	1	icon_SG_0158a	CLSR,0,999;LNGR,0,999;SPELL,0,999;FINAL_CRIT_CHANCE,0,100;LB_CHANCE,0,100;LB_DAMAGE,0,999	さまざまな能力が上昇する。
+251	1	100	icon_SG_0158a	RES_SLASH,0,50	Resistance against Slash-affinity skills is \nincreased.
+252	1	100	icon_SG_0158a	RES_THRUST,0,50	Resistance against Thrust-affinity skills is \nincreased.
+253	1	100	icon_SG_0158a	RES_STRIKE,0,50	Resistance against Blunt-affinity skills is \nincreased.
+254	1	100	icon_SG_0158a	RES_LNGR,0,50	Resistance against Handgun-affinity skills is \nincreased.
+255	1	100	icon_SG_0158a	RES_PIERCE,0,50	Resistance against Penetrate-affinity skills is \nincreased.
+256	1	100	icon_SG_0158a	RES_SPREAD,0,50	Resistance against Spread-affinity skills is \nincreased.
+257	1	100	icon_SG_0158a	RES_FIRE,0,50	Resistance against Fire-affinity skills is \nincreased.
+258	1	100	icon_SG_0158a	RES_ICE,0,50	Resistance against Ice-affinity skills is \nincreased.
+259	1	100	icon_SG_0158a	RES_ELEC,0,50	Resistance against Electric-affinity skills is \nincreased.
+260	1	100	icon_SG_0158a	RES_FORCE,0,50	Resistance against Force-affinity skills is \nincreased.
+261	1	100	icon_SG_0158a	RES_EXPEL,0,50	Resistance against Expel-affinity skills is \nincreased.
+262	1	100	icon_SG_0158a	RES_CURSE,0,50	Resistance against Death-affinity skills is \nincreased.
+263	1	100	icon_SG_0158a	RES_HEAL,0,-10	Healing received is increased.
+264	0	1	icon_SG_0387a	BOOST_FIRE,0,200	For both summoner and Demon Partner:\n\nFire Boost: +200%\nFire-affinity Cap: +1000
+265	0	1	icon_SG_0388a	BOOST_ICE,0,200	For both summoner and Demon Partner:\n\nIce Boost: +200%\nIce-affinity Cap: +1000
+266	0	1	icon_SG_0389a	BOOST_ELEC,0,200	For both summoner and Demon Partner:\n\nElectric Boost: +200%\nElectric-affinity Cap: +1000
+267	0	1	icon_SG_0390a	BOOST_FORCE,0,200	For both summoner and Demon Partner:\n\nForce Boost: +200%\nForce-affinity Cap: +1000
+268	0	1	icon_SG_0603a	FINAL_CRIT_CHANCE,0,100;LB_CHANCE,0,100	坤ノ社の御利益により、以下の効果を授かる。\n\n・最終クリティカル率+100%\n・リミットブレイク発生+100%\n・テクニカルアタック発生+100%\n・テクニカルアタック威力+100%\n・追撃発生+100%\n・追撃威力+100%\n　※追撃威力の上限値は100%となります
+269	0	1	icon_SG_0603a	HP_REGEN,0,100	坤ノ社の御利益により、以下の効果を授かる。\n\n・HP自然回復量+100\n・HP2以上の時、致死ダメージを受けた際、\n　100%の確率で死を免れる\n・『即死』の状態変化を無効にする
+270	0	1	icon_SG_0603a	RATE_XP,0,400	坤ノ社の御利益により、以下の効果を授かる。\n\n・経験値獲得量+400%\n・ソウルポイント獲得量+100%\n・デジタライズポイント獲得量+100%
+271	0	1		BOOST_ALMIGHTY,0,10;CRIT_DEF,0,90;RES_ALMIGHTY,0,6;RATE_CLSR_TAKEN,1,-8;RATE_LNGR_TAKEN,1,-8;RATE_SPELL_TAKEN,1,-8;RATE_SUPPORT_TAKEN,1,-8	Enemy only.
+272	0	1		BOOST_ALMIGHTY,0,10;CRIT_DEF,0,90;RES_ALMIGHTY,0,6;RATE_CLSR_TAKEN,1,-8;RATE_LNGR_TAKEN,1,-8;RATE_SPELL_TAKEN,1,-8;RATE_SUPPORT_TAKEN,1,-8	Enemy only.
+273	0	1		CRIT_DEF,0,45;RATE_CLSR_TAKEN,1,-4;RATE_LNGR_TAKEN,1,-4;RATE_SPELL_TAKEN,1,-4;RATE_SUPPORT_TAKEN,1,-4	Enemy only.
+274	0	1		CRIT_DEF,0,45;RATE_CLSR_TAKEN,1,-4;RATE_LNGR_TAKEN,1,-4;RATE_SPELL_TAKEN,1,-4;RATE_SUPPORT_TAKEN,1,-4	Enemy only.
+275	0	1		BOOST_ALMIGHTY,0,5;CRIT_DEF,0,70;RES_ALMIGHTY,0,3;RATE_CLSR_TAKEN,1,-6;RATE_LNGR_TAKEN,1,-6;RATE_SPELL_TAKEN,1,-6;RATE_SUPPORT_TAKEN,1,-6	Enemy only.
+276	0	1		FINAL_CRIT_CHANCE,0,50;BOOST_ALMIGHTY,0,15;CRIT_DEF,0,120;RES_ALMIGHTY,0,9;RATE_CLSR_TAKEN,1,-10;RATE_LNGR_TAKEN,1,-10;RATE_SPELL_TAKEN,1,-10;RATE_SUPPORT_TAKEN,1,-10	Enemy only.
+277	0	1		LB_CHANCE,0,100;LB_DAMAGE,0,100;BOOST_ALMIGHTY,0,15;CRIT_DEF,0,120;RES_ALMIGHTY,0,9;RATE_CLSR_TAKEN,1,-10;RATE_LNGR_TAKEN,1,-10;RATE_SPELL_TAKEN,1,-10;RATE_SUPPORT_TAKEN,1,-10	Enemy only.
+278	0	1		BOOST_ALMIGHTY,0,20;CRIT_DEF,0,150;RES_ALMIGHTY,0,11;RATE_CLSR_TAKEN,1,-12;RATE_LNGR_TAKEN,1,-12;RATE_SPELL_TAKEN,1,-12;RATE_SUPPORT_TAKEN,1,-12	Enemy only.
+279	0	1			Enemy only.
+280	0	1			Enemy only.
+281	0	1			Enemy only.
+282	0	1		BOOST_ALMIGHTY,0,5;CRIT_DEF,0,70;RES_ALMIGHTY,0,3;RATE_CLSR_TAKEN,1,-6;RATE_LNGR_TAKEN,1,-6;RATE_SPELL_TAKEN,1,-6;RATE_SUPPORT_TAKEN,1,-6	Enemy only.
+283	0	1		BOOST_ALMIGHTY,0,20;CRIT_DEF,0,150;RES_ALMIGHTY,0,11;RATE_CLSR_TAKEN,1,-12;RATE_LNGR_TAKEN,1,-12;RATE_SPELL_TAKEN,1,-12;RATE_SUPPORT_TAKEN,1,-12	Enemy only.
+301	0	3	icon_SG_0103a	NRA_SLASH,0,1	Slash-affinity skills received will be\nnullified.
+302	0	3	icon_SG_0103a	NRA_THRUST,0,1	Thrust-affinity skills received will be \nnullified.
+303	0	3	icon_SG_0103a	NRA_STRIKE,0,1	Blunt-affinity skills received will be\nnullified.
+304	0	3	icon_SG_0103a	NRA_LNGR,0,1	Handgun-affinity skills received will be \nnullified.
+305	0	3	icon_SG_0103a	NRA_PIERCE,0,1	Penetrate-affinity skills received will be \nnullified.
+306	0	3	icon_SG_0103a	NRA_SPREAD,0,1	Spread-affinity skills received will be \nnullified.
+307	0	3	icon_SG_0103a	NRA_FIRE,0,1	Fire-affinity skills received will be\nnullified.
+308	0	3	icon_SG_0103a	NRA_ICE,0,1	Ice-affinity skills received will be\nnullified.
+309	0	3	icon_SG_0103a	NRA_ELEC,0,1	Electric-affinity skills received will be \nnullified.
+310	0	3	icon_SG_0103a	NRA_FORCE,0,1	Force-affinity skills received will be\nnullified.
+311	0	3	icon_SG_0103a	NRA_EXPEL,0,1	Expel-affinity skills received will be\nnullified.
+312	0	3	icon_SG_0103a	NRA_CURSE,0,1	Death-affinity skills received will be\nnullified.
+313	0	3	icon_SG_0103a	NRA_HEAL,0,1	Any healing received will be nullified.
+314	0	1	icon_SG_0314a	LUCK,0,-99;NRA_EXPEL,0,1;NRA_CURSE,0,1;NRA_FIRE,0,1;NRA_ICE,0,1;NRA_ELEC,0,1;NRA_FORCE,0,1	Fire, Ice, Electric, Force, Expel, and\nDeath-affinity skills received will be \nnullified; yet, mysteriously become\nmiserable.
+315	0	1	icon_SG_0158a	STR,0,66;MAGIC,0,66;VIT,0,66;INT,0,66;SPEED,0,66;LUCK,0,66	Strength, Magic, Speed, Vitality, Intelligence, \nand Luck are all increased.
+316	0	1	icon_SG_0316a	STR,0,50;SPEED,0,50;MAGIC,0,50;INT,0,20;VIT,0,20;LUCK,0,20	For 10 minutes, Demon Partner's:\n  \nStrength, Magic, Speed: +50\nVitality, Intelligence, Luck: +20
+317	0	1	icon_SG_0316a	STR,0,50;SPEED,0,50;MAGIC,0,50;INT,0,20;VIT,0,20;LUCK,0,20	For 30 minutes, Demon Partner's:\n  \nStrength, Magic, Speed: +50\nVitality, Intelligence, Luck: +20
+351	0	3	icon_SG_0103a	NRA_SLASH,0,2	Slash-affinity skills received will be\nrepelled.
+352	0	3	icon_SG_0103a	NRA_THRUST,0,2	Thrust-affinity skills received will be\nrepelled.
+353	0	3	icon_SG_0103a	NRA_STRIKE,0,2	Blunt-affinity skills received will be\nrepelled.
+354	0	3	icon_SG_0103a	NRA_LNGR,0,2	Handgun-affinity skills received will be \nrepelled.
+355	0	3	icon_SG_0103a	NRA_PIERCE,0,2	Penetrate-affinity skills received will be \nrepelled.
+356	0	3	icon_SG_0103a	NRA_SPREAD,0,2	Spread-affinity skills received will be\nrepelled.
+357	0	3	icon_SG_0103a	NRA_FIRE,0,2	Fire-affinity skills received will be\nrepelled.
+358	0	3	icon_SG_0103a	NRA_ICE,0,2	Ice-affinity skills received will be\nrepelled.
+359	0	3	icon_SG_0103a	NRA_ELEC,0,2	Electric-affinity skills received will be \nrepelled.
+360	0	3	icon_SG_0103a	NRA_FORCE,0,2	Force-affinity skills received will be\nrepelled.
+361	0	3	icon_SG_0103a	NRA_EXPEL,0,2	Expel-affinity skills received will be\nrepelled.
+362	0	3	icon_SG_0103a	NRA_CURSE,0,2	Death-affinity skills received will be\nrepelled.
+363	0	3	icon_SG_0103a	NRA_HEAL,0,2	Any healing received will be repelled.
+364	2	100	icon_SG_0364a	RATE_CLSR,1,20;RATE_LNGR,1,20;RATE_SPELL,1,20	Since the currently-summoned Demon Partner is at \nleast Friendly, all damage dealt will be increased\nby 20%.
+365	2	100	icon_SG_0365a	RATE_CLSR,1,30;RATE_LNGR,1,30;RATE_SPELL,1,30	Since the currently-summoned Demon Partner is\nLinked by Fate, all damage dealt will be\nincreased by 30%.
+366	1	5	icon_SG_0151a	NRA_WEAPON,0,2;NRA_SLASH,0,2;NRA_THRUST,0,2;NRA_STRIKE,0,2;NRA_LNGR,0,2;NRA_PIERCE,0,2;NRA_SPREAD,0,2;NRA_ICE,0,2;NRA_ELEC,0,2;NRA_FORCE,0,2;NRA_EXPEL,0,2;NRA_CURSE,0,2;NRA_HEAL,0,2;NRA_SUPPORT,0,2;NRA_MAGICFORCE,0,2;NRA_NERVE,0,2;NRA_MIND,0,2;NRA_WORD,0,2;NRA_SPECIAL,0,2;NRA_SUICIDE,0,2	For 30 seconds, damage from all affinities except\nAlmighty and one of Fire, Ice, Electric, or Force\nwill be repelled.
+367	1	5	icon_SG_0151a	NRA_WEAPON,0,2;NRA_SLASH,0,2;NRA_THRUST,0,2;NRA_STRIKE,0,2;NRA_LNGR,0,2;NRA_PIERCE,0,2;NRA_SPREAD,0,2;NRA_FIRE,0,2;NRA_ELEC,0,2;NRA_FORCE,0,2;NRA_EXPEL,0,2;NRA_CURSE,0,2;NRA_HEAL,0,2;NRA_SUPPORT,0,2;NRA_MAGICFORCE,0,2;NRA_NERVE,0,2;NRA_MIND,0,2;NRA_WORD,0,2;NRA_SPECIAL,0,2;NRA_SUICIDE,0,2	For 30 seconds, damage from all affinities except\nAlmighty and one of Fire, Ice, Electric, or Force\nwill be repelled.
+368	1	5	icon_SG_0151a	NRA_WEAPON,0,2;NRA_SLASH,0,2;NRA_THRUST,0,2;NRA_STRIKE,0,2;NRA_LNGR,0,2;NRA_PIERCE,0,2;NRA_SPREAD,0,2;NRA_FIRE,0,2;NRA_ICE,0,2;NRA_FORCE,0,2;NRA_EXPEL,0,2;NRA_CURSE,0,2;NRA_HEAL,0,2;NRA_SUPPORT,0,2;NRA_MAGICFORCE,0,2;NRA_NERVE,0,2;NRA_MIND,0,2;NRA_WORD,0,2;NRA_SPECIAL,0,2;NRA_SUICIDE,0,2	For 30 seconds, damage from all affinities except\nAlmighty and one of Fire, Ice, Electric, or Force\nwill be repelled.
+369	1	5	icon_SG_0151a	NRA_WEAPON,0,2;NRA_SLASH,0,2;NRA_THRUST,0,2;NRA_STRIKE,0,2;NRA_LNGR,0,2;NRA_PIERCE,0,2;NRA_SPREAD,0,2;NRA_FIRE,0,2;NRA_ICE,0,2;NRA_ELEC,0,2;NRA_EXPEL,0,2;NRA_CURSE,0,2;NRA_HEAL,0,2;NRA_SUPPORT,0,2;NRA_MAGICFORCE,0,2;NRA_NERVE,0,2;NRA_MIND,0,2;NRA_WORD,0,2;NRA_SPECIAL,0,2;NRA_SUICIDE,0,2	For 30 seconds, damage from all affinities except\nAlmighty and one of Fire, Ice, Electric, or Force\nwill be repelled.
+371	0	3	icon_SG_0103a	NRA_SLASH,0,3	Slash-affinity skills received will be\nabsorbed.
+372	0	3	icon_SG_0103a	NRA_THRUST,0,3	Thrust-affinity skills received will be\nabsorbed.
+373	0	3	icon_SG_0103a	NRA_STRIKE,0,3	Blunt-affinity skills received will be\nabsorbed.
+374	0	3	icon_SG_0103a	NRA_LNGR,0,3	Handgun-affinity skills received will be\nabsorbed.
+375	0	3	icon_SG_0103a	NRA_PIERCE,0,3	Penetrate-affinity skills received will be\nabsorbed.
+376	0	3	icon_SG_0103a	NRA_SPREAD,0,3	Spread-affinity skills received will be\nabsorbed.
+377	0	3	icon_SG_0103a	NRA_FIRE,0,3	Fire-affinity skills received will be\nabsorbed.
+378	0	3	icon_SG_0103a	NRA_ICE,0,3	Ice-affinity skills received will be\nabsorbed.
+379	0	3	icon_SG_0103a	NRA_ELEC,0,3	Electric-affinity skills received will be\nabsorbed.
+380	0	3	icon_SG_0103a	NRA_FORCE,0,3	Force-affinity skills received will be\nabsorbed.
+381	0	3	icon_SG_0103a	NRA_EXPEL,0,3	Expel-affinity skills received will be\nabsorbed.
+382	0	3	icon_SG_0103a	NRA_CURSE,0,3	Death-affinity skills received will be\nabsorbed.
+383	1	1	icon_SG_0158a	RES_FIRE,0,70	Fire resistance is increased.
+384	1	1	icon_SG_0158a	RES_ICE,0,70	Ice resistance is increased.
+391	0	1	icon_SG_0387a	RATE_CLSR,2,250;RATE_LNGR,2,250	物理による攻撃の与ダメージが\n１回だけ大幅に増加する。\nこの状態変化は、魔法ブーストにより、\n上書きされる。
+392	0	1	icon_SG_0388a	RATE_SPELL,2,250;RATE_SUPPORT,2,250	魔法による攻撃の与ダメージが\n１回だけ大幅に増加する。\n\nこの状態変化は、物理ブーストにより、\n上書きされる。
+393	2	100	icon_SB_0061a	RATE_CLSR_TAKEN,2,2;RATE_SPELL_TAKEN,2,2;RATE_LNGR_TAKEN,2,2	近接・射撃・魔法防御が一時的にがダウンする。
+394	1	100	icon_SG_0639a	HP_REGEN,1,0;MP_REGEN,1,0;RES_EXPEL,0,-100;RES_HEAL,2,-100	破魔・回復に対する耐性が減少する。 \nＨＰＭＰ自然回復が０になる。
+395	0	1	icon_SG_0158a	RATE_SPELL,2,25;RATE_SUPPORT,2,25;COOLDOWN_TIME,1,50	魔法・補助攻撃が一時的に上昇する。\n全てのスキルのクールダウン時間が２倍になる。
+396	0	1	icon_SG_0158a	RATE_CLSR,2,25;RATE_LNGR,2,25;HP_MAX,2,-75	近接・射撃・魔法・補助攻撃が一時的に上昇する。 \n一時的に最大HPがダウン。
+397	3	1	icon_SG_0158a	RATE_SPELL,2,25;RATE_SUPPORT,2,25;MP_REGEN,1,0	魔法・補助攻撃が一時的に上昇する。 \nＭＰが徐々に減少する。\nＭＰの自然回復が０になる。
+401	2	100	icon_SB_0407a	RATE_CLSR_TAKEN,1,10	Close-Range damage taken is increased.
+402	2	100	icon_SB_0409a	RATE_SPELL_TAKEN,1,10	Spell damage taken is increased.
+403	2	100	icon_SB_0408a	RATE_LNGR_TAKEN,1,10	Long-Range damage taken is increased.
+404	2	100	icon_SB_0404a	RATE_CLSR_TAKEN,1,10;RATE_SPELL_TAKEN,1,10;RATE_LNGR_TAKEN,1,10	Continuous damage is suffered while damage\ntaken from attacks is increased.
+405	2	100	icon_SB_0404a	RATE_CLSR_TAKEN,1,10;RATE_SPELL_TAKEN,1,10;RATE_LNGR_TAKEN,1,10	Continuous damage is suffered while damage\ntaken from attacks is increased.\n  \n* The virus will disappear eventually.
+406	2	100	icon_SG_1021a		Unable to move while suffering a total beatdown.
+407	2	1	icon_SB_0407a	RATE_CLSR_TAKEN,1,100	Close-Range damage taken is increased.
+408	2	1	icon_SB_0408a	RATE_LNGR_TAKEN,1,100	Long-Range damage taken is increased.
+409	2	1	icon_SB_0409a	RATE_SPELL_TAKEN,1,100	Spell damage taken is increased.
+410	2	70	icon_SB_0410a	RATE_CLSR,2,1;RATE_SPELL,2,1;RATE_LNGR,2,1	Close-Range, Long-Range, and Spell damage dealt\nare all temporarily increased.
+411	2	70	icon_SB_0411a	RATE_CLSR_TAKEN,2,-1;RATE_SPELL_TAKEN,2,-1;RATE_LNGR_TAKEN,2,-1	Close-Range, Long-Range, and Spell damage taken\nare all temporarily decreased.
+412	2	1	icon_SB_0412a		Knockback from receiving attacks is temporarily\nnullified.
+413	2	1	icon_SB_0413a		For 30 seconds, the next skill use will have its\nincantation time and HP/MP costs reduced by 50%.
+414	2	1	icon_SB_0414a		For 30 seconds, the next skill use will have its\nincantation time and HP/MP costs reduced to zero.
+415	2	1	icon_SB_0407a		Condition that allows receiving multiple \nsimultaneous attacks.
+416	2	1	icon_SB_0408a		Skill cooldown time is increased.
+417	2	1	icon_SB_0409a		Skill incantation time is increased.
+418	2	1	icon_SB_0415a	MOVE1,1,-100;MOVE2,1,-100	Movement speed is decreased.
+419	2	1	icon_SB_0407a	RATE_CLSR,1,-30	Close-Range damage dealt is decreased.
+420	2	1	icon_SB_0409a	RATE_SPELL,1,-30	Spell damage dealt is decreased.
+421	2	1	icon_SB_0408a	RATE_LNGR,1,-30	Long-Range damage dealt is decreased.
+422	2	50	icon_SB_0410a	RATE_CLSR,2,30;RATE_SPELL,2,30;RATE_LNGR,2,30	Close-Range, Long-Range, and Spell damage dealt\nare all temporarily increased.
+423	2	50	icon_SB_0411a	RATE_CLSR_TAKEN,2,-30;RATE_SPELL_TAKEN,2,-30;RATE_LNGR_TAKEN,2,-30	Close-Range, Long-Range, and Spell damage taken\nare all temporarily decreased.
+424	1	100	icon_SG_0378a		Protected against viruses.
+425	2	1	icon_SG_0379a		For 30 seconds, the number of consecutive uses of\nall skills is increased by 2 for all members of\nthe party.
+426	2	1	icon_SG_0381a		For the next 30 days, summoned Demon Partners'\nfriendship levels will increase over time.\n\n* The duration of this effect will continue to \ndecrease while logged out.
+427	2	1	icon_SG_0380a		For 5 minutes, Strength, Magic and Speed are all\nincreased depending on Level and each ability's\nbase value.
+428	2	7	icon_SB_0424a	RES_SLASH,0,-50;RES_THRUST,0,-50;RES_STRIKE,0,-50	One of the 108 hidden points on the body has been \nstimulated, reducing resistance against Slash, \nThrust and Blunt-affinity skills.
+429	2	7	icon_SB_0425a	RES_LNGR,0,-50;RES_PIERCE,0,-50;RES_SPREAD,0,-50	One of the 108 hidden points on the body has been \nstimulated, reducing resistance against Handgun,\nPenetrate and Spread-affinity skills.
+430	2	7	icon_SB_0426a	RES_HEAL,0,50;HP_REGEN,0,-30	One of the 108 hidden points on the body has been \nstimulated, reducing healing received.
+431	2	7	icon_SB_0427a	CRIT_DEF,0,-30	One of the 108 hidden points on the body has been \nstimulated, reducing Critical Defense.
+432	2	7	icon_SB_0428a	NRA_SUPPORT,0,1	One of the 108 hidden points on the body has been \nstimulated, causing Support-affinity effects\nto be nullified.
+433	2	7	icon_SB_0429a		One of the 108 hidden points on the body has been \nstimulated, causing the usage of almost all\nskills to be blocked.
+434	2	7	icon_SB_0430a	RATE_CLSR_TAKEN,1,50;RATE_LNGR_TAKEN,1,50;RATE_SPELL_TAKEN,1,50	One of the 108 hidden points on the body has been \nstimulated, increasing Close-Range, Long-Range,\nand Spell-based damage taken.
+435	2	1	icon_SG_0382a		For 10 seconds: \n\nRush, Spin, Shot and Rapid damage\ndealt by (Lv x 0.2)%.
+436	1	100	icon_SG_0383a		Blaze will be nullified.
+437	1	100	icon_SG_0384a		Freeze will be nullified.
+438	1	100	icon_SG_0385a		Electroshock will be nullified.
+439	1	100	icon_SG_0386a		Stun will be nullified.
+440	2	100	icon_SG_0387a	BOOST_FIRE,0,10	Increases the damage dealt by a Fire-affinity\nskill once. Cannot be used at the same time\nas similar affinity enhancements.
+441	2	100	icon_SG_0388a	BOOST_ICE,0,10	Increases the damage dealt by an Ice-affinity\nskill once. Cannot be used at the same time\nas similar affinity enhancements.
+442	2	100	icon_SG_0389a	BOOST_ELEC,0,10	Increases the damage dealt by an Electric-affinity\nskill once. Cannot be used at the same time\nas similar affinity enhancements.
+443	2	100	icon_SG_0390a	BOOST_FORCE,0,10	Increases the damage dealt by a Force-affinity\nskill once. Cannot be used at the same time\nas similar affinity enhancements.
+444	2	100	icon_SG_0391a	BOOST_EXPEL,0,10	Increases the damage dealt by an Expel-affinity\nskill once. Cannot be used at the same time\nas similar affinity enhancements.
+445	2	100	icon_SG_0392a	BOOST_CURSE,0,10	Increases the damage dealt by a Death-affinity\nskill once. Cannot be used at the same time\nas similar affinity enhancements.
+446	2	1	icon_SB_0407a	RATE_CLSR_TAKEN,1,100	Close-Range damage taken is increased.
+447	2	1	icon_SB_0408a	RATE_LNGR_TAKEN,1,100	Long-Range damage taken is increased.
+448	2	1	icon_SB_0409a	RATE_SPELL_TAKEN,1,100	Spell damage taken is increased.
+449	2	100	icon_SG_0392a	BOOST_SLASH,0,10	斬撃による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+450	2	100	icon_SG_0392a	BOOST_THRUST,0,10	突撃による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+451	2	100	icon_SG_0392a	BOOST_STRIKE,0,10	打撃による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+452	2	100	icon_SG_0392a	BOOST_PIERCE,0,10	貫通による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+453	2	100	icon_SG_0392a	BOOST_SPREAD,0,10	散弾による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+454	2	100	icon_SG_0392a	BOOST_HEAL,0,10	回復による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+455	2	100	icon_SG_0392a	BOOST_SUPPORT,0,10	補助による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+456	2	100	icon_SG_0392a	BOOST_MAGICFORCE,0,10	魔力による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+457	2	100	icon_SG_0392a	BOOST_NERVE,0,10	神経による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+458	2	100	icon_SG_0392a	BOOST_MIND,0,10	精神による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+459	2	100	icon_SG_0392a	BOOST_SUICIDE,0,10	自爆による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+460	2	100	icon_SG_0392a	BOOST_LNGR,0,10	射撃による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+461	2	100	icon_SG_0387a	BOOST_ALMIGHTY,0,10	万能による攻撃の与ダメージが\n１回だけ増加する。\n\nその他のブースト系状態変化と\n重複使用する事はできない。
+463	2	1	icon_SG_0381a		The friendship level of the currently-summoned\nDemon Partner is increased over time.
+464	2	1	icon_SG_0381a		The friendship level of the currently-summoned\nDemon Partner is increased over time.
+465	2	100	icon_SG_0113a	MOVE1,1,50;MOVE2,1,50	Movement speed is increased, except during combat.
+466	2	1	icon_SG_0381a		The friendship level of the currently-summoned\nDemon Partner is increased over time.
+491	0	1	icon_SB_0052a		ノックバックを無効が減少する。
+492	1	100	icon_SG_0136a	RATE_CLSR_TAKEN,1,10;RATE_LNGR_TAKEN,1,10;RATE_SPELL_TAKEN,1,10;RES_ICE,0,-50	凍結による追加ダメージと\n被近接・射撃・攻撃魔法の\nダメージ量が上がり、\nさらに、氷結相性スキルの\n被ダメージ量が大幅に増加する。
+493	1	100	icon_SG_0136a	RATE_CLSR_TAKEN,1,10;RATE_LNGR_TAKEN,1,10;RATE_SPELL_TAKEN,1,10;RES_FORCE,0,-50	スタンによる追加ダメージと\n被近接・射撃・攻撃魔法の\nダメージ量が上がり、\nさらに、衝撃相性スキルの\n被ダメージ量が大幅に増加する。
+501	2	100	icon_SG_0109a	HP_REGEN,0,1	HP regeneration is increased.
+502	2	100	icon_SG_0110a	MP_REGEN,0,1	MP regeneration is increased.
+503	2	100	icon_SG_0200a	RATE_XP,0,50	The amount of Experience Points earned is \nincreased.
+504	2	100	icon_SG_0200a	RATE_XP,0,50	The amount of Experience Points earned is \nincreased.
+505	2	100	icon_SG_0201a	HP_MAX,0,50	Max HP is increased.
+506	2	100	icon_SG_0160a		The amount of Experience Points lost after\nresurrection will be halved.
+507	2	100	icon_SG_0507a		A specific Yagiya will give better service.
+508	2	100	icon_SG_0507a		A specific Yagiya will give better service.
+525	2	100	icon_SG_0200a	RATE_XP,0,50	The amount of Experience Points earned is \nincreased.
+526	2	100	icon_SG_0160a		All Experience Point loss from resurrection will\nbe eliminated.
+527	2	100	icon_SG_0160a		The amount of Experience Points lost after\nresurrection will be halved.
+528	2	100	icon_SG_0114a	RATE_XP,0,900	The amount of Experience Points earned is \nincreased.
+529	2	100	icon_SG_0160a		The amount of Experience Points lost after\nresurrection will be halved.
+551	2	100	icon_SG_0113a	MOVE1,1,50;MOVE2,1,50	Movement speed is increased, except during combat.
+552	0	1	icon_SG_0552a		Friendship with a summoned Demon Partner will be\ngained more easily.
+553	0	1	icon_SG_0552a		Friendship with a summoned Demon Partner will be\ngained more easily.
+554	0	1	icon_SG_0552a		Friendship with a summoned Demon Partner will be\ngained more easily.
+555	0	1	icon_SG_0552a		Friendship with a summoned Demon Partner will be\ngained more easily.
+556	2	100	icon_SG_0119a	STR,0,1	Strength is increased.
+557	2	100	icon_SG_0120a	MAGIC,0,1	Magic is increased.
+558	2	100	icon_SG_0121a	VIT,0,1	Vitality is increased.
+559	2	100	icon_SG_0122a	INT,0,1	Intelligence is increased.
+560	2	100	icon_SG_0123a	SPEED,0,1	Speed is increased.
+561	2	100	icon_SG_0124a	LUCK,0,1	Luck is increased.
+562	2	100	icon_SG_0119a	STR,0,1	Strength is increased.
+563	2	100	icon_SG_0120a	MAGIC,0,1	Magic is increased.
+564	2	100	icon_SG_0121a	VIT,0,1	Vitality is increased.
+565	2	100	icon_SG_0122a	INT,0,1	Intelligence is increased.
+566	2	100	icon_SG_0123a	SPEED,0,1	Speed is increased.
+567	2	100	icon_SG_0124a	LUCK,0,1	Luck is increased.
+568	2	100	icon_SG_0115a	RATE_EXPERTISE,0,200	The amount of Expertise Points earned is \nincreased.
+569	2	100	icon_SG_0115a	RATE_EXPERTISE,0,400	The amount of Expertise Points earned is \nincreased.
+570	2	100	icon_SG_0570a	RATE_EXPERTISE,0,100	The amount of Expertise Points earned is\nincreased.
+571	1	100	icon_SG_0571a		The affinity of any weapon equipped is temporarily\nchanged to Fire.
+572	1	100	icon_SG_0572a		The affinity of any weapon equipped is temporarily\nchanged to Ice.
+573	1	100	icon_SG_0573a		The affinity of any weapon equipped is temporarily\nchanged to Electric.
+574	1	100	icon_SG_0574a		The affinity of any weapon equipped is temporarily\nchanged to Force.
+575	1	100	icon_SG_0575a		The affinity of any weapon equipped is temporarily\nchanged to Expel.
+576	1	100	icon_SG_0576a		The affinity of any weapon equipped is temporarily\nchanged to Death.
+577	1	100	icon_SG_0577a		The affinity of any weapon equipped is temporarily\nchanged to Almighty.
+578	1	100			
+579	2	100	icon_SG_0578a	BOOST_FIRE,0,5	The effects of Fire-affinity skills used will\nbe enhanced.
+580	2	100	icon_SG_0579a	BOOST_ICE,0,5	The effects of Ice-affinity skills used will\nbe enhanced.
+581	2	100	icon_SG_0580a	BOOST_ELEC,0,5	The effects of Electric-affinity skills used will\nbe enhanced.
+582	2	100	icon_SG_0581a	BOOST_FORCE,0,5	The effects of Force-affinity skills used will\nbe enhanced.
+583	2	100	icon_SG_0582a	BOOST_EXPEL,0,5	The effects of Expel-affinity skills used will\nbe enhanced.
+584	2	100	icon_SG_0583a	BOOST_CURSE,0,5	The effects of Death-affinity skills used will\nbe enhanced.
+585	2	100	icon_SG_0584a	BOOST_ALMIGHTY,0,5	The effects of Almighty-affinity skills used will\nbe enhanced.
+586	2	100	icon_SG_0586a	BOOST_MAGICFORCE,0,5	The effects of Mystic-affinity skills used will\nbe enhanced.
+587	2	100	icon_SG_0587a	BOOST_MIND,0,5	The effects of Mind-affinity skills used will\nbe enhanced.
+588	2	100	icon_SG_0588a	BOOST_NERVE,0,5	The effects of Nerve-affinity skills used will\nbe \nenhanced.
+589	1	100	icon_SG_0589a		The affinity of any weapon equipped is temporarily\nchanged to Mystic.
+590	1	100	icon_SG_0590a		The affinity of any weapon equipped is temporarily\nchanged to Mind.
+591	1	100	icon_SG_0591a		The affinity of any weapon equipped is temporarily\nchanged to Nerve.
+592	1	100	icon_SG_0158a		The success rate of Talk skills is increased.
+593	1	1	icon_SG_0593a		The skill "IR: Swordsmith" is temporarily\nacquired.
+594	1	1	icon_SG_0593a		The skill "IR: Arms Maker" is temporarily\nacquired.
+595	0	1	icon_SG_0552a		Friendship with a summoned Demon Partner will be\ngained more easily.
+596	0	1	icon_SG_0552a		Friendship with a summoned Demon Partner will be\ngained more easily.
+597	0	1	icon_SG_0552a		Friendship with a summoned Demon Partner will be\ngained more easily.
+598	2	100	icon_SG_0116a	HP_MAX,2,10	Maximum HP is increased.
+599	2	100	icon_SG_0117a	MP_MAX,2,10	Maximum MP is increased.
+600	2	1	icon_SG_0600a		Increases Digitalize duration by 100%\nReduces overall damage dealt by 25% while \nDigitalized.
+601	2	100	icon_SG_0601a	RATE_XP,0,20	The amount of Experience Points earned by the\nuser and any summoned Demon Partner are\nincreased.\n\n* The duration of this effect will continue to \ndecrease while logged out.
+602	2	100	icon_SG_0602a	RATE_EXPERTISE,0,50	The amount of Expertise Points earned is\nincreased.\n\n* The duration of this effect will continue to \ndecrease while logged out.
+603	1	1	icon_SG_0603a	CRITICAL,0,100	Chances of triggering a Critical\nare increased.
+604	1	1	icon_SG_0604a	RES_STATUS,0,-100	Resistance to status ailments\nis increased.
+605	1	1	icon_SG_0605a	RATE_EXPERTISE,0,50	The amount of Expertise Points earned is \nincreased.
+606	1	1	icon_SG_0606a	RATE_MACCA,0,50	The amount of Macca obtained is increased.
+607	1	1	icon_SG_0607a	RATE_MAG,0,50	The amount of Magnetite obtained is increased.
+608	1	1	icon_SG_0608a	CRIT_DEF,0,100	The chance of getting hit with a Critical\nis decreased.
+609	1	1	icon_SG_0609a	RATE_XP,0,20	The amount of Experience Points earned is\nincreased.
+610	1	100	icon_SG_0610a	HP_MAX,0,100	Maximum HP is increased.
+611	1	1	icon_SG_0611a	MP_MAX,0,50	Maximum MP is increased.
+612	1	100	icon_SG_0114a	RATE_XP,0,2010	The amount of Experience Points earned is\nincreased.
+613	1	100	icon_SG_0114a	RATE_XP,0,2010	The amount of Experience Points earned by\nDemon Partners is increased.
+614	1	1	icon_SG_0115a	RATE_EXPERTISE,0,2010	The amount of Expertise Points earned is\nincreased.
+615	1	1	icon_SG_0114a	RATE_XP,0,200	The amount of Experience Points earned is\ntripled for 3 days. Only applicable to those\ntaking advantage of the campaign.
+616	1	1	icon_SG_0115a	RATE_EXPERTISE,0,200	The amount of Expertise Points earned is\ntripled for 3 days. Only applicable to those\ntaking advantage of the campaign.
+617	1	1		RATE_MAG,0,200	The amount of Magnetite obtained is increased.
+618	1	100	icon_SG_0114a	RATE_XP,0,10	The amount of Experience Points earned by\nDemon Partners is increased.
+619	1	100	icon_SG_0114a	RATE_XP,0,10	The amount of Experience Points earned is\nincreased.
+620	1	100	icon_SG_0125a		Damage dealt to Heavenly Angels is increased.
+621	1	100	icon_SG_0126a		Damage taken from Heavenly Angels is decreased.
+622	1	100	icon_SG_0127a		HP/MP cost for all skills are reduced.
+623	1	100	icon_SG_0128a	RATE_CLSR,1,20;RATE_LNGR,2,20;RATE_SPELL,1,20	The Close-Range, Long-Range, and Spell damage\ndealt by Demon Partners is increased.
+624	2	100	icon_SG_0115a	RATE_EXPERTISE,0,200	Increases the amount of Expertise Points earned by\n200% for 5 minutes.\n\n* Additional Expertise Point boosters may be used.\n** This effect will be removed when you leave the\ndungeon.
+625	1	1	icon_SG_0158a		The success rate of Talk skills is increased.
+626	2	1	icon_SG_0113a	MOVE1,1,50;MOVE2,1,50	Movement speed is increased, except during combat.
+627	1	1	icon_SG_0114a	RATE_XP,0,100	The amount of Experience Points earned is\nincreased.
+628	1	1	icon_SG_0115a	RATE_EXPERTISE,0,100	The amount of Expertise Points earned is\nincreased.
+629	1	100	icon_SG_0114a	RATE_XP,0,2011	The amount of Experience Points earned is\nincreased.
+630	1	100	icon_SG_0114a	RATE_XP,0,2011	The amount of Experience Points earned by\nDemon Partners is increased.
+631	1	1	icon_SG_0115a	RATE_EXPERTISE,0,2011	The amount of Expertise Points earned is\nincreased.
+632	1	100	icon_SG_0114a	RATE_XP,0,2012	The amount of Experience Points earned is\nincreased.
+633	1	100	icon_SG_0114a	RATE_XP,0,2012	The amount of Experience Points earned by\nDemon Partners is increased.
+634	1	1	icon_SG_0115a	RATE_EXPERTISE,0,2012	The amount of Expertise Points earned is\nincreased.
+635	1	1	icon_SG_0116a	MOVE1,1,50;MOVE2,1,50;HP_MAX,2,50	Maximum HP is increased. Also, movement speed is \nincreased, except during combat.
+636	1	100	icon_SG_0114a	RATE_XP,0,2013	The amount of Experience Points earned is\nincreased.
+637	1	100	icon_SG_0114a	RATE_XP,0,2013	The amount of Experience Points earned by\nDemon Partners is increased.
+638	1	1	icon_SG_0115a	RATE_EXPERTISE,0,2013	The amount of Expertise Points earned is\nincreased.
+639	1	1	icon_SG_0158a	CRITICAL,0,100	Critical Rate is increased.
+640	1	1	icon_SG_0158a		Both Limit Break Chance and Power are increased.
+641	1	1	icon_SG_0158a		Both Limit Break Chance and Power are increased.
+642	1	1	icon_SG_0158a	CRITICAL,0,100	Critical Rate is increased.
+643	1	1	icon_SG_0158a		Lasts 30 minutes.\n\nClose-Range/Long-Range/Spell: +25
+644	2	100	icon_SG_0109a	HP_REGEN,1,500;MP_REGEN,1,500	HP and MP regeneration are increased.
+645	1	100	icon_SG_0158a		近接攻撃、射撃攻撃、魔法攻撃によるダメージを\nＣＨＡＯＳ／ＮＥＵＴＲＡＬ属性の\n敵に対し増加させる。
+646	1	100	icon_SG_0158a		近接攻撃、射撃攻撃、魔法攻撃によるダメージを\nＮＥＵＴＲＡＬ／ＬＡＷ／ＣＨＡＯＳ属性の\n敵に対し増加させる。
+647	1	100	icon_SG_0158a		近接攻撃、射撃攻撃、魔法攻撃によるダメージを\nＬＡＷ／ＮＥＵＴＲＡＬ属性の\n敵に対し増加させる。
+648	1	100	icon_SG_0114a	RATE_XP,0,2014	The amount of Experience Points earned is increased.
+649	1	100	icon_SG_0114a	RATE_XP,0,2014	仲魔の獲得経験値が増える。
+650	1	1	icon_SG_0115a	RATE_EXPERTISE,0,2014	エキスパートの獲得量が増える。
+651	2	100	icon_SG_0613a	HP_REGEN,1,500;MP_REGEN,1,500	HP and MP regeneration are increased.
+652	0	1	icon_SG_0617a		For 3 minutes, there is a 25% chance to survive\nlethal damage when HP is above 1. Instant Death\nis nullified.\n\n* Ineffective when:\n\n    Using Suicide-affinity skills or Recarmdra.\n    A Demon Partner dies during Wildcat.\n    Receiving certain special attacks.
+653	0	1	icon_SG_0617a		For 3 minutes, there is a 25% chance to survive\nlethal damage when HP is above 1. Instant Death\nis nullified.\n\n* Ineffective when:\n\n    Using Suicide-affinity skills or Recarmdra.\n    A Demon Partner dies during Wildcat.\n    Receiving certain special attacks.
+654	0	100	icon_SB_0018a	RATE_CLSR_TAKEN,1,30;RATE_LNGR_TAKEN,1,30;RATE_SPELL_TAKEN,1,30	Due to being severely restrained, the following\neffects occur:\n\n* Close-Range/Long-Range/Spell Damage Taken: +30%\n* Unable to move or act.
+655	0	100	icon_SF_0050a	CRITICAL,0,30	Rewarded with a daring whipping and full of\nencouragement, receiving the following\neffects:\n\n* Critical Rate +30\n* Technical Attack Power +30%\n* Null knockback and interrupt from taking damage.
+656	1	100	icon_SG_0114a	RATE_XP,0,2015	The amount of Experience Points earned is increased.
+657	1	100	icon_SG_0114a	RATE_XP,0,2015	仲魔の獲得経験値が増える。
+658	1	1	icon_SG_0115a	RATE_EXPERTISE,0,2015	エキスパートの獲得量が増える。
+659	1	100	icon_SG_0114a	RATE_XP,0,2016	The amount of Experience Points earned is increased.
+660	1	100	icon_SG_0114a	RATE_XP,0,2016	仲魔の獲得経験値が増える。
+661	1	1	icon_SG_0115a	RATE_EXPERTISE,0,2016	エキスパートの獲得量が増える。
+662	0	100	icon_SG_0158a		デジタライズポイントの獲得量が増える。
+663	0	100	icon_SG_0158a		デジタライズポイントの獲得量が増える。
+801	2	100	icon_SG_0801a	MOVE1,1,50;MOVE2,1,50	Movement speed is increased while allowing for the\navoidance of combat.
+802	1	100			
+803	1	100			
+804	2	1	icon_SB_0804a	RATE_CLSR,2,50	The presence that haunts the equipped blade offers\nits wielder an increased damage factor for\nClose-Range attacks dealt in exchange for\nthe wielder's health.
+805	2	1	icon_SB_0805a	RATE_SPELL,2,50	The presence that haunts the equipped sword offers\nits wielder an increased damage factor for\nSpell attacks dealt in exchange for\nthe wielder's health.
+806	2	1	icon_SB_0806a	RATE_SPELL,2,50	The presence that haunts the equipped gun offers\nits wielder an increased damage factor for\nLong-Range attacks dealt in exchange for\nthe wielder's health.
+807	2	100	icon_SG_0801a	MOVE1,1,50;MOVE2,1,50	Movement speed is increased while allowing for the\navoidance of combat.
+808	0	100	icon_SB_0808a		The success rate of Double Fusion is increased.
+809	1	100	icon_ST_alpdon		Time until Heca Pin restock.
+810	0	100	icon_SB_0808a		The success rate of Double Fusion is increased\nby 5%.
+811	0	100	icon_SB_0808a		The success rate of Double Fusion is increased\nby 10%.
+812	0	100	icon_SB_0808a		The success rate of Double Fusion is increased\nby 20%.
+813	0	100	icon_SG_0152a		The amount of Soul Points earned is\nincreased by 20%.
+814	0	100	icon_SG_0152a		The amount of Soul Points earned is\nincreased by 50%.
+815	0	100	icon_SG_0152a		The amount of Soul Points earned is\nincreased by 100%.
+816	0	100	icon_SG_0153a		Allows for the summoning of demons at a higher\nlevel than the summoner.
+817	0	100	icon_SG_0153a		Allows for the summoning of demons at a higher\nlevel than the summoner.
+818	1	30	icon_SG_0156a	CLSR,0,25;LNGR,0,25;SPELL,0,25;MOVE1,1,20;MOVE2,1,20	The mount of Experience and Expertise Points are\nincreased by 50%. Movement speed is increased\nby 20%, except during combat and skill usage.\nClose-Range, Long-Range, and Spell are all\nincreased by 25.\n\n* These effects do not stack with similar\neffects.
+819	0	100	icon_SG_0161a		Immune to the miasma's nullification of\nSlash-affinity skills used.
+820	0	100	icon_SG_0161a		Immune to the miasma's nullification of\nThrust-affinity skills used.
+821	0	100	icon_SG_0161a		Immune to the miasma's nullification of\nBlunt-affinity skills used.
+822	0	100	icon_SG_0162a		Immune to the miasma's nullification of\nHandgun-affinity skills used.
+823	0	100	icon_SG_0162a		Immune to the miasma's nullification of\nPenetrate-affinity skills used.
+824	0	100	icon_SG_0162a		Immune to the miasma's nullification of\nSpread-affinity skills used.
+825	0	100	icon_SG_0163a		Immune to the miasma's nullification of\nFire-affinity skills used.
+826	0	100	icon_SG_0164a		Immune to the miasma's nullification of\nIce-affinity skills used.
+827	0	100	icon_SG_0165a		Immune to the miasma's nullification of\nElectric-affinity skills used.
+828	0	100	icon_SG_0166a		Immune to the miasma's nullification of\nForce-affinity skills used.
+829	0	100	icon_SG_0167a		Immune to the miasma's nullification of\nAlmighty-affinity skills used.
+830	0	100	icon_SG_0168a		Immune to the miasma's nullification of\nMystic-affinity skills used.
+835	2	100	icon_SG_0114a	RATE_XP,0,20	The amount of Experience Points earned is \nincreased.
+836	1	100			
+837	2	100	icon_SG_0194a	RATE_CLSR,1,20;RATE_LNGR,1,20;RATE_SPELL,1,20	All damage dealt is increased by 20%.
+838	2	100	icon_SG_0364a	RATE_CLSR,1,20;RATE_LNGR,1,20;RATE_SPELL,1,20	Since the currently-summoned Demon Partner is at \nleast Friendly, all damage dealt will be increased\nby 20%.
+839	2	100	icon_SG_0365a	RATE_CLSR,1,30;RATE_LNGR,1,30;RATE_SPELL,1,30	Since the currently-summoned Demon Partner is\nLinked by Fate, all damage dealt will be\nincreased by 30%.
+840	0	100	icon_SG_0152a		The amount of Soul Points earned is\nincreased by 50%.
+841	0	100	icon_SG_0152a		The amount of Soul Points earned is\nincreased by 100%.
+842	2	100	icon_SG_0114a	RATE_XP,0,10	The amount of Experience Points earned is \nincreased.
+843	1	100			
+844	1	100	icon_SB_0005a	COOLDOWN_TIME,0,100	The cooldown period for all skills is doubled.
+845	1	100	icon_SB_0005a	COOLDOWN_TIME,0,100	The cooldown period for all skills is doubled.
+846	1	100	icon_SB_0004a	MP_REGEN,1,0	Unable to move or act; MP gradually decreases and\nits regeneration is halted.
+847	1	100	icon_SB_0011a	MP_REGEN,1,0	MP is gradually decreased and its regeneration\nis stopped.
+848	1	100	icon_SB_0011a	MP_REGEN,1,0	MP is gradually decreased and its regeneration\nis stopped.
+849	1	100	icon_SB_0019a	HP_REGEN,1,0;CLSR,0,-5	HP is gradually decreased and its regeneration\nis stopped; Close-Range damage dealt is lowered.
+850	1	100	icon_SB_0011a		Temporarily forget skills, making it impossible\nto use them.\n\n* Some demon skills and temporarily-acquired skills\nare exempted.)
+851	1	100	icon_SB_0012a		Unable to use Spell-based skills.
+852	1	100	icon_SG_0114a	RATE_XP,0,10	The amount of Experience Points earned is \nincreased.
+853	2	100	icon_SB_0410a	RATE_CLSR,2,30;RATE_LNGR,2,30;RATE_SPELL,2,30	Close-Range, Long-Range, and Spell damage dealt\nare all temporarily increased.
+854	2	1	icon_SF_0050a	MOVE1,1,50;MOVE2,1,50	Movement speed is increased, except during combat.
+855	2	1	icon_SF_0050a	RATE_CLSR,1,50;RATE_LNGR,1,50;RATE_SPELL,1,50	Close-Range, Long-Range, and Spell damage dealt\nare all temporarily increased.
+856	0	1	icon_SF_0050a	CRITICAL,0,50	The chances of Critical and Limit Break attacks\nare increased.
+857	0	100	icon_SG_0152a		The amount of Soul Points earned is increased\nby 40%.
+858	0	100	icon_SG_0158a		The success rate of Talk skills is increased.
+859	0	1	icon_SG_0552a		Friendship with a summoned Demon Partner will be\ngained more easily.
+860	0	1	icon_SF_0061a		御魂の強化解除可能
+861	1	100	icon_SG_0173a		Temporarily guaranteed to survive lethal damage\nwhen HP is above 1.\n\n* Ineffective when:\n\n    Using Suicide-affinity skills or Recarmdra.\n    A Demon Partner dies during Wildcat.\n    Receiving certain special attacks.
+862	0	100	icon_SG_0152a		The amount of Soul Points earned is increased\nby 40%.
+863	1	1	icon_SG_0158a	PDEF,0,10	Physical Defense is increased.
+864	1	1	icon_SG_0158a	MDEF,0,10	Magical Defense is increased.
+865	1	100			
+866	2	100	icon_SG_0158a	CLSR,0,10;LNGR,0,10;SPELL,0,10;PDEF,0,10;MDEF,0,10	For 10 minutes, the Close-Range, Long-Range,\nSpell, Physical Defense, and Magical Defense\nof all surrounding party members are\nincreased.\n\n* This effect can stack with similar\neffects.
+867	1	100			
+868	2	100	icon_SB_0052a	RES_HEAL,0,100	回復に対する耐性が減少する。
+869	1	30	icon_SG_0156a	CLSR,0,25;LNGR,0,25;SPELL,0,25;MOVE1,1,50;MOVE2,1,50;RATE_MACCA,0,20	経験値・エキスパート獲得量＋５０％増加。\nマッカ獲得量＋２０％増加。\n移動速度＋５０％増加。\n近接攻撃力、射撃攻撃力、魔法効果量が\n２５増加。\n※戦闘時とスキル発動待ちの場合は、\n　通常速度に戻る。\n※同様の効果を持つアイテムの\n　重複使用で上書きされない。
+870	1	100			
+871	1	100			
+872	0	100	icon_SG_0152a		ソウルポイントの獲得量が\n５０％上昇する。
+873	0	100	icon_SG_0152a		ソウルポイントの獲得量が\n２０％上昇する。
+874	0	100	icon_SG_0152a		ソウルポイントの獲得量が\n４０％上昇する。
+875	0	100	icon_SG_0152a		ソウルポイントの獲得量が\n５０％上昇する。
+876	2	1	icon_SG_0379a		３０秒間、自分自身の全ての\nスキルの装填数を２増加させる。
+877	0	1	icon_SG_0624a	RATE_CLSR,1,10;RATE_LNGR,1,10;RATE_SPELL,1,10	近接、射撃、攻撃魔法ダメージ係数が１０％上昇する。\n敵に連続で攻撃を与えたり、\nノックバックさせた時に、\n低確率で、\n以下の状態変化を与える。\n『磔刑』
+901	2	100	icon_SB_0901a		Hidden from others.
+902	1	100	icon_SB_0011a		Unable to use all chat.
+903	2	100	icon_SB_0901a		Hidden from the eyes of others due to concealment\nin the shadows.\n\n* MP is gradually consumed.
+904	2	100	icon_SG_0620a	STR,0,1;MAGIC,0,1;VIT,0,1;SPEED,0,1;LUCK,0,1	重ねがけをする事で\nさらなる力を引きだす。\n集約された力は、\n力・魔力・体力・知力・速さ・運を\n増加させる。
+905	0	1			
+906	0	1			
+907	0	1			
+908	0	100	icon_SG_0622a		When you perform a "Demon Rebirth" on a partner,\nthe amount of levels lost is reduced.\nPrevents the loss of %d%% XP.
+909	0	100	icon_SG_0152a		The amount of Soul Points earned\nis increased by 100%.
+910	0	100	icon_SG_0158a		The amount of Digitalization Points earned\nis increased by 100%.
+911	0	1			
+912	1	100	icon_SB_0829a	RES_STATUS,0,20	状態変化抵抗がダウンする。
+913	0	1	icon_SG_0629a	RATE_CLSR_TAKEN,1,-10;RATE_SPELL_TAKEN,1,-10;HP_MAX,1,-70	被近接、魔法ダメージを減少し、\n被ダメージによるノックバック・硬直を無効にするが、\n最大ＨＰが減少し、\nＨＰが２以上の時、致死ダメージを受けた際に\n死を免れる確率が減少する。
+914	0	20			
+915	1	100			３０秒間、１度限り\n全てのスキルの装填数を３増加させる。
+916	1	100	icon_SG_0158a	RATE_CLSR,1,20	近接攻撃によるダメージが増える。
+917	1	100	icon_SG_0158a	RATE_LNGR,1,20	射撃攻撃によるダメージが増える。
+918	1	100	icon_SG_0158a	RATE_SPELL,1,20	魔法攻撃によるダメージが増える。
+919	0	100	icon_SG_0158a		デジタライズポイントの獲得量が\n１００％上昇する。
+1001	1	100			
+1002	1	100			
+1003	1	100	icon_ST_lawdon		
+1004	1	100	icon_ST_Cdon		
+1005	1	100			
+1006	1	100			
+1007	1	100			
+1008	1	100			
+1009	1	100			
+1010	1	100			
+1011	1	100			
+1012	1	100			
+1013	1	100			
+1014	1	100			
+1015	1	100			
+1016	1	100			
+1017	1	100			
+1018	1	100			
+1019	1	100			
+1020	1	100	icon_SG_1020a		The Panic status ailment is prevented.
+1021	1	100	icon_SG_1021a		The Bind status ailment is prevented.
+1022	1	100			
+1023	1	100	icon_SG_0115a	RATE_EXPERTISE,0,100	The amount of Expertise Points earned is\nincreased.\n\n* The duration of this effect will continue to
+1024	1	100			
+1025	2	100	icon_SG_0114a		The amount of Experience Points earned by\nthe party is increased. Ineffective if\nnot currently in a party.\n\n* The duration of this effect will continue to \ndecrease while logged out.
+1026	2	100	icon_SG_0114a		The amount of Experience Points earned by\nthe party is increased. Ineffective if\nnot currently in a party.\n\n* The duration of this effect will continue to \ndecrease while logged out.
+1027	2	100	icon_SG_0114a	RATE_XP,0,10	The amount of Experience Points earned is\nincreased.\n\n* The duration of this effect will continue to \ndecrease while logged out.
+1028	0	100	icon_SG_0158a		Damage taken from members of the Fiend race is \ndecreased by 20%.
+1029	1	100			
+1030	0	100			
+1031	1	100			
+1032	2	100	icon_SF_0032a	PDEF,0,-8;MDEF,0,-12	Defense against Close-Range, Long-Range, and\nSpell-based attacks is decreased.
+1033	2	100	icon_SF_0033a	PDEF,0,-2;MDEF,0,-3	Defense against Close-Range, Long-Range, and\nSpell-based attacks is decreased.
+1034	2	100	icon_SF_0034a	HP_MAX,2,10	Maximum HP is increased.
+1035	2	100	icon_SF_0035a	HP_MAX,2,10;MP_MAX,2,10	Maximum HP and MP are increased.
+1036	2	100	icon_SF_0036a	RATE_XP,0,20	The amount of Experience Points earned is\nincreased.
+1037	2	100	icon_SF_0037a	HP_REGEN,1,200;MP_REGEN,1,200	Unable to move or act, but HP and MP Regeneration\nare increased.
+1038	2	100	icon_SF_0038a	HP_REGEN,1,0;CLSR,0,-5	HP is gradually decreased and its regeneration\nis stopped; Close-Range damage dealt is lowered.
+1039	2	100	icon_SF_0039a	HP_MAX,2,20	Maximum HP is increased.
+1040	2	100	icon_SF_0040a	HP_MAX,2,20;MP_MAX,2,20	Maximum HP and MP are increased.
+1041	2	100	icon_SF_0041a	RATE_CLSR,1,5;RATE_LNGR,1,5;RATE_SPELL,1,5	Close-Range, Long-Range, and Spell damage dealt\nare all temporarily increased.
+1042	2	100	icon_SF_0042a	RATE_CLSR,1,-200;RATE_LNGR,1,-200;RATE_SPELL,1,-200	Close-Range, Long-Range, and Spell damage dealt\nare all temporarily decreased by 200%.
+1043	2	100	icon_SF_0043a	RATE_XP,0,-50	While the amount of Experience Points earned by\nDemon Partners is increased, the amount of\nExperience Points earned by the summoner\nis decreased.
+1044	2	100	icon_SF_0044a	RATE_XP,0,-20	While the amount of Experience Points earned by\nDemon Partners is increased, the amount of\nExperience Points earned by the summoner\nis decreased.
+1045	2	100	icon_SF_0045a	PDEF,0,7;MDEF,0,7	Defense against Close-Range, Long-Range, and\nSpell-based attacks is increased.
+1046	2	100	icon_SF_0046a	RATE_CLSR,1,10;RATE_LNGR,1,10;RATE_SPELL,1,10	Close-Range, Long-Range, and Spell damage dealt\nare all temporarily increased.
+1047	2	100	icon_SF_0047a	RATE_XP,0,900	The amount of Experience Points earned is\nincreased by 900%!!
+1048	2	100	icon_SF_0048a	HP_MAX,0,10000	Maximum HP is increased by 10,000!!
+1049	2	100	icon_SF_0049a	MOVE1,1,20;MOVE2,1,20;RATE_XP,0,20	The amount of Experience Points earned is\nincreased. Also increases movement speed,\nexcept during combat.
+1050	2	100	icon_SF_0050a	RATE_CLSR,1,50;RATE_LNGR,1,50;RATE_SPELL,1,50	Close-Range, Long-Range, and Spell damage dealt\nare all increased.
+1051	2	100			
+1052	2	100			
+1053	2	100	icon_SF_0053a		Allowed entry into DB Saito's COMP.
+1054	1	1	icon_SF_0054a		The Auto-Loot, Auto-Recovery, and Remote\nDepository functions of the COMP can be used.
+1055	1	1	icon_SF_0054a		The Auto-Loot, Auto-Recovery, and Remote\nDepository functions of the COMP can be used.
+1056	1	1	icon_SF_0054a		The Auto-Loot, Auto-Recovery, and Remote\nDepository functions of the COMP can be used.
+1057	2	100	icon_SF_0053a		Allowed entry into DB Harumi's COMP.
+1058	0	1	icon_SG_1058a	CRITICAL,0,20	For 3 minutes, Critical Rate, Limit Break Chance,\nand Limit Break Power are increased.
+1059	0	1	icon_SG_1058a	CRITICAL,0,20	For 5 minutes, Critical Rate, Limit Break Chance,\nand Limit Break Power are increased.
+1060	0	1	icon_SG_1058a	CRITICAL,0,20	For 8 minutes, Critical Rate, Limit Break Chance,\nand Limit Break Power are increased.
+1061	2	100	icon_SG_1058a	CLSR,0,30;LNGR,0,30;SPELL,0,30	For 2 minutes, Close-Range, Long-Range, and Spell\nare increased.
+1062	2	100	icon_SG_1058a	CLSR,0,30;LNGR,0,30;SPELL,0,30	For 4 minutes, Close-Range, Long-Range, and Spell\nare increased.
+1063	2	100	icon_SG_1058a	CLSR,0,30;LNGR,0,30;SPELL,0,30	For 6 minutes, Close-Range, Long-Range, and Spell\nare increased.
+1064	2	100	icon_SG_1058a	PDEF,0,30;MDEF,0,30	For 3 minutes, Physical and Magical Defense are\nincreased.
+1065	2	100	icon_SG_1058a	PDEF,0,30;MDEF,0,30	For 5 minutes, Physical and Magical Defense are\nincreased.
+1066	2	100	icon_SG_1058a	PDEF,0,30;MDEF,0,30	For 8 minutes, Physical and Magical Defense are\nincreased.
+1067	2	100	icon_SG_1058a		For 3 minutes, Slash, Thrust, Blunt, Handgun,\nPenetrate, Spread, Fire, Ice, Electric, Force,\nMystic, Nerve, Mind, and Almighty-affinity\ndamage are all increased.
+1068	2	100	icon_SG_1058a		For 5 minutes, Slash, Thrust, Blunt, Handgun,\nPenetrate, Spread, Fire, Ice, Electric, Force,\nMystic, Nerve, Mind, and Almighty-affinity\ndamage are all increased.
+1069	2	100	icon_SG_1058a		For 8 minutes, Slash, Thrust, Blunt, Handgun,\nPenetrate, Spread, Fire, Ice, Electric, Force,\nMystic, Nerve, Mind, and Almighty-affinity\ndamage are all increased.
+1070	2	100	icon_SG_1058a		For 1 minute, the incantation time and HP/MP\ncosts of all skills are reduced to zero.
+1071	2	100	icon_SG_1058a		For 2 minutes, the incantation time and HP/MP\ncosts of all skills are reduced to zero.
+1072	2	100	icon_SG_1058a		For 3 minutes, the incantation time and HP/MP\ncosts of all skills are reduced to zero.
+1073	1	100	icon_SG_1058a	SUMMON_SPEED,0,10	For 10 minutes, summoning speed is increased and\nits cooldown time is reduced to zero.
+1074	1	100	icon_SG_1058a	SUMMON_SPEED,0,10	For 30 minutes, summoning speed is increased and\nits cooldown time is reduced to zero.
+1075	1	100	icon_SG_1058a	SUMMON_SPEED,0,10	For 60 minutes, summoning speed is increased and\nits cooldown time is reduced to zero.
+1076	0	100			The Auto-Loot function of the COMP can be used.
+1077	0	1	icon_SF_0054a		The functions unlocked by COMP Expansion α will\nbe enabled. Additionally, Shibuya Quartz\ndungeons may be created without a\nPlate being used.\n\n* This effect will last from September 16th\nto the maintenance on October 13th, 2010.
+1078	0	100			
+1079	0	1	icon_SF_0054a		Shibuya Quartz dungeons may be created without a\nPlate being used.\n\n* This effect will last from September 16th\nto the maintenance on October 13th, 2010.
+1080	2	100	icon_SF_0053a		Allowed entry into the Dignified Demon Buster's \nCOMP.
+1081	2	100	icon_SF_0053a		Allowed entry into the Dignified Demon Buster's \nCOMP.
+1082	2	100	icon_SF_0053a		Allowed entry into the Dignified Demon Buster's \nCOMP.
+1083	0	1	icon_SF_0053a		Allowed entry into the VIP room of the Casino.
+1084	0	1	icon_SF_0053a		Allowed entry into the VIP room of the Casino.
+1085	1	1	icon_SF_0054a		Special assistance becomes available while inside\nDenshi Kairo.
+1086	1	1	icon_SF_0054a	RATE_XP,1,500;RATE_MACCA,1,30;RATE_MAG,1,30	The amount of Experience Points earned by both\nthe summoner and Demon Partner is increased.\nMacca, Magnetite, and the chance for rare\nitems in treasure boxes are also increased.
+1087	1	1	icon_SF_0054a		The Auto-Loot, Auto-Recovery, and Remote\nDepository functions of the COMP can be used.
+1088	1	1	icon_SF_0054a		The Auto-Loot, Auto-Recovery, and Remote\nDepository functions of the COMP can be used.
+1089	0	100			
+1101	1	100	icon_SP_0011a	HP_REGEN,0,50;RATE_CLSR,1,50;STR,0,10	The potential of Close-Range combat skills are\ndrawn out.
+1102	1	100	icon_SP_0011a	HP_REGEN,0,50;RATE_CLSR,1,50;STR,0,10	The potential of Close-Range combat skills are\ndrawn out.
+1103	1	100	icon_SP_0014a	MP_REGEN,0,20;RATE_LNGR,1,50;SPEED,0,10	The potential of Long-Range combat skills are\ndrawn out.
+1104	1	100	icon_SP_0014a	MP_REGEN,0,20;RATE_LNGR,1,50;SPEED,0,10	The potential of Long-Range combat skills are\ndrawn out.
+1105	1	100	icon_SP_0017a	MP_REGEN,0,20;RATE_SPELL,1,50;MAGIC,0,10	The potential of Spell-based combat skills are\ndrawn out.
+1106	1	100	icon_SP_0017a	MP_REGEN,0,20;RATE_SPELL,1,50;MAGIC,0,10	The potential of Spell-based combat skills are\ndrawn out.
+1107	1	100	icon_SP_0020a	HP_REGEN,0,50;RATE_SPELL,1,50;MAGIC,0,10	The potential of Close-Range combat skills are\ndrawn out.
+1108	1	100	icon_SP_0020a	HP_REGEN,0,50;RATE_SPELL,1,50;MAGIC,0,10	The potential of Close-Range combat skills are\ndrawn out.
+1109	1	1	icon_SG_0114a	MOVE1,1,20;MOVE2,1,20;RATE_XP,1,20	The amount of Experience Points earned is\nincreased. Also increases movement speed,\nexcept during combat.
+1110	1	100	icon_SG_0119a	STR,0,10	Strength is increased.
+1111	1	100	icon_SG_0120a	MAGIC,0,10	Magic is increased.
+1112	1	100	icon_SG_0123a	SPEED,0,10	Speed is increased.
+1113	1	100	icon_SG_0121a	VIT,0,10	Vitality is increased.
+1114	1	100	icon_SG_0122a	INT,0,10	Intelligence is increased.
+1115	1	100			
+1116	1	100	icon_SG_0114a	RATE_XP,0,30	The amount of Experience Points earned is \nincreased.
+1117	1	100	icon_SG_0114a	RATE_XP,0,30	The amount of Experience Points earned by\nDemon Partners is increased.
+1118	1	100	icon_SG_0115a	RATE_EXPERTISE,0,30	The amount of Expertise Points earned is \nincreased.
+1119	1	100	icon_SP_0011a	RATE_CLSR,1,70;CRITICAL,0,60	The potential of Close-Range combat skills are\ndrawn out.
+1120	1	100	icon_SP_0011a	RATE_CLSR,1,70;CRITICAL,0,60	The potential of Close-Range combat skills are\ndrawn out.
+1121	1	100	icon_SP_0014a	RATE_LNGR,1,70;CRITICAL,0,60	The potential of Long-Range combat skills are\ndrawn out.
+1122	1	100	icon_SP_0014a	RATE_LNGR,1,70;CRITICAL,0,60	The potential of Long-Range combat skills are\ndrawn out.
+1123	1	100	icon_SP_0017a	RATE_SPELL,1,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+1124	1	100	icon_SP_0017a	RATE_SPELL,1,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+1125	1	100	icon_SP_0020a	RATE_SPELL,1,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+1126	1	100	icon_SP_0020a	RATE_SPELL,1,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+1127	0	100	icon_SG_0114a	RATE_XP,0,100	The amount of Experience Points earned by\nDemon Partners is increased.
+1128	0	100	icon_SG_0114a	RATE_XP,0,100	The amount of Experience Points earned is \nincreased.
+1129	0	100		RATE_CLSR,2,25;RATE_LNGR,2,25;RATE_SPELL,2,25	
+1130	0	100	icon_SG_0158a	RATE_CLSR,2,25;RATE_LNGR,2,25;RATE_SPELL,2,25	Damage dealt by Demon Partners is increased.
+1131	0	100	icon_SG_0158a	RATE_CLSR,2,25;RATE_LNGR,2,25;RATE_SPELL,2,25	Damage dealt is increased.
+1132	2	100	icon_SG_0113a	MOVE1,1,20;MOVE2,1,20	Movement speed is increased, except during combat.
+1133	2	100	icon_SG_0116a	HP_MAX,2,10	Maximum HP is increased.
+1134	2	100	icon_SG_0117a	MP_MAX,2,10	Maximum MP is increased.
+1135	1	100	icon_SP_0011a	RATE_CLSR,1,70;CRITICAL,0,60	The potential of Close-Range combat skills are\ndrawn out.
+1136	1	100	icon_SG_0158a		The success rate of Talk skills is increased.
+1137	1	100	icon_SG_0119a	STR,0,5	Strength is increased.
+1138	1	100	icon_SG_0120a	MAGIC,0,5	Magic is increased.
+1139	1	100	icon_SG_0123a	SPEED,0,5	Speed is increased.
+1140	1	100	icon_SG_0121a	VIT,0,5	Vitality is increased.
+1141	1	100	icon_SG_0122a	INT,0,5	Intelligence is increased.
+1142	2	100	icon_SG_0195a	RATE_XP,0,10	The amount of Experience Points earned is increased.
+1143	2	100	icon_SG_0114a	RATE_XP,0,20	The amount of Experience Points earned is increased.
+1144	2	4	icon_SG_0116a	HP_MAX,2,15	その挑戦的な言葉を聞いた者は\nうちに秘めたるガイアの魂に共鳴し\n自身の最大ＨＰを上昇させる！
+1145	0	1	icon_SG_0158a	RATE_CLSR,1,20;RATE_LNGR,1,20;RATE_SPELL,1,20	粋な言葉には魂がこもる。\nその魂は人を奮い立たせる。\n近接攻撃、射撃攻撃、\n魔法攻撃によるダメージを\n20％アップさせる。
+1146	0	1	icon_SG_0158a		粋な言葉には魂がこもる。\nその魂は人をクレバーにする。\n全てのスキル詠唱を20%短縮する。
+1147	0	1	icon_SG_0158a	PDEF,0,15;MDEF,0,15	粋な言葉には魂がこもる。\nその魂は人を我慢強くする。\n物理防御力、魔法防御力が\n15上昇する。
+1148	1	100	icon_SG_0124a	LUCK,0,5	Luck is increased.
+1149	0	1	icon_SG_0158a	RATE_XP,0,50;FINAL_CRIT_CHANCE,0,10;LB_CHANCE,0,10	・最終クリティカル率＋１０％\n・リミットブレイク発生＋１０％\n・冠名「昏冥に黄昏し」「顕在せし化生の声」\n　「黄昏より出でし戦影」「黄昏の女主人」に対して\n　与ダメージ＋１５０％\n・経験値獲得量＋５０％
+1150	1	1	icon_SG_0158a		Technical Attack chance and power are increased.
+1151	0	1	icon_SG_0316a	STR,0,50;MAGIC,0,50;VIT,0,20;INT,0,20;SPEED,0,50;LUCK,0,20	For 10 minutes, the player's attributes are\nincreased as follows:\n\n* Power, Magic, Speed: +50\n* Vitality, Intelligence, Luck: +20
+1152	0	1	icon_SG_0316a	STR,0,50;MAGIC,0,50;VIT,0,20;INT,0,20;SPEED,0,50;LUCK,0,20	For 30 minutes, the player's attributes are\nincreased as follows:\n\n* Power, Magic, Speed: +50\n* Vitality, Intelligence, Luck: +20
+1153	1	100	icon_SP_0014a	RATE_LNGR,1,70;CRITICAL,0,60	The potential of Long-Range combat skills are\ndrawn out.
+1154	1	100	icon_SP_0017a	RATE_SPELL,1,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+1155	1	100	icon_SP_0020a	RATE_SPELL,1,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+1156	1	1	icon_SG_0612a		Santa Frost delivers presents daily.
+1157	2	100	icon_SG_0618a	BOOST_SLASH,0,5	斬撃相性スキルの威力が増加する。
+1158	2	100	icon_SG_0618a	BOOST_THRUST,0,5	突撃相性スキルの威力が増加する。
+1159	2	100	icon_SG_0618a	BOOST_STRIKE,0,5	打撃相性スキルの威力が増加する。
+1160	2	100	icon_SG_0618a	BOOST_LNGR,0,5	射撃相性スキルの威力が増加する。
+1161	2	100	icon_SG_0618a	BOOST_PIERCE,0,5	貫通相性スキルの威力が増加する。
+1162	2	100	icon_SG_0618a	BOOST_SPREAD,0,5	散弾相性スキルの威力が増加する。
+1163	2	100	icon_SG_0618a	BOOST_FIRE,0,5	火炎相性スキルの威力が増加する。
+1164	2	100	icon_SG_0618a	BOOST_ICE,0,5	氷結相性スキルの威力が増加する。
+1165	2	100	icon_SG_0618a	BOOST_ELEC,0,5	電撃相性スキルの威力が増加する。
+1166	2	100	icon_SG_0618a	BOOST_FORCE,0,5	衝撃相性スキルの威力が増加する。
+1167	2	100	icon_SG_0618a	BOOST_EXPEL,0,5	破魔相性スキルの威力が増加する。
+1168	2	100	icon_SG_0618a	BOOST_CURSE,0,5	呪殺相性スキルの威力が増加する。
+1169	2	100	icon_SG_0618a	BOOST_MAGICFORCE,0,5	魔力相性スキルの威力が増加する。
+1170	2	100	icon_SG_0618a	BOOST_NERVE,0,5	神経相性スキルの威力が増加する。
+1171	2	100	icon_SG_0618a	BOOST_MIND,0,5	精神相性スキルの威力が増加する。
+1172	0	1	icon_SG_0619a	FINAL_CRIT_CHANCE,0,100	最終クリティカル率補正と\nテクニカルアタック発生と\nテクニカルアタック威力が上昇。
+1173	2	100	icon_SG_0618a	BOOST_SLASH,0,5;BOOST_THRUST,0,5;BOOST_STRIKE,0,5	斬撃、突撃、打撃相性スキルの威力が増加する。
+1174	2	100	icon_SG_0618a	BOOST_LNGR,0,5;BOOST_PIERCE,0,5;BOOST_SPREAD,0,5	射撃、貫通、散弾相性スキルの威力が増加する。
+1175	2	100	icon_SG_0618a	BOOST_FIRE,0,5;BOOST_ICE,0,5;BOOST_ELEC,0,5;BOOST_FORCE,0,5	火炎、氷結、電撃、衝撃相性スキルの威力が増加する。
+1176	2	100	icon_SG_0618a	BOOST_EXPEL,0,5;BOOST_CURSE,0,5	破魔、呪殺相性スキルの威力が増加する。
+1177	2	100	icon_SG_0618a	BOOST_MAGICFORCE,0,5;BOOST_NERVE,0,5;BOOST_MIND,0,5	魔力、神経、精神相性スキルの威力が増加する。
+1178	1	1	icon_SG_0158a	RATE_MACCA,0,50	Through the blessing of the leaves of the Bodhi\nTree, the amount of Macca earned is increased.
+1179	0	1	icon_SB_0827a		『ディアスポラ』と呼ばれる場所で\n紫色の宝箱から『マサカドゥス』を\n入手できるようになる。\n\n※『ディアスポラ』で紫色の宝箱から\n　『マサカドゥス』を入手すると\n　効果は解除される。
+1180	1	1	icon_SP_0001a		These non-transferable items will be sent\nto the Post:\n\nMon: 2015 Incense (Exp.)\nTue: 2015 Incense (Demon Exp.)\nWed: Balm of Life\nThurs: Silver Medal of Hell\nFri: Wild Card\nSat: トレブルゼリー×２０\nSun: 疾駆の玉\n\n* This effect expires 4/28/2015.
+1181	0	100			
+1182	0	1	icon_ST_1182		A drive to destroy bestows the following effects:\n\n* Limit Break Cap: +5000\n* Null Charm, Panic, Sleep, Shock
+1183	2	100	icon_ST_1183	MOVE1,1,100;MOVE2,1,100	Movement speed is greatly increased while allowing\nfor the avoidance of combat.
+1184	1	1	icon_ST_1184		ログインキャンペーンの\nアイテムを受け取れる状態。\n\n毎日ログイン時に以下の\nアイテムがポストに配布される。\n\n・ランダムボックス【育成】\n・ランダムボックス【カスタム】\n・不思議なナニカ
+1185	0	100			
+1186	1	1			うんけんそわか
+1187	0	100			
+1188	1	1			うんけんそわか
+1189	0	100			
+2001	0	100	icon_SP_0001a		A gift will be sent to the Post once per day upon\nlogin, with the gift given changing daily.
+2002	0	100			
+2003	0	100	icon_SP_0003a		A gift will be sent to the Post once per day upon\nlogin, with the gift given changing daily.
+2004	0	100			
+2005	0	100	icon_SP_0005a		A gift will be sent to the Post once per day upon\nlogin, with the gift given changing daily.
+2006	0	100			
+2007	1	100	icon_SP_0007a	RATE_XP,0,20	The amount of Experience Points earned is\nincreased.
+2008	1	100	icon_SP_0007a	RATE_XP,0,50	The amount of Experience Points earned is\nincreased.
+2009	2	100	icon_SP_0009a	RATE_EXPERTISE,0,50	The amount of Expertise Points earned is\nincreased.
+2010	2	100			
+2011	1	100	icon_SP_0011a	HP_REGEN,1,400;RATE_CLSR,0,50;STR,0,10	The potential of Close-Range combat skills are\ndrawn out.
+2012	1	100	icon_SP_0011a	HP_REGEN,1,400;RATE_CLSR,0,50;STR,0,10	The potential of Close-Range combat skills are\ndrawn out.
+2013	1	100	icon_SP_0011a	HP_REGEN,1,400;RATE_CLSR,0,50;STR,0,10	The potential of Close-Range combat skills are\ndrawn out.
+2014	1	100	icon_SP_0014a	MP_REGEN,1,400;RATE_LNGR,0,50;SPEED,0,10	The potential of Long-Range combat skills are\ndrawn out.
+2015	1	100	icon_SP_0014a	MP_REGEN,1,400;RATE_LNGR,0,50;SPEED,0,10	The potential of Long-Range combat skills are\ndrawn out.
+2016	1	100	icon_SP_0014a	MP_REGEN,1,400;RATE_LNGR,0,50;SPEED,0,10	The potential of Long-Range combat skills are\ndrawn out.
+2017	1	100	icon_SP_0017a	MP_REGEN,1,400;RATE_SPELL,0,50;MAGIC,0,10	The potential of Spell-based combat skills are\ndrawn out.
+2018	1	100	icon_SP_0017a	MP_REGEN,1,400;RATE_SPELL,0,50;MAGIC,0,10	The potential of Spell-based combat skills are\ndrawn out.
+2019	1	100	icon_SP_0017a	MP_REGEN,1,400;RATE_SPELL,0,50;MAGIC,0,10	The potential of Spell-based combat skills are\ndrawn out.
+2020	1	100	icon_SP_0020a	HP_REGEN,1,400;RATE_SPELL,0,50;MAGIC,0,10	The potential of Spell-based combat skills are\ndrawn out.
+2021	1	100	icon_SP_0020a	HP_REGEN,1,400;RATE_SPELL,0,50;MAGIC,0,10	The potential of Spell-based combat skills are\ndrawn out.
+2022	1	100	icon_SP_0020a	HP_REGEN,1,400;RATE_SPELL,0,50;MAGIC,0,10	The potential of Spell-based combat skills are\ndrawn out.
+2023	0	1			
+2024	0	1			
+2025	0	1			
+2026	0	1			
+2027	0	1			
+2028	0	1			
+2029	0	1			
+2030	0	1			
+2031	0	1			
+2032	0	1			
+2033	0	1			
+2034	0	1	icon_ST_dias		
+2035	0	1			Use Voice emote: Command. CV. Miyuki Sawashiro
+2036	0	1			Use Voice emote: Point. CV. Miyuki Sawashiro
+2037	0	1			Use Voice emote: Laugh. CV. Miyuki Sawashiro
+2038	0	1	icon_ST_dias		
+2039	1	1	icon_SB_0019a	HP_REGEN,1,0;CLSR,0,-5	Lasts 5 minutes. HP is gradually decreased and its\nregeneration is stopped; Close-Range damage dealt\nis lowered.\n\n* This effect cannot be removed by items or magic.
+2040	1	1	icon_SB_0011a		Lasts 5 minutes. Temporarily forget skills, making\nit impossible to use them.\n\n* Some demon skills and temporarily-acquired skills\nare exempted. This effect cannot be removed by\nitems or magic.
+2041	1	1	icon_SB_0017a	CLSR,0,-10	Lasts 5 minutes. Unable to move while suffering\ncontinuous damage; Close-Range damage dealt\nis lowered.\n\n* This effect cannot be removed by items or magic.
+2042	1	1	icon_SB_0004a	MP_REGEN,1,0	Lasts 5 minutes. Unable to move or act; MP\ngradually decreases as its regeneration is\nstopped.\n  \n* This effect cannot be removed by items or magic.
+2043	1	1	icon_SB_0005a	COOLDOWN_TIME,1,100	Lasts 5 minutes. The cooldown period for all\nskills is doubled.\n  \n* This effect cannot be removed by items or magic.
+2044	1	1	icon_SB_0012a		Lasts 5 minutes. Unable to use Spell-based skills.\n  \n* This effect cannot be removed by items or magic.
+2045	1	1	icon_SB_0001a	PDEF,0,5;RES_FIRE,0,-30;RES_STRIKE,0,-30	Lasts 5 minutes. Unable to move or act. Physical\nDefense is increased, but resistance to Fire\nand Blunt affinities is slightly lowered.\n  \n* This effect cannot be removed by items or magic.
+2046	1	1	icon_SB_0011a	MP_REGEN,1,0	MP is gradually decreased and its regeneration\nis stopped.\n\n* This effect cannot be removed by items or magic.
+2047	1	1	icon_SB_0018a	CLSR,0,-10	Lasts 5 minutes. Unable to move; Close-Range\ndamage dealt is lowered.\n  \n* This effect cannot be removed by items or magic.
+2048	1	1	icon_SG_0114a	RATE_XP,1,50	The amount of Experience Points earned is\nincreased.
+2049	1	1	icon_SG_0115a	RATE_EXPERTISE,1,50	The amount of Expertise Points earned is\nincreased.
+2050	0	1	icon_SG_0158a	STR,0,5;MAGIC,0,5;VIT,0,5;INT,0,5;SPEED,0,5	Strength, Magic, Speed, Vitality, Intelligence, \nand Luck are all increased.
+2051	2	1	icon_SG_0158a		Close-Range damage dealt is increased.
+2052	2	1	icon_SG_0158a		Long-Range damage dealt is increased.
+2053	2	1	icon_SG_0158a		Spell damage dealt is increased.
+2054	2	1	icon_SG_0387a		The damage dealt by Fire-affinity skills is \nincreased.
+2055	1	1	icon_SG_0158a		Resistance against Fire-affinity skills is \nincreased.
+2056	2	1	icon_SG_0388a		The damage dealt by Ice-affinity skills is \nincreased.
+2057	1	1	icon_SG_0158a		Resistance against Ice-affinity skills is \nincreased.
+2058	2	1	icon_SG_0389a		The damage dealt by Electric-affinity skills is \nincreased.
+2059	1	1	icon_SG_0158a		Resistance against Electric-affinity skills is \nincreased.
+2060	2	1	icon_SG_0390a		The damage dealt by Force-affinity skills is \nincreased.
+2061	1	1	icon_SG_0158a		Resistance against Force-affinity skills is \nincreased.
+2062	1	1	icon_SG_0136a	HP_REGEN,1,0;CLSR,0,-5	HP is gradually decreased and its regeneration\nis stopped; Close-Range damage dealt is lowered.
+2063	1	1	icon_SG_0136a	MP_REGEN,1,0	MP is gradually decreased and its regeneration\nis stopped.
+2064	1	1	icon_SG_0136a		Unable to move or act while HP decreases from\nFire damage.
+2065	1	1	icon_SG_0136a	COOLDOWN_TIME,1,100	The cooldown period for all skills is doubled.
+2066	1	1	icon_SG_0136a	CRIT_DEF,0,-50;HP_REGEN,1,0;CLSR,0,-5	HP and MP are gradually decreased while HP \nRegeneration is stopped; Close-Range damage\ndealt and Critical Defense are lowered.
+2067	0	1	icon_SG_0136a	HP_REGEN,1,0;MP_REGEN,1,0	HP and MP are continuously drained and their \nregeneration is stopped.
+2069	0	1	icon_SG_0136a	HP_MAX,1,-10;MP_MAX,1,-10	Maximum HP and MP are decreased.
+2070	0	1	icon_SG_0136a	HP_MAX,1,-20;MP_MAX,1,-20	Maximum HP and MP are decreased.
+2071	0	1	icon_SG_0136a	HP_MAX,1,-30;MP_MAX,1,-30	Maximum HP and MP are decreased.
+2072	0	1	icon_SG_0136a	HP_MAX,1,-40;MP_MAX,1,-40	Maximum HP and MP are decreased.
+2073	0	1	icon_SG_0136a	HP_MAX,1,-50;MP_MAX,1,-50	Maximum HP and MP are decreased.
+2074	0	1	icon_SG_0136a	PDEF,1,-10;MDEF,1,-10	Physical and Magical Defense are decreased.
+2075	0	1	icon_SG_0136a	PDEF,1,-20;MDEF,1,-20	Physical and Magical Defense are decreased.
+2076	0	1	icon_SG_0136a	PDEF,1,-30;MDEF,1,-30	Physical and Magical Defense are decreased.
+2077	0	1	icon_SG_0136a	PDEF,1,-40;MDEF,1,-40	Physical and Magical Defense are decreased.
+2078	0	1	icon_SG_0136a	PDEF,1,-50;MDEF,1,-50	Physical and Magical Defense are decreased.
+2079	0	1	icon_SG_0136a	HP_MAX,1,-10	Maximum HP is decreased.
+2080	0	1	icon_SG_0136a	HP_MAX,1,-20	Maximum HP is decreased.
+2081	0	1	icon_SG_0136a	HP_MAX,1,-30	Maximum HP is decreased.
+2082	0	1	icon_SG_0136a	HP_MAX,1,-40	Maximum HP is decreased.
+2083	0	1	icon_SG_0136a	HP_MAX,1,-50	Maximum HP is decreased.
+2084	0	1	icon_SG_0136a	MP_MAX,1,-10	Maximum MP is decreased.
+2085	0	1	icon_SG_0136a	MP_MAX,1,-20	Maximum MP is decreased.
+2086	0	1	icon_SG_0136a	MP_MAX,1,-30	Maximum MP is decreased.
+2087	0	1	icon_SG_0136a	MP_MAX,1,-40	Maximum MP is decreased.
+2088	0	1	icon_SG_0136a	MP_MAX,1,-50	Maximum MP is decreased.
+2089	0	1	icon_SG_0136a	PDEF,1,-10	Physical Defense is decreased.
+2090	0	1	icon_SG_0136a	PDEF,1,-20	Physical Defense is decreased.
+2091	0	1	icon_SG_0136a	PDEF,1,-30	Physical Defense is decreased.
+2092	0	1	icon_SG_0136a	PDEF,1,-40	Physical Defense is decreased.
+2093	0	1	icon_SG_0136a	PDEF,1,-50	Physical Defense is decreased.
+2094	0	1	icon_SG_0136a	MDEF,1,-10	Magical Defense is decreased.
+2095	0	1	icon_SG_0136a	MDEF,1,-20	Magical Defense is decreased.
+2096	0	1	icon_SG_0136a	MDEF,1,-30	Magical Defense is decreased.
+2097	0	1	icon_SG_0136a	MDEF,1,-40	Magical Defense is decreased.
+2098	0	1	icon_SG_0136a	MDEF,1,-50	Magical Defense is decreased.
+2099	0	1			Transfer Mode
+2100	0	1	icon_SG_0150a		Proof of a champion granted to the one who had\nthe top spot in the previous month's Ultimate\nBattle rankings.
+2101	0	1			
+2102	0	1			
+2103	0	1			
+2104	2	100	icon_SG_0158a		Receive a blessing from a Shinto shrine.\nIncreases Attack Power for player and\ndemon partner during the prayer.
+2105	2	100	icon_SG_0158a	CLSR,0,15;LNGR,0,15;SPELL,0,15	An Attack power blessing\nfrom a Shinto shrine.
+2106	2	100	icon_SF_0055a		When using a terminal, a direct connection\nto a certain someone in another part of\nIkebukuro is allowed. (This data is\nremoved after 24 hours.)
+2107	2	100	icon_SF_0056a		When using a terminal, a direct connection\nto a certain someone in another part of\nIkebukuro is allowed. (This data is\nremoved after 24 hours.)
+2108	2	100	icon_SF_0057a		When using a terminal, a direct connection\nto a certain someone in another part of\nIkebukuro is allowed. (This data is\nremoved after 24 hours.)
+2109	2	100	icon_SF_0058a		When using a terminal, a direct connection\nto a certain someone in another part of\nIkebukuro is allowed. (This data is\nremoved after 24 hours.)
+2110	2	100	icon_SG_0154a	CRITICAL,0,50;CLSR,0,10;LNGR,0,10;SPELL,0,10	罪歌の「子」の力で\n以下の効果を得る。\n\n* Critical Rate: +50\n* Limit Break Chance: +5%\n* Close-Range, Long-Range, Spell: +10\n* Null Knockback and Interrupt
+2111	2	100	icon_SG_0155a	CRITICAL,0,50;CLSR,0,10;LNGR,0,10;SPELL,0,10	Thanks to a high amount of encouragement,\nthe following effects are bestowed:\n\n* Critical Rate: +50\n* Limit Break Chance: +5%\n* Close-Range, Long-Range, Spell: +10\n* Null Knockback and Interrupt
+2112	2	100	icon_SG_0154a	CRITICAL,0,50;CLSR,0,10;LNGR,0,10;SPELL,0,10	罪歌の「母」の力で\n以下の効果を得る。\n\n* Critical Rate: +50\n* Limit Break Chance: +5%\n* Close-Range, Long-Range, Spell: +10\n* Null Knockback and Interrupt
+2113	2	100	icon_SF_0059a		Verifies VIP status with Club Hourai.
+2114	2	100	icon_SF_0060a		Proof of participation in the Shinjuku Showdown\nbattle.
+2115	2	100	icon_SG_0116a	HP_MAX,0,30	Lasts 5 minutes. Maximum HP is increased.
+2116	2	100	icon_SG_0117a	MP_MAX,0,30	Lasts 5 minutes. Maximum MP is increased.
+2117	2	100	icon_SG_0158a	CLSR,0,5;LNGR,0,5;SPELL,0,5	Lasts 5 minutes. Close-Range, Long-Range, and\nSpell damage dealt are increased.
+2118	2	100	icon_SG_0158a	PDEF,0,5;MDEF,0,5	Lasts 5 minutes. Physical and Magical Defense are\nincreased.
+2119	0	1			
+2120	0	1	icon_SF_0063a		Allowed access to the a function of the Secret\nRoom. By talking to a specific person, demons\nmay be called.
+2121	2	100	icon_SG_0174a	CRITICAL,0,30	血塗られた意志が、\n術者達を、前へ前へと突き動かす。\n付与された者は以下の効果を得る。\n  \n* Critical Rate: +30\n* Limit Break Power: +30%\n* Close-Range, Long-Range, Spell: +10\n* Null Knockback and Interrupt
+2122	2	100	icon_SG_0175a	CRITICAL,0,30	亡者の意志が、\n術者達を、前へ前へと突き動かす。\n付与された者は以下の効果を得る。\n  \n* Critical Rate: +30\n* Limit Break Power: +30%\n* Close-Range, Long-Range, Spell: +10\n* Null Knockback and Interrupt
+2123	0	100	icon_SG_0176a	RATE_MACCA,1,200;RATE_MAG,1,200	アメノウズメに踊ってもらった。
+2124	0	100	icon_SG_0177a	RATE_MACCA,1,-90;RATE_MAG,1,-90	アメノウズメに踊ってもらった。
+2125	0	100	icon_SG_0176a	HP_REGEN,0,15;MP_REGEN,0,15	アメノウズメに踊ってもらった。
+2126	0	100	icon_SG_0177a	HP_REGEN,1,-100;MP_REGEN,1,-100	アメノウズメに踊ってもらった。
+2127	0	100	icon_SG_0176a	CLSR,0,10;LNGR,0,10;SPELL,0,10	アメノウズメに踊ってもらった。
+2128	0	100	icon_SG_0177a	PDEF,0,-5;MDEF,0,-5	アメノウズメに踊ってもらった。
+2129	0	100	icon_SG_0178a		アメノウズメに踊ってもらった。
+2130	0	100	icon_SG_0178a		アメノウズメに踊ってもらった。
+2131	0	100	icon_SG_0136a	PDEF,0,-5;MDEF,0,-5;CRITICAL,0,-444	アメノウズメに怒られた…。
+2132	0	1			
+2133	0	1			
+2134	1	100	icon_SG_0136a	RATE_CLSR_TAKEN,1,10;RATE_LNGR_TAKEN,1,10;RATE_SPELL_TAKEN,1,10;RES_FIRE,0,-50	HP is continually ebbed by Fire damage.\nClose-Range, Long-Range, and Spell damage\ntaken increases. Finally, a large\namount of additional damage is taken\nfrom Fire-affinity skills.
+2135	0	100	icon_SG_0179a		HP continually decreases.
+2136	0	100	icon_SG_0179a		HP and MP are continuously drained and their \nregeneration is stopped.
+2137	0	100	icon_SG_0179a		HP and MP are continuously drained and their \nregeneration is stopped.
+2138	0	100	icon_SG_0179a		HP and MP are continuously drained and their \nregeneration is stopped.
+2139	0	100			
+2140	0	100	icon_SG_0158a	MOVE1,1,20;MOVE2,1,20;HP_REGEN,0,10;MP_REGEN,0,5	HP and MP regeneration are increased. Also,\nmovement speed is increased, except during\ncombat.
+2141	0	1			
+2142	0	1			
+2143	0	1			
+2144	0	1			
+2145	0	1			
+2146	0	1			
+2147	1	1	icon_SG_0180a		During the Daily Mission, the following effects\nare bestowed:\n\nExperience Points Gained: +20%\nDigitalize Points Gained: +20%
+2148	0	1	icon_SG_0181a	HP_REGEN,1,100;MP_REGEN,1,100	HP and MP regeneration are increased.
+2149	0	1	icon_SG_0182a	HP_REGEN,1,100;MP_REGEN,1,100	HP and MP regeneration are increased. \nSkill incantation time is halved.
+2150	0	1	icon_SG_0183a	HP_REGEN,1,200;MP_REGEN,1,200;RES_FIRE,0,100;RES_ICE,0,100;RES_ELEC,0,100;RES_FORCE,0,100	HP and MP regeneration are increased. \nSkill incantation time is halved.\nFinally, resistance to Fire, Ice, Electric, and\nForce is increased.
+2151	0	1	icon_SG_0184a	HP_REGEN,1,200;MP_REGEN,1,200;RES_FIRE,0,100;RES_ICE,0,100;RES_ELEC,0,100;RES_FORCE,0,100;COOLDOWN_TIME,0,-50	HP and MP regeneration are increased. \nSkill incantation and cooldown time is halved.\nFinally, resistance to Fire, Ice, Electric, and\nForce is increased.
+2152	0	1	icon_SG_0185a	RES_STATUS,0,20	HP and MP are continuously drained and their \nregeneration is stopped. Ailment resistance\nis decreased.
+2153	1	100	icon_SP_0011a	RATE_CLSR,0,70;CRITICAL,0,60	The potential of Close-Range combat skills are\ndrawn out.
+2154	1	100	icon_SP_0011a	RATE_CLSR,0,70;CRITICAL,0,60	The potential of Close-Range combat skills are\ndrawn out.
+2155	1	100	icon_SP_0011a	RATE_CLSR,0,70;CRITICAL,0,60	The potential of Close-Range combat skills are\ndrawn out.
+2156	1	100	icon_SP_0014a	RATE_LNGR,0,70;CRITICAL,0,60	The potential of Long-Range combat skills are\ndrawn out.
+2157	1	100	icon_SP_0014a	RATE_LNGR,0,70;CRITICAL,0,60	The potential of Long-Range combat skills are\ndrawn out.
+2158	1	100	icon_SP_0014a	RATE_LNGR,0,70;CRITICAL,0,60	The potential of Long-Range combat skills are\ndrawn out.
+2159	1	100	icon_SP_0017a	RATE_SPELL,0,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+2160	1	100	icon_SP_0017a	RATE_SPELL,0,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+2161	1	100	icon_SP_0017a	RATE_SPELL,0,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+2162	1	100	icon_SP_0020a	RATE_SPELL,0,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+2163	1	100	icon_SP_0020a	RATE_SPELL,0,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+2164	1	100	icon_SP_0020a	RATE_SPELL,0,70;CRITICAL,0,60	The potential of Spell-based combat skills are\ndrawn out.
+2165	2	100	icon_SG_0186a	RATE_CLSR,1,6;RATE_LNGR,1,6;RATE_SPELL,1,6;CLSR,0,3;LNGR,0,3;SPELL,0,3;FINAL_CRIT_CHANCE,0,1	重ねがけをする事で\nさらなる力を引きだす。\n集約された力は、\nダメージを増加させる。
+2166	0	100	icon_SB_0056a	CRIT_DEF,0,-500;RES_STATUS,0,50;HP_REGEN,1,-100	With dignity lost, take continuous HP damage,\nalong with the following effects:\n\nCritical Defense: -500\nAilment Resistance: -50\n\nFinally, HP regeneration falls to zero.
+2167	0	1	icon_SG_0187a		Lasts 30 seconds. Out of the Fire, Ice, Electric,\nand Force affinities, three are randomly selected\nand the damage dealt by those types are increased.
+2168	0	1	icon_SG_0187a		Lasts 30 seconds. Out of the Fire, Ice, Electric,\nand Force affinities, three are randomly selected\nand the damage dealt by those types are increased.
+2169	0	1	icon_SG_0187a		Lasts 30 seconds. Out of the Fire, Ice, Electric,\nand Force affinities, three are randomly selected\nand the damage dealt by those types are increased.
+2170	0	1	icon_SG_0187a		Lasts 30 seconds. Out of the Fire, Ice, Electric,\nand Force affinities, three are randomly selected\nand the damage dealt by those types are increased.
+2171	0	1	icon_SG_0158a	CLSR,0,20;LNGR,0,20;SPELL,0,20	Close-Range/Long-Range/Spell: +20\n\nAgainst Odin and Thor,\nClose-Range/Long-Range/Spell Damage Dealt: +50%\n\nAgainst Metatron, \nClose-Range/Long-Range/Spell Damage Dealt: +100%
+2172	0	1	icon_SG_0158a	CLSR,0,20;LNGR,0,20;SPELL,0,20	Close-Range, Long-Range, and Spell are increased\nby 20. Fire, Ice, Electric, and Force-affinity\nspells received are nullified.
+2173	0	1	icon_SG_0113a	MOVE1,1,50;MOVE2,1,50	Movement speed is increased, except during combat.
+2174	0	1	icon_SG_0158a	RATE_CLSR,1,100;RATE_LNGR,1,100;RATE_SPELL,1,100	Close-Range, Long-Range, and Spell damage dealt\nare increased.
+2175	0	1	icon_SG_0103a	RATE_HEAL_TAKEN,2,-75	Healing received is significantly reduced.
+2176	0	1			Unable to move or act while HP is sapped by\nIce damage.
+2178	0	1	icon_SB_0012a		Demons may not be summoned from the COMP.
+2179	0	1	icon_SG_0180a		During the Daily Mission, the following effects\nare bestowed:\n\nExperience Points Gained: +20%\nDigitalize Points Gained: +20%
+2180	0	1	icon_SG_0180a		During the Daily Mission, the following effects\nare bestowed:\n\nExperience Points Gained: +20%\nDigitalize Points Gained: +20%
+2181	0	1	icon_SG_0180a		During the Daily Mission, the following effects\nare bestowed:\n\nExperience Points Gained: +20%\nDigitalize Points Gained: +20%
+2182	0	1	icon_SG_0180a		During the Daily Mission, the following effects\nare bestowed:\n\nExperience Points Gained: +20%\nDigitalize Points Gained: +20%
+2183	0	1	icon_SG_0114a	RATE_XP,0,900	The amount of Experience Points earned is\nincreased.
+2184	0	1	icon_SG_0114a	RATE_XP,0,1400	The amount of Experience Points earned is\nincreased.
+2185	0	1	icon_SG_0114a	RATE_XP,0,1900	The amount of Experience Points earned is\nincreased.
+2186	1	100	icon_SC_0000a		Disguised as a demon.
+2187	1	100	icon_SG_0160a		The amount of Experience Points lost after\nresurrection will be halved.
+2188	2	1	icon_SG_0379a		For 30 seconds, the number of consecutive uses of\nall skills is increased by 2 for all members of\nthe party.
+2189	1	100	icon_SB_0004a	MP_REGEN,1,0;RATE_CLSR_TAKEN,1,10;RATE_LNGR_TAKEN,1,10;RATE_SPELL_TAKEN,1,10	Unable to move or act; MP gradually decreases and\nits regeneration is halted. Damage taken is\nincreased.
+2190	2	100	icon_SG_0188a	RATE_CLSR,1,1;RATE_LNGR,1,1;RATE_SPELL,1,1	重ねがけをする事で\nさらなる力を引きだす。\n集約された力は、\nダメージを増加させる。
+2191	2	100	icon_SG_0189a	FINAL_CRIT_CHANCE,0,1	Your FCC is increased.
+2192	2	100	icon_SG_0190a	BOOST_FIRE,0,1;BOOST_ICE,0,1;BOOST_ELEC,0,1;BOOST_FORCE,0,1	Your party Fire, Ice, Electric,\nForce Damage is increased
+2193	0	100	icon_SF_0050a	HP_MAX,0,100;MP_MAX,0,100	Supported by a Succubus.\nMaximum HP and MP are increased.
+2194	0	100	icon_SF_0050a	RATE_CLSR,1,25;RATE_LNGR,1,25;RATE_SPELL,1,25	Supported by a Succubus.\nClose-Range, Long-Range, and Spell damage dealt\nis increased.
+2195	0	100	icon_SF_0050a	RATE_XP,1,20	Supported by a Succubus.\nThe amount of Experience Points earned is\nincreased.
+2196	0	100			
+2197	0	100			
+2198	0	100	icon_SF_0050a	HP_MAX,0,50	Maximum HP is increased.
+2199	0	100	icon_SF_0050a	MP_MAX,0,50	Maximum MP is increased.
+2200	0	100	icon_SF_0050a	HP_MAX,0,50;MP_MAX,0,50	Maximum HP and MP are increased.
+2201	0	100	icon_SF_0050a	STR,0,1;MAGIC,0,1;VIT,0,1;INT,0,1;SPEED,0,1;LUCK,0,1	Strength, Magic, Vitality, Intelligence, Speed,\nand Luck are all increased.
+2202	0	100	icon_SF_0050a	STR,0,3;MAGIC,0,3;VIT,0,3;INT,0,3;SPEED,0,3;LUCK,0,3	Strength, Magic, Vitality, Intelligence, Speed,\nand Luck are all increased.
+2203	0	100	icon_SF_0050a	STR,0,5;MAGIC,0,5;VIT,0,5;INT,0,5;SPEED,0,5;LUCK,0,5	Strength, Magic, Vitality, Intelligence, Speed,\nand Luck are all increased.
+2204	0	100	icon_SF_0050a		Resistance against Fire, Ice, Electric, and\nForce-affinity skills are increased.
+2205	0	100	icon_SF_0050a		Resistance against Fire, Ice, Electric, and\nForce-affinity skills are increased.
+2206	0	100	icon_SF_0050a		Resistance against Fire, Ice, Electric, and\nForce-affinity skills are increased.
+2207	0	100	icon_SF_0050a		Fire, Ice, Electric, and Force-affinity skills\nreceived will be nullified.
+2208	0	100	icon_SF_0050a		The amount of Experience Points lost after\nresurrection will be halved.
+2209	0	100	icon_SF_0050a	RATE_CLSR,1,1;RATE_LNGR,1,1;RATE_SPELL,1,1	Close-Range, Long-Range, and Spell damage dealt\nis increased.
+2210	0	100	icon_SF_0050a	RATE_CLSR,1,3;RATE_LNGR,1,3;RATE_SPELL,1,3	Close-Range, Long-Range, and Spell damage dealt\nis increased.
+2211	0	100	icon_SF_0050a	RATE_CLSR,1,5;RATE_LNGR,1,5;RATE_SPELL,1,5	Close-Range, Long-Range, and Spell damage dealt\nis increased.
+2212	0	100	icon_SF_0050a	RATE_CLSR,1,10;RATE_LNGR,1,10;RATE_SPELL,1,10	Close-Range, Long-Range, and Spell damage dealt\nis increased.
+2213	0	100	icon_SF_0050a	RATE_CLSR_TAKEN,1,-1;RATE_LNGR_TAKEN,1,-1;RATE_SPELL_TAKEN,1,-1	Close-Range, Long-Range, and Spell damage taken\nis reduced.
+2214	0	100	icon_SF_0050a	RATE_CLSR_TAKEN,1,-3;RATE_LNGR_TAKEN,1,-3;RATE_SPELL_TAKEN,1,-3	Close-Range, Long-Range, and Spell damage taken\nis reduced.
+2215	0	100	icon_SF_0050a	RATE_CLSR_TAKEN,1,-5;RATE_LNGR_TAKEN,1,-5;RATE_SPELL_TAKEN,1,-5	Close-Range, Long-Range, and Spell damage taken\nis reduced.
+2216	0	100	icon_SF_0050a	RATE_CLSR_TAKEN,1,-10;RATE_LNGR_TAKEN,1,-10;RATE_SPELL_TAKEN,1,-10	Close-Range, Long-Range, and Spell damage taken\nis reduced.
+2217	0	100	icon_SF_0050a	MOVE1,1,10;MOVE2,1,10	Movement speed is increased, except during combat.
+2218	0	100	icon_SF_0050a	RES_STATUS,0,-50	バッドステータスにかかりにくくなる。
+2219	0	100	icon_SF_0050a	RATE_XP,0,5	The amount of Experience Points earned is increased.
+2220	0	100	icon_SF_0050a	RATE_XP,0,10	The amount of Experience Points earned is increased.
+2221	0	100	icon_SF_0050a	HP_REGEN,0,10;MP_REGEN,0,10	HP and MP regeneration is increased.
+2222	0	100	icon_SF_0050a		The incantation time of skills is reduced by 10%.
+2223	0	100	icon_SF_0050a		Unable to move or act; MP gradually decreases and\nits regeneration is halted.\n\n* This effect cannot be removed by items or magic.
+2224	0	1	icon_SG_0158a	RATE_CLSR_TAKEN,2,-20;RATE_LNGR_TAKEN,2,-20;RATE_SPELL_TAKEN,2,-20;CRIT_DEF,0,100	Close-Range, Long-Range, and Spell damage taken\nis decreased. There is also a high chance of\nsurvival after receiving lethal damage\nwhile current HP is above 1.
+2225	0	1	icon_SG_0158a	CLSR,0,20;LNGR,0,20;SPELL,0,20	Close-Range, Long-Range, and Spell are increased\nby 20. Resistance against Fire-affinity skills\nis increased by 50%.\n\nAgainst Yamato-no-Orochi,\nClose-Range/Long-Range/Spell Damage Dealt: +100%
+2226	0	1	icon_SG_0158a	CLSR,0,20;LNGR,0,20;SPELL,0,20	近接攻撃力、射撃攻撃力、\n魔法効果量が２０上昇し、\n冠名「漂獄の翼」、\n「獄流離いし」、「獄底漂いし」、\n「匣に喚ばれし」の敵に対して、\n近接、射撃、魔法ダメージが１００％\n上昇する。
+2227	0	1	icon_SG_0158a	RES_FIRE,0,75;STR,0,10;MAGIC,0,10;VIT,0,10;INT,0,10;SPEED,0,10;LUCK,0,10	クシナダヒメから加護を受けた。\n火炎に対する耐性、\n各種ステータスが上昇する。
+2228	0	1		PDEF,0,10;MDEF,0,10;HP_REGEN,0,100	敵愾心が向上し、\n能力に上昇がみられる。
+2229	1	100	icon_SG_0191a	RATE_CLSR,2,-99;RATE_LNGR,2,-99;RATE_SPELL,2,-99;RATE_SUPPORT,2,-99	白羽の矢に見事選ばれた。\n近接、射撃、魔法攻撃で\nまともなダメージを\n与えられない。
+2230	1	100	icon_SG_0191a	HP_MAX,2,-95;MP_MAX,2,-95	白羽の矢に見事選ばれた。\n最大ＨＰ・ＭＰが\n大幅にダウンする。
+2231	1	100	icon_SG_0191a		白羽の矢に見事選ばれた。\nＣＯＭＰから仲魔を\n召喚できない。
+2232	1	100	icon_SG_0191a		白羽の矢に見事選ばれたが\n厄は回避された。
+2233	1	100	icon_SG_0191a		白羽の矢に見事選ばれたが\n厄は回避された。
+2234	1	100	icon_SG_0191a		白羽の矢に見事選ばれたが\n厄は回避された。
+2235	1	100			NPC appearance.
+2236	1	100			NPC appearance.
+2237	1	100	icon_SB_0012a	RATE_CLSR,2,-99;RATE_LNGR,2,-99;RATE_SPELL,2,-99;RATE_SUPPORT,2,-99;HP_MAX,2,-95;MP_MAX,2,-95	白羽の矢の影響により\n仲魔のステータスが\n著しく低下する。
+2238	1	100			"Get Soul Point Canceller."
+2239	2	100	icon_SB_0052a	RES_ALMIGHTY,0,-25	Resistance against Almighty-affinity skills\nreceived is reduced.
+2240	2	100	icon_SB_0052a	RES_FIRE,0,-25	Resistance against Fire-affinity skills\nreceived is reduced.
+2241	2	100	icon_SB_0052a	RES_ELEC,0,-25	Resistance against Electric-affinity skills\nreceived is reduced.
+2242	2	100	icon_SB_0052a	RES_FORCE,0,-25	Resistance against Force-affinity skills\nreceived is reduced.
+2243	1	100	icon_SB_0056a	CRIT_DEF,0,-500;RES_STATUS,0,50;HP_REGEN,1,-100	自身の威厳を砕かれる事により、\n継続ダメージを受けると共に、\n必殺抑止－５００、\nバッドステータス抵抗－５０\nの効果を受け、更に、\nＨＰ自然回復量が０となる。
+2244	1	100		HP_MAX,2,-40	
+2245	1	100		HP_MAX,2,-70	
+2246	1	100		HP_MAX,2,-94	
+2247	1	100	icon_SB_0407a	RATE_LNGR_TAKEN,2,25;RATE_CLSR_TAKEN,2,25	Took a deadly blow from a three-pronged spear.\n  \nClose-Range and Long-Range damage taken is\nincreased while HP bleeds out.
+2248	1	100	icon_SB_0407a	RATE_CLSR_TAKEN,2,50;RATE_LNGR_TAKEN,2,50;RATE_SPELL_TAKEN,2,50	Took a deadly blow from a weapon released as a\nflame of anger.\n\nClose-Range and Long-Range damage taken is\nincreased while HP bleeds out severely.
+2249	2	100		RES_FIRE,0,20;RES_ICE,0,20;RES_ELEC,0,20;RES_FORCE,0,20;RES_EXPEL,0,20;RES_CURSE,0,20;RES_MAGICFORCE,0,20;RES_NERVE,0,20;RES_MIND,0,20	
+2250	1	100		HP_REGEN,0,2000	
+2251	1	100		HP_REGEN,0,300	
+2252	1	100			"Get Soul Point Canceller."\n\nP.S.: Congratulations; it's the 6th anniversary!
+2253	1	100	icon_SB_0017a	RES_SLASH,0,-20;RES_THRUST,0,-20;RES_STRIKE,0,-20;RES_LNGR,0,-20;RES_PIERCE,0,-20;RES_SPREAD,0,-20;CLSR,0,-20;LNGR,0,-20	Resistance against all physical attacks is reduced\nwhile HP dissolves away. Close-Range and\nLong-Range are decreased.
+2254	1	100		CLSR,0,-10	
+2255	1	100	icon_SB_0018a		Unable to move or act due to getting a glimpse\nof tremendous power.
+2256	1	100			"Get Soul Point Canceller."\n\nP.S.: Congratulations; it's the 6th anniversary!
+2257	2	1	icon_SG_0379a		Lasts 30 seconds on one ally. The number of consecutive\nskill uses is increased by 2.
+2258	0	1	icon_SG_0387a	RATE_CLSR,2,100;RATE_LNGR,2,100	The damage dealt by the next physical skill use will be\ngreatly increased.\n\nOverwritten by the effect of Concentrate.
+2259	0	1	icon_SG_0388a	RATE_SPELL,2,100;RATE_SUPPORT,2,100	The damage dealt by the next magical skill use will be\ngreatly increased.\n\nOverwritten by the effect of Focus.
+2260	0	1	icon_SB_0409a		The incantation time of skills is extended.
+2261	0	1	icon_SG_0188a	RATE_CLSR,1,10;RATE_LNGR,1,10;RATE_SPELL,1,10	Damage dealt is increased.
+2262	0	1	icon_SB_0411a	RATE_CLSR_TAKEN,2,-30;RATE_SPELL_TAKEN,2,-30;RATE_LNGR_TAKEN,2,-30	Close-Range, Long-Range, and Spell damage taken\nare all temporarily decreased. Also, knockback\nfrom receiving attacks is nullified.
+2263	0	1	icon_SB_0051a	RATE_CLSR,2,-20;RATE_LNGR,2,-20;RATE_SPELL,2,-20	Close-Range, Long-Range, and Spell damage dealt are all\ndecreased.
+2264	0	1	icon_SB_0022a	CRIT_DEF,0,-50;HP_REGEN,1,0;CLSR,0,-5	HP and MP are gradually decreased while HP \nRegeneration is stopped; Close-Range damage\ndealt and Critical Defense are lowered.
+2265	0	1	icon_SB_0005a	COOLDOWN_TIME,1,200	全てのスキルの\nクールダウン時間が３倍になる。
+2266	0	1	icon_SG_0189a	FINAL_CRIT_CHANCE,0,10	Easier to deal Criticals.
+2267	0	1	icon_SB_0018a	CLSR,0,-10	Unable to move; Close-Range damage dealt is\nreduced.
+2268	0	1	icon_SB_0057a	RATE_CLSR,1,5;RATE_LNGR,1,-10;RATE_SPELL,1,-10	Disoriented due to an immense amount of vaporized \nalcohol. Unable to cast Spells or use Talk skills.\nClose-Range damage dealt is increased, but\nLong-Range and Spell damage dealt are lowered.
+2269	0	1	icon_SB_0407a	RATE_CLSR_TAKEN,1,100	Close-Range damage taken is increased.
+2270	0	1	icon_SB_0412a		Knockback from receiving attacks is temporarily\nnullified.
+2271	0	1			
+2272	0	1			
+2273	1	4			
+2274	1	4			
+2275	1	4			
+2276	0	1	icon_SB_0407a		Unable to move or act while receiving HP and MP \ndamage.
+2277	0	1	icon_SG_0071a	RATE_CLSR,2,100;RATE_LNGR,2,100;RATE_SPELL,2,100;LB_CHANCE,1,100	Shook hands with a GM. Feeling pretty encouraged!
+2278	0	1			
+2279	2	5	icon_SF_0064a		Curse which sealed the Great Marquis who charms\n29 legions of spirits with his mastery of\nlanguages. The incantation time of\nskills is extended.
+2280	2	5	icon_SF_0064a	CRIT_DEF,2,-25;CRITICAL,2,-25	Curse which sealed the handsome Duke who rides\na black horse into war alongside 60 legions\nof spirits. Critical Rate and Critical\nDefense are reduced.
+2281	2	5	icon_SF_0064a		Curse which sealed the Great Marquis who charms\n29 legions of spirits with his mastery of\nlanguages. The incantation time of\nskills is extended.
+2282	2	5	icon_SF_0064a	CRIT_DEF,2,-50;CRITICAL,2,-50	Curse which sealed the handsome Duke who rides\na black horse into war alongside 60 legions\nof spirits. Critical Rate and Critical\nDefense are reduced.
+2283	2	5	icon_SF_0064a	MAGIC,0,-25;VIT,0,-25;INT,0,-25	Curse which sealed the Great Marquis who flies\nover his 30 legions of spirits in the shape\nof a star. Magic, Vitality, and\nIntelligence are reduced.
+2284	2	5	icon_SF_0064a	RATE_CLSR,2,-30;RATE_LNGR,2,-30;RATE_SPELL,2,-30	Curse which sealed the red Duke who presides over\n26 legions of spirits. Damage dealt is\nreduced.
+2285	2	5	icon_SF_0064a		Curse which sealed the Great Prince who commands\n20 legions of spirits. Damage taken from\nenemies aligned with Chaos is increased.
+2286	2	5	icon_SF_0064a		Curse which sealed the Great President who governs\n30 legions of spirits. Ailment Resistance is\nreduced.
+2287	0	1	icon_SF_0065a	HP_REGEN,1,0	Curse which sealed the Duke whose terrifying power\ndominates 40 legions of spirits. HP and MP are\nebbed while their regeneration is stopped.
+2288	0	1			A story that happened somewhere, on some day,\nreaching across time and space to touch\nthe heart.
+2289	0	1	icon_SG_0158a	CLSR,0,20;LNGR,0,20;SPELL,0,20	Close-Range, Long-Range, and Spell are increased\nby 20. The incantation time of Fire, Ice,\nElectric, and Force-affinity skills is\nreduced by 30%.
+2290	0	1	icon_SG_0158a		The cooldown of Fire, Ice, Electric, and\nForce-affinity skills are reduced by\n30%.
+2291	0	1	icon_SG_0158a	CLSR,0,20;LNGR,0,20;SPELL,0,20	Close-Range/Long-Range/Spell: +20\n\nAgainst Succubus and Incubus,\nClose-Range/Long-Range/Spell Damage Dealt: +50%\n\nAgainst Astaroth, \nClose-Range/Long-Range/Spell Damage Dealt: +100%
+2292	1	100	icon_SG_0136a	RATE_CLSR_TAKEN,1,10;RATE_LNGR_TAKEN,1,10;RATE_SPELL_TAKEN,1,10;RES_ELEC,0,-50	HP is continually drained by Electric damage.\nClose-Range, Long-Range, and Spell damage\ntaken increases. Finally, a large\namount of additional damage is taken\nfrom Electric-affinity skills.
+2293	0	1	icon_SG_0136a	HP_MAX,2,-90	Due to touching the barrier erected by Douman,\nmaximum HP is temporarily reduced.
+2294	0	1	icon_SG_0603a		Perform a Technical Attack 100% of the time.
+2295	0	1	icon_SG_0071a	CLSR,2,10	Close-Range is increased.\nPlus, against demons with the title of "Trick,"\ndamage dealt is increased.
+2296	0	1	icon_SB_0410a	CLSR,2,5;LNGR,2,5;SPELL,2,5;CRITICAL,0,10	Close-Range, Long-Range, and Spell are increased.\nCriticals are more likely to occur.\n\nPlus, against demons with the title of "Trick,"\ndamage dealt is increased.
+2297	0	1	icon_SG_0114a	RATE_XP,1,10	The amount of Experience Points earned is increased.\n\nPlus, against demons with the title of "Trick,"\ndamage dealt is increased.
+2298	0	1	icon_SG_0114a		The amount of Experience Points earned by\nDemon Partners is increased.\n\nPlus, against demons with the title of "Trick,"\ndamage dealt is increased.
+2299	0	1	icon_SG_0192a	HP_MAX,2,20;MP_MAX,2,20	Maximum HP and MP are increased.\n\nPlus, against demons with the title of "Trick,"\ndamage dealt is increased.
+2300	0	1	icon_SG_0071a	LNGR,1,10	Long-Range is increased.\n\nPlus, against demons with the title of "Trick,"\ndamage dealt is increased.
+2301	0	1	icon_SG_0193a	CLSR,2,5;LNGR,2,5;SPELL,2,5;RATE_CLSR_TAKEN,2,-10;RATE_LNGR_TAKEN,2,-10;RATE_SPELL_TAKEN,2,-10	Close-Range, Long-Range, and Spell are increased.\nDamage taken is reduced.\n\nPlus, against demons with the title of "Trick,"\ndamage dealt is increased.
+2302	0	1	icon_SB_0810a	HP_MAX,2,-99	Maximum HP is reduced by 99%.
+2303	0	1	icon_SB_0811a	MP_MAX,2,-99	Maximum MP is reduced by 99%.
+2304	0	1	icon_SB_0812a	STR,0,-999	Strength is reduced by 999.
+2305	0	1	icon_SB_0813a	MAGIC,0,-999	Magic is reduced by 999.
+2306	0	1	icon_SB_0814a	SPEED,0,-999	Speed is reduced by 999.
+2307	0	1	icon_SB_0815a	INT,0,-999	Intelligence is reduced by 999.
+2308	0	1	icon_SB_0816a	VIT,0,-999	Vitality is reduced by 999.
+2309	0	1	icon_SB_0817a	LUCK,0,-999	Luck is reduced by 999.
+2310	0	1			
+2311	0	1	icon_ST_alpdon		
+2312	0	1	icon_SG_0152a		The amount of Soul Points earned is\nincreased by 4%.
+2313	0	1	icon_SG_0152a		The amount of Soul Points earned is\nincreased by 8%.
+2314	0	1	icon_SG_0152a		The amount of Soul Points earned is\nincreased by 12%.
+2315	1	100	icon_SB_0410a		冠名【Ｔｒｅａｔ】の悪魔に対して\n与ダメージがアップする。
+2316	2	5	icon_SG_0114a	RATE_XP,0,10	ミッション報酬経験値が増加する。
+2317	2	5	icon_SB_0818a	RATE_XP,0,-10	ミッション報酬経験値が低下する。
+2318	1	1	icon_SG_0113a	MOVE1,0,150;MOVE2,0,150	Movement speed is increased, except during combat.
+2319	1	1	icon_SB_0415a	MOVE2,0,-150	Movement speed is decreased.
+2320	0	1	icon_SG_0136a	RATE_CLSR,2,-90;RATE_LNGR,2,-90;RATE_SPELL,2,-90;RATE_SUPPORT,2,-90;RATE_CLSR_TAKEN,2,90;RATE_LNGR_TAKEN,2,90;RATE_SPELL_TAKEN,2,90	HP and MP are continuously drained and their \nregeneration is stopped. Close-Range,\nLong-Range, and Spell damage dealt\nis decreased, while Close-Range,\nLong-Range, and Spell damage\ntaken is increased.
+2321	0	1	icon_SB_0819a		ミッション【Ｔｒａｎｓａｃｔｉｏｎ】にて\n特務遂行の能力を備えた者の証。\nプラズマを理解する際、恩恵を受ける。
+2322	0	1		RES_FIRE,0,-150;NRA_FIRE,3,-100	
+2323	0	1		RES_ICE,0,-150;NRA_ICE,3,-100	
+2324	0	1		RES_ELEC,0,-150;NRA_ELEC,3,-100	
+2325	0	1		RES_FORCE,0,-150;NRA_FORCE,3,-100	
+2326	0	1	icon_SB_0820a	HP_MAX,2,-95	終わる世界に絶望している状況。\n一時的に最大ＨＰがダウンする。
+2327	0	1	icon_SB_0820a	HP_MAX,2,-99;RATE_CLSR,2,-100;RATE_LNGR,2,-100;RATE_SPELL,2,-100	一時的に最大ＨＰがダウンし、\n与近接・射撃・魔法ダメージが\n低下する。
+2328	0	1	icon_SB_0820a	HP_MAX,2,-99;COOLDOWN_TIME,1,100	一時的に最大ＨＰがダウンし、\nスキルのクールタイムが増加する。
+2329	0	1	icon_SB_0820a	MP_MAX,2,-80	一時的に最大ＭＰがダウンし、\nスキルの詠唱時間が増加する。
+2330	0	1	icon_SB_0820a	HP_MAX,2,-99;MP_MAX,2,-80	一時的に最大ＨＰと最大ＭＰが\nダウンしている状態。
+2331	1	100	icon_SG_0507a		ＭＯエリアのロビー、ＭＯエリア内、\n邪教の館、各フィールドにて、\n支店を構えている山羊屋から、\n優遇されたサービスを受けることができる。
+2332	0	1			
+2333	0	1	icon_SG_0158a	STR,0,50;MAGIC,0,50;VIT,0,50;INT,0,50;SPEED,0,50;LUCK,0,50;MOVE1,1,50;MOVE2,1,50	Strength, Magic, Speed, Vitality, Intelligence,\nand Luck are all increased.
+2334	0	5	icon_SG_0158a	CRITICAL,0,500;HP_MAX,0,300;MP_MAX,0,150;HP_REGEN,0,50;MP_REGEN,0,50	ヴァルキリーから檄を飛ばされた。\n若駒は奮起状態だ！
+2335	0	5	icon_SG_0158a	CRITICAL,0,500;LB_CHANCE,0,20;BOOST_THRUST,0,100;COOLDOWN_TIME,0,-77	ヴァルキリーから檄を飛ばされた。\n若駒は突撃状態だ！
+2336	0	5	icon_SG_0158a	CRITICAL,0,500;HP_REGEN,0,50;MP_REGEN,0,25;RATE_CLSR,1,50;RATE_LNGR,1,50;RATE_SPELL,1,50	ヴァルキリーから檄を飛ばされた。\n若駒は高揚状態だ！
+2337	1	5	icon_SG_0158a	MOVE2,1,30	Movement speed is increased, except during combat.
+2338	0	1	icon_SF_0066a	MOVE1,1,20;MOVE2,1,20	『大絵馬』に奉納し、恩恵を受けた。\n移動速度がアップする。\nこの効果は戦闘中、\n一時的に解除される。
+2339	0	1	icon_SF_0066a		『大絵馬』に奉納し、恩恵を受けた。\nスキルの詠唱時間が減少する。
+2340	0	1	icon_SF_0066a		『大絵馬』に奉納し、恩恵を受けた。\nスキルのクールタイムが減少する。
+2341	0	1	icon_SF_0066a	HP_REGEN,0,15;MP_REGEN,0,5	『大絵馬』に奉納し、恩恵を受けた。\nＨＰ自然回復量とＭＰ自然回復量が\n増加する。
+2342	0	1	icon_SF_0066a	PDEF,0,20;MDEF,0,20	『大絵馬』に奉納し、恩恵を受けた。\n物理防御力、魔法防御力が上昇する。
+2343	0	1	icon_SF_0066a		『大絵馬』に奉納し、恩恵を受けた。\nすべての状態変化を与える\nスキルの付与確率が上昇する。
+2344	0	1	icon_SF_0066a		『大絵馬』に奉納し、恩恵を受けた。\n交渉スキルの成功率が上昇する。
+2345	0	1	icon_SF_0066a	CRITICAL,0,50	『大絵馬』に奉納し、恩恵を受けた。\nクリティカルが発生しやすくなり、\nテクニカルアタック発生率が４９％、\n威力が７％上昇する。
+2346	0	1	icon_SF_0066a	CRITICAL,0,50	『大絵馬』に奉納し、恩恵を受けた。\nクリティカルが発生しやすくなり、\nテクニカルアタック発生率が７％、\n威力が４９％上昇する。
+2347	0	1	icon_SF_0066a		『大絵馬』に奉納し、恩恵を受けた。\nスキルの詠唱時間が５０％減少する。
+2348	0	1	icon_SF_0066a		『大絵馬』に奉納し、恩恵を受けた。\nスキルのクールタイムが５０％減少する。
+2349	0	1	icon_SF_0066a		『大絵馬』に奉納し、恩恵を受けた。\nリミットブレイクが発生しやすくなり、\nテクニカルアタック発生率が２５％、\n威力が２５％上昇する。
+2350	0	1	icon_SF_0066a	MOVE2,1,25	『大絵馬』に奉納し、恩恵を受けた。\n移動速度がアップする。\nこの効果は戦闘中、\n一時的に解除される。
+2351	0	1	icon_SF_0066a		『大絵馬』に奉納し、恩恵を受けた。\nすべての状態変化を与える\nスキルの付与確率が５０％上昇する。
+2352	0	1	icon_SF_0066a		『大絵馬』に奉納し、恩恵を受けた。\n交渉スキルの成功率が５０％上昇する。
+2353	0	5	icon_SG_0158a	CLSR,0,150;LNGR,0,150;SPELL,0,150;PDEF,0,300;MDEF,0,300;CRIT_DEF,0,600	若駒のやる気は十分だ！\n一時的に若駒の攻撃力、防御力がアップしている状態。
+2354	0	1	icon_SG_0614a		One of the Doors in Dark Shinjuku Babel marked 01\nto 06 may be entered.
+2355	2	1		HP_MAX,1,30	
+2356	2	1			
+2357	2	1			
+2358	0	1			
+2359	0	1			
+2360	0	1			
+2361	2	10	icon_SB_0052a	RES_HEAL,0,10	Healing received is reduced.
+2362	2	10	icon_SB_0409a	RATE_CLSR_TAKEN,2,10;RATE_LNGR_TAKEN,2,10;RATE_SPELL_TAKEN,2,10	Close-Range, Long-Range, and Spell damage taken\nare all increased.
+2363	2	1	icon_SB_0019a		HP is continuously drained and its regeneration\nis stopped.
+2364	2	1	icon_SG_0136a		MP is continuously drained and its regeneration\nis stopped.
+2365	2	1			
+2366	2	1			
+2367	2	1			
+2368	2	1			
+2369	1	1	icon_SG_0158a		強力な荷重力弾を放つために、\nグラビトンにチャージを行う。\n付与された者は以下の効果を得る。\n\n・『荷重力弾』の、装填数＋２\n・『荷重力弾』の威力＋５０％
+2370	2	1		HP_MAX,1,50	
+2371	2	1		HP_MAX,1,150	
+2372	2	1		HP_MAX,1,300	
+2373	2	1		HP_MAX,1,600	
+2374	2	1		HP_MAX,1,1000	
+2375	2	1		RATE_CLSR,1,10;RATE_LNGR,1,10;RATE_SPELL,1,10	
+2376	2	1		RATE_CLSR,1,50;RATE_LNGR,1,50;RATE_SPELL,1,50	
+2377	2	1		RATE_CLSR,1,100;RATE_LNGR,1,100;RATE_SPELL,1,100	
+2378	2	1		RATE_CLSR,1,200;RATE_LNGR,1,200;RATE_SPELL,1,200	
+2379	2	1		RATE_CLSR,1,300;RATE_LNGR,1,300;RATE_SPELL,1,300	
+2380	0	1			
+2381	0	1		HP_REGEN,1,400;RATE_CLSR,0,50;STR,0,10	
+2382	0	1		MP_REGEN,1,400;RATE_LNGR,0,50;SPEED,0,10	
+2383	0	1		MP_REGEN,1,400;RATE_SPELL,0,50;MAGIC,0,10	
+2384	0	1	icon_SG_0105a	HP_REGEN,1,200;MP_REGEN,1,200	HP and MP regeneration are increased.
+2385	0	1			
+2386	0	1	icon_SG_0158a	RATE_CLSR,2,200;RATE_LNGR,2,200;RATE_SPELL,2,200	使用から５分間、\n近接、射撃、攻撃魔法ダメージ係数が\n２００％上昇する。
+2387	0	1			
+2388	0	1			
+2389	0	1		CRITICAL,0,-30	
+2390	0	1			
+2391	0	1	icon_SG_0189a	CRITICAL,0,300;LB_CHANCE,0,30;LB_DAMAGE,0,50	Empowered by Oni!\nCriticals, Technical Attacks, and Limit Breaks\nare more likely to occur and their power\nis increased.
+2392	0	1	icon_SG_0189a		Empowered by Cu Chulainn!\nDamage dealt by Fire, Ice, Electric, and\nForce-affinity skills are increased.
+2393	0	1	icon_SG_0189a		Empowered by Yoshitsune!\nIncreases the amount of consecutive skill uses\nby 1.
+2394	0	1	icon_SG_0189a		Empowered by Kresnik!\nBypass resistances to affinities other than\nFire, Ice, Electric, and Force.
+2395	0	1	icon_SG_0615a		The number of Mitamas will increase!
+2396	0	1	icon_SB_0821a		Cannot participate in DESTINY for now.
+2397	0	1	icon_SG_0616a	STR,0,25;MAGIC,0,25;VIT,0,25;INT,0,25;SPEED,0,25;LUCK,0,25	Powered up! Strength, Magic, Vitality,\nIntelligence, Speed, and Luck upped\nby 25!
+2398	0	1	icon_SG_0158a	RATE_CLSR,1,20	Close-Range damage dealt is increased.
+2399	0	1	icon_SG_0158a	RATE_SPELL,1,20	Spell damage dealt is increased.
+2400	0	1	icon_SG_0158a	RATE_LNGR,1,20	Long-Range damage dealt is increased.
+2401	0	1	icon_SG_0116a	HP_MAX,2,20	Maximum HP is increased.
+2402	0	1	icon_SG_0117a	MP_MAX,2,20	Maximum MP is increased.
+2403	0	1	icon_SG_0109a	HP_REGEN,0,50	HP regeneration is increased.
+2404	0	1	icon_SG_0110a	MP_REGEN,0,20	MP regeneration is increased.
+2405	0	1	icon_SG_0158a	CRITICAL,0,100	Critical Rate is increased.
+2406	0	1	icon_SG_0158a		Technical Attack Chance and Power are increased.
+2407	0	1		RES_SLASH,0,-150;NRA_SLASH,3,-100	Resistance to Slash-affinity damage is\nreduced.
+2408	0	1		RES_THRUST,0,-150;NRA_THRUST,3,-100	Resistance to Thrust-affinity damage is\nreduced.
+2409	0	1		RES_STRIKE,0,-150;NRA_STRIKE,3,-100	Resistance to Blunt-affinity damage is\nreduced.
+2410	0	1		RES_LNGR,0,-150;NRA_LNGR,3,-100	Resistance to Handgun-affinity damage is\nreduced.
+2411	0	1		RES_PIERCE,0,-150;NRA_PIERCE,3,-100	Resistance to Penetrate-affinity damage is\nreduced.
+2412	0	1		RES_SPREAD,0,-150;NRA_SPREAD,3,-100	Resistance to Spread-affinity damage is\nreduced.
+2413	2	100	icon_SG_0114a	RATE_XP,0,10	Through the magic of Jack O' Lantern, the amount\nof Experience Points earned is increased.
+2414	2	100	icon_SG_0114a	RATE_XP,0,10	Through the magic of Jack O' Lantern, the amount\nof Experience Points earned by Demon Partners\nis increased.
+2415	0	1	icon_SP_0003a		Menorahs of Creation earned will be doubled.
+2416	0	1		RES_SLASH,0,-25;RES_THRUST,0,-25;RES_STRIKE,0,-25;RES_LNGR,0,-25;RES_PIERCE,0,-25;RES_SPREAD,0,-25;RES_FIRE,0,-25;RES_ICE,0,-25;RES_ELEC,0,-25;RES_ALMIGHTY,0,-25;RES_FORCE,0,-25;RES_EXPEL,0,-25;RES_CURSE,0,-25;RES_MAGICFORCE,0,-25;RES_NERVE,0,-25;RES_MIND,0,-25;RES_SUICIDE,0,-25	
+2417	0	1		RES_SLASH,0,-50;RES_THRUST,0,-50;RES_STRIKE,0,-50;RES_LNGR,0,-50;RES_PIERCE,0,-50;RES_SPREAD,0,-50;RES_FIRE,0,-50;RES_ICE,0,-50;RES_ELEC,0,-50;RES_ALMIGHTY,0,-50;RES_FORCE,0,-50;RES_EXPEL,0,-50;RES_CURSE,0,-50;RES_MAGICFORCE,0,-50;RES_NERVE,0,-50;RES_MIND,0,-50;RES_SUICIDE,0,-50	
+2418	0	1		CLSR,2,100;LNGR,2,100	Close-Range and Fire-affinity damage dealt are\ndoubled.
+2419	0	1		SPELL,2,100	Spell damage dealt is doubled.
+2420	1	1	icon_SB_0017a		移動不能になり、継続ダメージ、近接がダウンする。
+2421	2	5	icon_SG_0186a	RATE_CLSR,1,6;RATE_LNGR,1,6;RATE_SPELL,1,6;CLSR,0,3;LNGR,0,3;SPELL,0,3;FINAL_CRIT_CHANCE,0,1	集約された力により\nダメージを増加させる。
+2422	0	1		CRIT_DEF,0,500;RATE_CLSR_TAKEN,2,-70;RATE_LNGR_TAKEN,2,-70	Physical Defense Up
+2423	0	1		CRIT_DEF,0,500;RATE_SPELL_TAKEN,2,-70;RATE_SUPPORT_TAKEN,2,-70	Magic Defense Up
+2424	0	1	icon_SB_0823a		The full power of Demon Partners is suppressed.
+2425	0	1		RES_SLASH,0,-75;RES_THRUST,0,-75;RES_STRIKE,0,-75;RES_LNGR,0,-75;RES_PIERCE,0,-75;RES_SPREAD,0,-75;RES_FIRE,0,-75;RES_ICE,0,-75;RES_ELEC,0,-75;RES_ALMIGHTY,0,-75;RES_FORCE,0,-75;RES_EXPEL,0,-75;RES_CURSE,0,-75;RES_MAGICFORCE,0,-75;RES_NERVE,0,-75;RES_MIND,0,-75;RES_SUICIDE,0,-75	
+2426	0	1		RES_SLASH,0,-100;RES_THRUST,0,-100;RES_STRIKE,0,-100;RES_LNGR,0,-100;RES_PIERCE,0,-100;RES_SPREAD,0,-100;RES_FIRE,0,-100;RES_ICE,0,-100;RES_ELEC,0,-100;RES_ALMIGHTY,0,-100;RES_FORCE,0,-100;RES_EXPEL,0,-100;RES_CURSE,0,-100;RES_MAGICFORCE,0,-100;RES_NERVE,0,-100;RES_MIND,0,-100;RES_SUICIDE,0,-100	
+2427	0	1		RES_SLASH,0,-125;RES_THRUST,0,-125;RES_STRIKE,0,-125;RES_LNGR,0,-125;RES_PIERCE,0,-125;RES_SPREAD,0,-125;RES_FIRE,0,-125;RES_ICE,0,-125;RES_ELEC,0,-125;RES_ALMIGHTY,0,-125;RES_FORCE,0,-125;RES_EXPEL,0,-125;RES_CURSE,0,-125;RES_MAGICFORCE,0,-125;RES_NERVE,0,-125;RES_MIND,0,-125;RES_SUICIDE,0,-125	
+2428	0	1		RES_SLASH,0,-150;RES_THRUST,0,-150;RES_STRIKE,0,-150;RES_LNGR,0,-150;RES_PIERCE,0,-150;RES_SPREAD,0,-150;RES_FIRE,0,-150;RES_ICE,0,-150;RES_ELEC,0,-150;RES_ALMIGHTY,0,-150;RES_FORCE,0,-150;RES_EXPEL,0,-150;RES_CURSE,0,-150;RES_MAGICFORCE,0,-150;RES_NERVE,0,-150;RES_MIND,0,-150;RES_SUICIDE,0,-150	
+2429	0	1		RES_SLASH,0,-200;RES_THRUST,0,-200;RES_STRIKE,0,-200;RES_LNGR,0,-200;RES_PIERCE,0,-200;RES_SPREAD,0,-200;RES_FIRE,0,-200;RES_ICE,0,-200;RES_ELEC,0,-200;RES_ALMIGHTY,0,-200;RES_FORCE,0,-200;RES_EXPEL,0,-200;RES_CURSE,0,-200;RES_MAGICFORCE,0,-200;RES_NERVE,0,-200;RES_MIND,0,-200;RES_SUICIDE,0,-200	
+2430	0	1			
+2431	0	1		RES_SLASH,0,-999;RES_THRUST,0,-999;RES_STRIKE,0,-999;RES_LNGR,0,-999;RES_PIERCE,0,-999;RES_SPREAD,0,-999;RES_FIRE,0,-999;RES_ICE,0,-999;RES_ELEC,0,-999;RES_FORCE,0,-999;RES_EXPEL,0,-999;RES_CURSE,0,-999;RES_MAGICFORCE,0,-999;RES_NERVE,0,-999;RES_MIND,0,-999	
+2432	0	1	icon_SG_0621a	FINAL_CRIT_CHANCE,0,100	１０秒間、攻撃が１回だけ\n必ずクリティカルになる。
+2433	0	1	icon_SG_0115a	RATE_EXPERTISE,1,150	Expertise Gain: +150%
+2434	0	1	icon_SG_0619a		Guaranteed to deal additional damage with Pursuit.
+2435	1	1		RATE_CLSR_TAKEN,0,-30;RATE_LNGR_TAKEN,0,-30;RATE_SPELL_TAKEN,0,-30;PDEF,0,-300;MDEF,0,-300;CRIT_DEF,0,-250	霊魂流出中
+2436	1	1			ＭＯ『ヨドバシアンダーグラウンド』に\n入場することができない。
+2437	0	1	icon_SF_0067a		For 30 minutes, Pursuit chance and power are\nincreased.
+2438	1	100	icon_SB_0003a	RATE_CLSR_TAKEN,0,20;RATE_LNGR_TAKEN,0,20;RATE_SPELL_TAKEN,0,20;RATE_SUPPORT_TAKEN,0,20;MDEF,0,-25;CRIT_DEF,0,-50	Unable to move or act; Critical Defense\nfalls while damage taken is increased.
+2439	2	10	icon_SB_0017a	PDEF,0,-30;MDEF,0,-10;CRITICAL,0,-50	移動不能になり、継続ダメージを受ける。\n物防、魔防、必殺発生がダウンする。
+2440	2	10	icon_SF_0068a	RATE_CLSR,0,-8;RATE_LNGR,0,-8;RATE_SPELL,0,-8;RATE_SUPPORT,0,-8;HP_MAX,0,-7;MP_MAX,0,-5	ひどい湿気でジメジメとしていてゲンナリ。\n体中から嫌な汗が噴き出し、\n不快な気分が盛り上がる…。
+2441	0	10		RATE_CLSR_TAKEN,0,-50;RATE_LNGR_TAKEN,0,-50;RATE_SPELL_TAKEN,0,-50;RATE_SUPPORT_TAKEN,0,-50;HP_MAX,0,200;MP_MAX,0,200	ひどい湿気なのに彼らはこんなにも輝ける。\nあまりの理不尽さに笑いがこみあげてくる。
+2442	0	5	icon_SF_0069a	NRA_PHYS,0,1	Physical attacks are nullified.
+2443	0	5	icon_SF_0070a	NRA_MAGIC,0,1	Magical attacks are nullified.
+2444	2	30	icon_SF_0071a	CLSR,0,1;LNGR,0,1;SPELL,0,1;SUPPORT,0,1	重ね掛けをする事で\nさらなる力を引きだし\n以下の能力が上昇する。\n・近接、射撃、魔法、補助＋１
+2445	2	30	icon_SF_0071a	CLSR,0,1;LNGR,0,1;SPELL,0,1;SUPPORT,0,1;FINAL_CRIT_CHANCE,0,1	重ね掛けをする事で\nさらなる力を引きだし\n以下の能力が上昇する。\n・近接、射撃、魔法、補助＋１\n・最終クリティカル率＋１％
+2446	2	30	icon_SF_0071a	CLSR,0,1;LNGR,0,1;SPELL,0,1;SUPPORT,0,1;FINAL_CRIT_CHANCE,0,1;LB_CHANCE,0,1;LB_DAMAGE,0,1	重ね掛けをする事で\nさらなる力を引きだし\n以下の能力が上昇する。\n・近接、射撃、魔法、補助＋１\n・最終クリティカル率＋１％\n・リミットブレイク発生＋１％\n・リミットブレイク威力＋１％
+2447	2	30	icon_SF_0071a	CLSR,0,1;LNGR,0,1;SPELL,0,1;SUPPORT,0,1;FINAL_CRIT_CHANCE,0,1;LB_CHANCE,0,1;LB_DAMAGE,0,1	・冠名「一騎当千」「意気軒昂」に対して\n与ダメージ＋２００％\n・以下の状態変化を無効にする。\n『風雲霧』　『水煙霧』\n重ね掛けをする事で\n以下の能力が上昇する。\n・近接、射撃、魔法、補助＋１\n・最終ＣＴ率＋１％\n・ＬＢ発生＋１％\n・ＬＢ威力＋１％
+2448	1	100	icon_SB_0019a	RES_STATUS,0,40;BOOST_ALMIGHTY,2,-30;BOOST_LNGR,2,-30;BOOST_PIERCE,2,-30;BOOST_SPREAD,2,-30	移動不能になり、継続ダメージを受けるとともに\nバッドステータスにかかりやすくなる。\n射撃、貫通、散弾相性スキルの威力が減少する。
+2449	1	100	icon_SB_0019a	COOLDOWN_TIME,0,300;RES_STATUS,0,40;BOOST_ALMIGHTY,2,-30;BOOST_SLASH,2,-30;BOOST_THRUST,2,-30;BOOST_STRIKE,2,-30	クールタイム、詠唱時間が増加するとともに\nバッドステータスにかかりやすくなる。\n斬撃、突撃、打撃相性スキルの威力が減少する。
+2450	1	100	icon_SG_0612a	NRA_SLASH,3,100;NRA_THRUST,3,100;NRA_STRIKE,3,100;NRA_LNGR,3,100;NRA_PIERCE,3,100;NRA_SPREAD,3,100;NRA_FIRE,3,100;NRA_ICE,3,100;NRA_ELEC,3,100;NRA_FORCE,3,100;NRA_ALMIGHTY,3,100;NRA_EXPEL,3,100;NRA_CURSE,3,100;NRA_MAGICFORCE,3,100;NRA_NERVE,3,100;NRA_MIND,3,100;NRA_SUICIDE,3,100	Debug Status
+2451	1	100	icon_SG_0197a		
+2452	0	1	icon_SF_0072a	INT,0,100;MOVE2,1,-10;MOVE1,1,-10;MP_REGEN,1,-100	Intelligence is greatly increased. However, MP\nis continually drained and its regeneration is\nstopped.
+2453	0	1	icon_SF_0073a		『菩提樹の実』により、コクマの塔で\n紫色の宝箱から入手できる\n『天上の花輪』の量が２倍になる。\n\n※『コクマの塔』で紫色の宝箱から『天上の花輪』を\n　入手すると効果は解除される。\n※黒い箱から入手できる『天上の花輪』には、\n　この効果は影響しない。
+2454	0	1	icon_SF_0074a		
+2455	0	1		NRA_SLASH,3,100;NRA_THRUST,3,100;NRA_STRIKE,3,100;NRA_LNGR,3,100;NRA_PIERCE,3,100;NRA_SPREAD,3,100;NRA_FIRE,3,100;NRA_ICE,3,100;NRA_ELEC,3,100;NRA_ALMIGHTY,3,100;NRA_FORCE,3,100;NRA_EXPEL,3,100;NRA_CURSE,3,100;NRA_SUPPORT,3,100;NRA_MAGICFORCE,3,100;NRA_NERVE,3,100;NRA_MIND,3,100;NRA_SUICIDE,3,100;NRA_WORD,3,100;NRA_SPECIAL,3,100	Apparently invincible, nullifying everything.
+2456	0	1	icon_SG_0189a		The "Climax" status inflicted by Mara is\nnullified.
+2457	0	1	icon_SG_0189a		Fire, Ice, Electric, Force, and Almighty-affinity\ndamage dealt are all increased.
+2458	0	1	icon_SG_0189a		Mara's special invincibility is removed.\nThis effect continues even if Ishtar dies.
+2459	0	1	icon_SG_0189a	FINAL_CRIT_CHANCE,0,30	Final Critical Correction is increased.
+2460	0	1	icon_SG_0189a	STR,0,150;MAGIC,0,150;VIT,0,150;INT,0,150;SPEED,0,150;LUCK,0,150	Strength, Magic, Intelligence, Vitality, Speed,\nand Luck are all increased.
+2461	0	1			
+2462	1	5	icon_SG_0113a		Test
+2463	0	1			The Magical Golden Apples awarded for completing\nthe current dungeon have been acquired.
+2464	0	1			
+2465	0	1	icon_SG_0627a		鞍馬山で、１０戦中９戦が免除された\n稽古を受けることができ、その際に\n入手できる『白い紐』の数が通常の２倍になる。\n\n※『鞍馬山』で紫色の宝箱から報酬を得ると\n　効果は解除される。\n　免除されない稽古の場合はこの限りではない。
+2466	0	1	icon_SG_0628a	RES_STATUS,0,-20;LUCK,0,30	状態変化抵抗と運が上昇する。
+2467	0	100	icon_SG_0158a		The amount of Digitalize Points earned is\nincreased by 50%.
+2468	0	1	icon_SB_0019a	HP_REGEN,1,-100	HP is gradually decreased and its regeneration\nis stopped; Close-Range damage dealt is lowered.
+2469	0	1	icon_SF_0080a	RATE_CLSR_TAKEN,1,30;RATE_LNGR_TAKEN,1,30;RATE_SPELL_TAKEN,1,30;NRA_WORD,5,100	Judgment awaits for all beings, living or dead.\nDamage taken is increased.
+2470	0	20	icon_SG_0158a		Given encouragement by Ares!\nClose-Range, Long-Range, and Spell\ndamage dealt is increased by 10%.
+2471	0	20	icon_SG_0158a	MOVE2,1,20	Given encouragement by Ares!\nClose-Range, Long-Range, and Spell\ndamage dealt is increased by 10%.\nMovement speed is increased by 20%.
+2472	0	20	icon_SG_0158a		Given power by Ares!\nThe amount of Soul Points and Bethel earned are\nincreased by 10%. The amount of Digitalize Points\nearned are increased by 5%.
+2473	0	20			
+2474	0	1	icon_SG_0154a	STR,0,30;MAGIC,0,30;VIT,0,30;INT,0,30;SPEED,0,30;LUCK,0,30	胸が高鳴っている。\n生命の力強さを感じるようだ。\n\nプレイヤーの\n全ての能力値が５分間\n以下のように上昇する。\n\n・力・魔力・体力・知力・速さ・運＋３０
+2475	0	20			
+2476	0	20	icon_SB_0416a		Some of the power of both the Demon Partner\nand their summoner have been sealed.
+2477	0	20	icon_SB_0416a		Some of the power of both the Demon Partner\nand their summoner have been sealed.
+2478	0	20	icon_SB_0416a		Some of the power of both the Demon Partner\nand their summoner have been sealed.
+2479	2	20	icon_SG_0158a	STR,0,1;MAGIC,0,1;VIT,0,1;INT,0,1;SPEED,0,1;LUCK,0,1	Strength, Magic, Vitality, Intelligence, Speed,\nand Luck are all increased.
+2480	1	100			
+2481	0	1	icon_SG_0189a		For debugging status.\nStatus Infliction Chance: +100%
+2482	0	20			
+2483	0	1		NRA_FIRE,3,100	Fire-affinity damage taken is nullified.
+2484	0	1		NRA_ICE,3,100	Ice-affinity damage taken is nullified.
+2485	0	1		NRA_ELEC,3,100	Electric-affinity damage taken is nullified.
+2486	0	1		NRA_FORCE,3,100	Force-affinity damage taken is nullified.
+2487	0	1		NRA_SLASH,3,100;NRA_THRUST,3,100;NRA_STRIKE,3,100	Slash, Thrust, and Blunt-affinity skills\nreceived are nullified.
+2488	0	1		NRA_LNGR,3,100;NRA_PIERCE,3,100;NRA_SPREAD,3,100	Handgun, Penetrate, and Spread-affinity skills\nreceived are nullified.
+2489	0	1		NRA_EXPEL,3,100;NRA_CURSE,3,100	Expel and Death-affinity skills received are\nnullified.
+2490	0	1		NRA_MAGICFORCE,3,100;NRA_MIND,3,100;NRA_NERVE,3,100	Mystic, Nerve, and Mind-affinity skills\nreceived are nullified.
+2491	0	1		NRA_ALMIGHTY,3,100;NRA_SUPPORT,3,100;NRA_SUICIDE,3,100;NRA_WORD,3,100;NRA_SPECIAL,3,100	Almighty, Support, Suicide, Special, and\nWords of Power-affinity skills received\nare nullified.
+2492	0	1	icon_SB_0407a	HP_MAX,1,-90	Maximum HP is greatly reduced.
+2493	0	1	icon_SG_0639a		状態変化『神霊の罰』を打ち消すことができる。\nまた、カテドラル内『顕現の間』に出現する黒き箱から\n『ザイオタイト結晶』が入手できるようになる。\n\n※『顕現の間』で黒き箱から『ザイオタイト結晶』を\n　入手すると効果は解除される。
+2494	1	100	icon_SB_0830a	BOOST_ALMIGHTY,0,-50;MOVE1,1,-20;MOVE2,1,-20	In a frightened and dazzled state.\nAlmighty-affinity damage dealt\nand movement speed are reduced.
+2495	1	100	icon_SG_0631a		The spells Megidoraon, Mahamaon, and Mamudoon\ndeal 100% increased damage when cast.
+2496	1	100	icon_SG_0632a		The spells Maragidyne, Mabufudyne, Maziodyne,\nand Mazandyne will not inflict knockback\nwhen cast.
+2497	1	100	icon_SG_0633a		The HP and MP costs of all skills are reduced\nby 100%.
+2498	1	100	icon_SG_0634a	FINAL_CRIT_CHANCE,0,100	The next skill used has its incantation time\nreduced by 100% and is guaranteed to critical.\n\nHowever, this is ineffective on skills where\nthe incantation time reduction does not apply.
+2499	1	100	icon_SG_0635a		The spells Maragidyne, Mabufudyne, Maziodyne,\nand Mazandyne have their cooldown periods\nreduced by 95% when cast.
+2500	1	100	icon_SG_0635a		The spells Maragidyne, Mabufudyne, Maziodyne,\nand Mazandyne have an additional 3\nconsecutive uses when cast.
+2501	1	100	icon_SG_0636a	NRA_FIRE,5,100;NRA_ICE,5,100;NRA_ELEC,5,100;NRA_FORCE,5,100	Fire, Ice, Electric, and Force-affinity skills\nreceived are absorbed.
+2502	1	100	icon_SG_0637a		The Limit Break damage cap is increased by 10,000.
+2503	1	100	icon_SG_0638a		Lightning Arrow deals 999% more damage when cast.
+2504	0	1		NRA_SLASH,0,1;NRA_THRUST,0,1;NRA_STRIKE,0,1;NRA_LNGR,0,1;NRA_PIERCE,0,1;NRA_SPREAD,0,1	Satan Battle - Abaddon's Buff Effect 1
+2505	0	1		NRA_SLASH,0,1;NRA_THRUST,0,1;NRA_STRIKE,0,1;NRA_LNGR,0,1;NRA_PIERCE,0,1;NRA_SPREAD,0,1	Satan Battle - Abaddon's Buff Effect 2
+2506	0	1		NRA_SLASH,0,1;NRA_THRUST,0,1;NRA_STRIKE,0,1;NRA_LNGR,0,1;NRA_PIERCE,0,1;NRA_SPREAD,0,1	Satan Battle - Abaddon's Buff Effect 3
+2507	0	1			Satan Battle - Abaddon's Buff Effect 4
+2508	0	1		NRA_SLASH,0,1;NRA_THRUST,0,1;NRA_STRIKE,0,1;NRA_LNGR,0,1;NRA_PIERCE,0,1;NRA_SPREAD,0,1	Satan Battle - Abaddon's Buff Effect 5
+2509	0	1			Satan Battle - Abaddon's Buff Effect 6
+2510	0	1			Satan Battle - Abaddon's Buff Effect 7
+2511	1	100	icon_SG_0136a	RATE_CLSR_TAKEN,1,30;RATE_LNGR_TAKEN,1,30;RATE_SPELL_TAKEN,1,30	聖なる炎により追加ダメージと\n被近接・射撃・攻撃魔法の\nダメージ量が増加する。
+2512	1	100	icon_SB_0415a	HP_REGEN,1,-100;MOVE1,0,-150;MOVE2,0,-150;COOLDOWN_TIME,1,100	現世に存在する\nありとあらゆる事物や現象が、\n体の自由を奪う。
+2513	1	10	icon_SB_0828a	RATE_CLSR,1,-20;RATE_LNGR,1,-20;RATE_SPELL,1,-20;RATE_CLSR_TAKEN,1,20;RATE_LNGR_TAKEN,1,20;RATE_SPELL_TAKEN,1,20	強烈な呪いをかけられた状態。\n与近接・射撃・攻撃魔法の\nダメージ量が減少し、\n敵悪魔から受ける\n近接・射撃・魔法攻撃の\nダメージが増加する。
+2514	1	100	icon_SB_0018a	NRA_ALMIGHTY,3,100	正の力を寄せ付けない、強い負の力が体の自由を奪う。
+2515	0	20	icon_SG_0116a	HP_MAX,2,30;RATE_CLSR,1,30;RATE_LNGR,1,30;RATE_SPELL,1,30	体内のザイオタイトが活性化し、\n最大ＨＰが上昇し、\n近接・射撃・魔法攻撃による\nダメージが増える。
+2516	1	100	icon_SB_0051a	RES_FIRE,0,-25;CRIT_DEF,0,-75	The wounds left by the fires of judgment have\nnot yet healed.\n\n* Unable to move or act while HP decreases from\nFire damage. Fire-affinity damage taken is\nincreased, and Critical Defense is\nreduced.
+2517	1	100	icon_SB_0054a	RES_ICE,0,-25;CRIT_DEF,0,-75	The wounds left by the ice of judgment have\nnot yet healed.\n\n* Unable to move or act while HP decreases from\nIce damage. Ice-affinity damage taken is\nincreased, and Critical Defense is\nreduced.
+2518	1	100	icon_SB_0053a	RES_ELEC,0,-25;CRIT_DEF,0,-75	The wounds left by the lightning of judgment have\nnot yet healed.\n\n* Unable to move or act while HP decreases from\nElectric damage. Electric-affinity damage taken\nis increased, and Critical Defense is\nreduced.
+2519	1	100	icon_SB_0052a	RES_FORCE,0,-25;CRIT_DEF,0,-75	The wounds left by the winds of judgment have\nnot yet healed.\n\n* Unable to move or act while HP decreases from\nForce damage. Force-affinity damage taken is\nincreased, and Critical Defense is\nreduced.
+2520	1	100	icon_SB_0055a	RES_ALMIGHTY,0,-25;CRIT_DEF,0,-75	The wounds left by the void of judgment have\nnot yet healed.\n\n* Unable to move or act while HP decreases from\nAlmighty damage. Almighty-affinity damage taken\nis increased, and Critical Defense is\nreduced.
+2521	0	1	icon_SF_0080a	HP_MAX,1,-99	Sentenced to death. Maximum HP is greatly reduced.
+2522	0	20	icon_SB_0052a	RATE_CLSR_TAKEN,1,100;RATE_LNGR_TAKEN,1,100;RATE_SPELL_TAKEN,1,100	Close-Range, Long-Range and Spell damage\ntaken is increased.
+2523	0	1	icon_SG_0158a	RATE_CLSR,1,50;RATE_LNGR,1,50;RATE_SPELL,1,50	Enemy only. Increases damage dealt.
+2524	0	1	icon_SG_0158a	RATE_CLSR_TAKEN,1,-50;RATE_LNGR_TAKEN,1,-50;RATE_SPELL_TAKEN,1,-50;RATE_SUPPORT_TAKEN,1,-50	Enemy only. Decreases damage taken.
+2525	0	1	icon_SG_0158a		Enemy only. Increases Technical Attack Chance and\nPower.
+2526	0	1	icon_SG_0158a	FINAL_CRIT_CHANCE,0,100	Enemy only. Always inflict Criticals.
+2527	0	1	icon_SG_0111a		Enemy only. Disable negative status effects.
+2528	0	1	icon_SG_0158a	RATE_CLSR_TAKEN,1,-75;RATE_LNGR_TAKEN,1,-75	Enemy only. Decreases physical damage taken.
+2529	0	1	icon_SG_0158a	RATE_SPELL_TAKEN,1,-75;RATE_SUPPORT_TAKEN,1,-75	Enemy only. Decreases magical damage taken.
+2530	1	100	icon_SG_0136a	PDEF,1,-75	Physical Defense is reduced.
+2531	1	100	icon_SG_0136a	MDEF,1,-75	Magical Defense is reduced.
+2532	1	100	icon_SG_0136a	CRIT_DEF,0,-999	Critical Defense is reduced.
+2533	0	1			
+2534	0	1	icon_SB_0409a		Become a sacrifice to save the souls of others.
+2535	0	1	icon_SB_0412a		Knockback from receiving attacks is temporarily\nnullified.
+2536	0	1			
+2537	0	1			
+2538	0	1			
+2539	0	1	icon_SG_0158a		３０分間、黄金の光から入手できる\n『古書の切れ端』の数が通常の１．５倍になる。
+2540	0	1	icon_SG_0158a	RATE_CLSR,1,15;RATE_LNGR,1,15;RATE_SPELL,1,15	・与近接、射撃、攻撃魔法ダメージ＋１５％　　\n・アタックの威力＋１５％\n・ラッシュの威力＋１５％\n・スピンの威力＋１５％\n・ショットの威力＋１５％\n　※破壊魔法を含む\n・ラピッドの威力＋１５％
+2541	0	1	icon_SG_0158a	CRITICAL,0,100;LB_CHANCE,0,15;LB_DAMAGE,0,30;RATE_CLSR_TAKEN,1,-10;RATE_LNGR_TAKEN,1,-10;RATE_SPELL_TAKEN,1,-10	・被近接、射撃、攻撃魔法ダメージ－１０％　　\n・必殺発生＋１００\n・リミットブレイク発生＋１５％\n・リミットブレイク威力＋３０％
+2542	0	1	icon_SG_0158a	BOOST_FIRE,0,50;BOOST_ICE,0,50;BOOST_ELEC,0,50;BOOST_FORCE,0,50;RATE_CLSR,1,15;RATE_LNGR,1,15;RATE_SPELL,1,15	・与近接、射撃、攻撃魔法ダメージ＋１５％\n・火炎、氷結、電撃、衝撃相性スキルの威力＋５０％\n・火炎、氷結、電撃、衝撃相性スキルの装填数＋１
+2543	0	1	icon_SG_0158a	CLSR,0,20;LNGR,0,20;SPELL,0,20	Close-Range/Long-Range/Spell: +20\n\nAgainst Susano-o,\nClose-Range/Long-Range/Spell Damage Dealt: +50%\n\nAgainst Amaterasu, \nClose-Range/Long-Range/Spell Damage Dealt: +100%
+2544	0	1	icon_SG_0158a	CLSR,0,20;LNGR,0,20;SPELL,0,20	Close-Range, Long-Range, and Spell are increased\nby 20. Bethel earned is increased by 50%.\nFinally, Almighty-affinity spells\nreceived are nullified.
+2545	0	1	icon_SG_0645a		Underground Suns earned will be doubled.
+2546	1	100	icon_SB_0836a	HP_REGEN,1,0;BOOST_HEAL,0,-80	HP is gradually decreased and its regeneration\nis stopped; Healing received is also\nreduced by 80%.
+2547	1	100	icon_SB_0836a	HP_REGEN,1,0;BOOST_FIRE,0,-50;BOOST_ICE,0,-50;BOOST_ELEC,0,-50;BOOST_FORCE,0,-50	HP is gradually decreased and its regeneration\nis stopped; the damage dealt by Fire, Ice,\nElectric, and Force-affinity skills is\nreduced by 50%.
+2548	0	1	icon_SB_0416a	CLSR,2,-75;LNGR,2,-75;SPELL,2,-75;SUPPORT,2,-75;PDEF,2,-75;MDEF,2,-75	オオヤマツミによる誓約で、\n本来の力が出せない。\n\n・近接攻撃力、射撃攻撃力、魔法効果量、補助効果量、\n　物理防御力、魔法防御力－７５％
+2549	1	1	icon_SG_0158a		
+2550	1	1	icon_SG_0158a	RATE_CLSR_TAKEN,1,-100;RATE_LNGR_TAKEN,1,-100;RATE_SPELL_TAKEN,1,-100;RATE_SUPPORT_TAKEN,1,-100	
+2551	1	1	icon_SG_0158a		
+2552	1	1	icon_SB_0837a		Status for the Shin Megami Tensei IMAGINE Event\n"Manifestation of Masakado."
+2553	1	1	icon_SB_0017a		Unable to act.
+2554	1	100	icon_SB_0838a		Skills and spells cannot be used.
+2555	1	100	icon_SB_0824a	FINAL_CRIT_CHANCE,0,10;HP_MAX,2,-80;HP_REGEN,1,0	Final Critical Correction increases\nslightly, but HP is continually \ndrained as HP and MP regeneration\nis stopped. Finally, maximum HP\nis greatly reduced.
+2556	0	1	icon_SB_0412a		Knockback from receiving attacks is nullified.
+2557	0	1	icon_ST_2557		『時空の割れ目』よりザイオタイトを受領した印。\nこの印がある間は再度『時空の割れ目』より、\nザイオタイトを受け取ることができない。
+2558	0	1	icon_ST_2558		A technique to release\nFire affinity within the\n"Chamber of Manifestation."\n\n※The effect will be canceled\n　if affinity is released\n within the\n "Chamber of Manifestation."
+2559	0	1	icon_ST_2559		A technique to release\nIce affinity within the\n"Chamber of Manifestation."\n\n※The effect will be canceled\n　if affinity is released\n within the\n "Chamber of Manifestation."
+2560	0	1	icon_ST_2560		A technique to release\nElectric affinity within the\n"Chamber of Manifestation."\n\n※The effect will be canceled\n　if affinity is released\n within the\n "Chamber of Manifestation."
+2561	0	1	icon_ST_2561		A technique to release\nForce affinity within the\n"Chamber of Manifestation."\n\n※The effect will be canceled\n　if affinity is released\n within the\n "Chamber of Manifestation."
+2562	0	1	icon_ST_2562		A technique to release\nSlash, Thrust, and Blunt\naffinities within the\n"Chamber of Manifestation."\n\n※The effect will be canceled\n　if affinity is released\n within the\n "Chamber of Manifestation."
+2563	0	1	icon_ST_2563		A technique to release\nHandgun, Penetrate, and Spread\naffinities within the\n"Chamber of Manifestation."\n\n※The effect will be canceled\n　if affinity is released\n within the\n "Chamber of Manifestation."
+2564	0	1	icon_ST_2564		A technique to release\nExpel and Death\naffinities within the\n"Chamber of Manifestation."\n\n※The effect will be canceled\n　if affinity is released\n within the\n "Chamber of Manifestation."
+2565	0	1	icon_ST_2565		A technique to release\nMystic, Nerve, and Mind\naffinities within the\n"Chamber of Manifestation."\n\n※The effect will be canceled\n　if affinity is released\n within the\n "Chamber of Manifestation."
+2566	0	1			
+2567	0	1			
+2568	0	1	icon_SG_0158a	FINAL_CRIT_CHANCE,0,100	Lasts 30 seconds. The next attack is guaranteed\nto be a Critical.
+2569	0	1	icon_SG_0158a	LB_CHANCE,0,100	Lasts 30 seconds. The next attack is guaranteed\nto be a Limit Break.
+2570	0	1	icon_SG_0158a		Lasts 30 seconds. The next attack's Limit Break\nCap is raised by 5000.
+2571	1	5	icon_SG_0158a	MOVE2,1,30	Movement speed is increased, except during combat.
+2572	0	1			
+2573	0	1			
+2574	0	1			
+2575	0	1	icon_SB_0001a		Slime's escape prevented!\n\nA reward can be obtained from DB\nAnn in Virtual Beach / Tropical\nfor the next 10 minutes. Go\nget it!
+2901	0	100	icon_SF_0060a		Temporary use of the skill Corona Cannon\nis enabled.
+2902	0	100	icon_SF_0060a		Temporary use of the skill Mahamaon is enabled.
+2903	0	1	icon_SG_0625a		The Abyss Tower Elevator in Dark Shinjuku Babel\nmay be entered.
+2904	0	1	icon_SF_0079a		Cannot move due to being ensnared by quicksand.
+2905	0	1	icon_SB_0826a		For 2 hours, immune to Astaroth's Feather while\nthe HP/MP costs to use skills are reduced.
+2906	0	1	icon_SF_0080a	RATE_CLSR_TAKEN,1,30;RATE_LNGR_TAKEN,1,30;RATE_SPELL_TAKEN,1,30;NRA_WORD,5,100	Judgment awaits for all beings, living or dead.\nDamage taken is increased.
+2907	0	1	icon_SF_0081a		Allowed entry into DB Senko's COMP, where a\ncertain demon will surely appear.\n\n* This effect is canceled when taking a\nreward from the purple treasure box at\nthe dungeon's end.\n** A Hacked Chip-Kappa is not used upon\ndungeon entry when this effect\nis active.
+2908	0	1	icon_SB_0828a	HP_REGEN,1,0;MP_REGEN,1,0	HP and MP are continuously drained and their \nregeneration is stopped.
+2909	0	1	icon_SG_0626a		１０秒間、発動するスキルの詠唱時間を、\n１回だけ１００％短縮する。\n\n但し、詠唱時間増減の効果を受けないスキルには\n効果が無い。
+2910	0	1	icon_SG_0158a	RES_SLASH,0,100;RES_THRUST,0,100;RES_STRIKE,0,100;RES_LNGR,0,100;RES_PIERCE,0,100;RES_FIRE,0,100;RES_ICE,0,100;RES_ELEC,0,100;RES_ALMIGHTY,0,100;RES_FORCE,0,100;RES_EXPEL,0,100;RES_CURSE,0,100;RES_SUPPORT,0,100;RES_MAGICFORCE,0,100;RES_NERVE,0,100;RES_SUICIDE,0,100;RES_WORD,0,100;RES_SPECIAL,0,100;RES_SPREAD,0,100;RES_MIND,0,100	Resistance to all affinities is increased.
+2911	1	100	icon_SG_0103a	NRA_SLASH,3,100;NRA_THRUST,3,100;NRA_STRIKE,3,100;NRA_LNGR,3,100;NRA_PIERCE,3,100;NRA_SPREAD,3,100;NRA_FIRE,3,100;NRA_ICE,3,100;NRA_ELEC,3,100;NRA_FORCE,3,100;NRA_ALMIGHTY,3,100;NRA_EXPEL,3,100;NRA_CURSE,3,100;NRA_SUPPORT,3,100;NRA_MAGICFORCE,3,100;NRA_MIND,3,100;NRA_NERVE,3,100;NRA_SUICIDE,3,100;NRA_WORD,3,100;NRA_SPECIAL,3,100	Apparently invincible, nullifying everything.\nHowever, this is only temporary.
+2912	1	100	icon_SB_0415a	MOVE1,1,-20;MOVE2,1,-20	Movement speed is reduced.
+2981	0	10	icon_SB_0416a	RATE_CLSR_TAKEN,1,50;RATE_LNGR_TAKEN,1,50;RATE_SPELL_TAKEN,1,50;RATE_SUPPORT_TAKEN,1,50	For both the summoner and their Demon Partner,\nClose-Range, Long-Range, Spell, and Support\ndamage taken is increased by 50%.
+2982	0	1	icon_SB_0416a	COOLDOWN_TIME,0,200	For both the summoner and their Demon Partner,\nCooldown and Incantation Time for all skills are\nincreased by 200%.
+2983	0	1	icon_SB_0416a	RATE_CLSR,1,-200;RATE_LNGR,1,-200	For both the summoner and their Demon Partner,\nClose-Range and Long-Range damage dealt\nis reduced by 50%.
+2984	0	1	icon_SB_0416a	RATE_SPELL,1,-200;RATE_SUPPORT,1,-200	For both the summoner and their Demon Partner,\nSpell is reduced by 200%, and Support damage dealt by 50%
+2985	0	1	icon_SB_0416a		For both the summoner and their Demon Partner,\nSpecial Moves are disabled.
+2986	0	1	icon_SB_0416a		For both the summoner and their Demon Partner,\nSpells are disabled.
+2987	0	1		CLSR,2,100;LNGR,2,100;SPELL,2,100;SUPPORT,2,100;RATE_CLSR_TAKEN,1,-90;RATE_LNGR_TAKEN,1,-90;RATE_SPELL_TAKEN,1,-90;RATE_SUPPORT_TAKEN,1,-50;RATE_CLSR,1,100;RATE_LNGR,1,100;RATE_SPELL,1,100;RATE_SUPPORT,1,100	
+2988	0	1			
+2989	0	1			
+3001	1	100	icon_SC_0000a		Disguised as a demon.\nTalk, Threaten, and Taunt success rates are\nincreased by 10%.
+3002	1	100	icon_SC_0000a		Disguised as a demon.\nDamage taken from demons of the Magica\nfamily is reduced by 10%.
+3003	1	100	icon_SC_0000a		Disguised as a demon.\nDamage taken from demons of the Demoniac\nfamily is reduced by 10%.
+3004	1	100	icon_SC_0000a	RATE_XP,0,100	Disguised as a demon.\nThe amount of Experience Points earned is\nincreased by 100%.
+3005	1	100	icon_SC_0000a	RATE_EXPERTISE,0,100	Disguised as a demon.\nThe amount of Expertise Points earned is\nincreased by 100%.
+3006	1	100	icon_SC_0000a	RES_SUICIDE,0,50	Disguised as a demon.\nSuicide Resistance is increased by 50%.
+3007	1	100	icon_SC_0000a	RES_CURSE,0,50;RES_EXPEL,0,-50	Disguised as a demon.\nDeath Resistance is increased by 50%.\nExpel Resistance is reduced by 50%.
+3008	1	100	icon_SC_0000a		Disguised as a demon.\n50% increased chance of knockback on damage dealt.
+3009	1	100	icon_SC_0000a	LUCK,0,3	Disguised as a demon.\nLuck is increased by 3.
+3010	1	100	icon_SC_0000a	RES_ELEC,0,50;RES_FORCE,0,-50	Disguised as a demon.\nElectric Resistance is increased by 50%.\nForce Resistance is reduced by 50%.
+3011	1	100	icon_SC_0000a	BOOST_LNGR,0,20	Disguised as a demon.\nLong-Range damage dealt is increased by 20%.
+3012	1	100	icon_SC_0000a		Disguised as a demon.\nThere is a 10% chance of inflicting Muddle when\ndealing damage.
+3013	1	100	icon_SC_0000a	RES_ICE,0,50;RES_FIRE,0,-50	Disguised as a demon.\nIce Resistance is increased by 50%.\nFire Resistance is reduced by 50%.
+3014	1	100	icon_SC_0000a	RES_FIRE,0,50;RES_ICE,0,-50	Disguised as a demon.\nFire Resistance is increased by 50%.\nIce Resistance is reduced by 50%.
+3015	1	100	icon_SC_0000a		Disguised as a demon.\nThere is a (Level x 0.2)% chance that\nSlash-affinity damage taken will be\nnullified.
+3016	1	100	icon_SC_0000a		Disguised as a demon.\nWhen using skills of the Attack Action Type,\nthe damage dealt is increased by 20%.
+3017	1	100	icon_SC_0000a		Disguised as a demon.\nThe Sleep status is nullified.
+3018	1	100	icon_SC_0000a		Disguised as a demon.\nThere is a (Level x 0.2)% chance that\nFire-affinity damage taken will be\nnullified.
+3019	1	100	icon_SC_0000a		Disguised as a demon.\nDamage taken from demons of the Dragon\nfamily is reduced by 10%.
+3020	1	100	icon_SC_0000a	MAGIC,0,10	Disguised as a demon.\nLuck is increased by 10.
+3021	1	100	icon_SC_0000a	RATE_SPELL,1,20	Disguised as a demon.\nSpell is increased by 20%.
+3022	1	100	icon_SC_0000a		Disguised as a demon.
+3023	1	100	icon_SC_0000a		Disguised as a demon.
+3024	1	100	icon_SC_0000a		Disguised as a demon.
+3025	1	100	icon_SC_0000a		Disguised as a demon.
+3026	1	100	icon_SC_0000a		Disguised as a demon.
+3027	1	100	icon_SC_0000a		Disguised as a demon.
+3028	1	100	icon_SC_0000a		Disguised as a demon.
+3029	1	100	icon_SC_0000a		Disguised as a demon.
+3030	1	100	icon_SC_0000a		Disguised as a demon.
+3031	1	100	icon_SC_0000a		Disguised as a demon.
+3032	1	100	icon_SC_0000a		Disguised as a demon.
+3033	1	100	icon_SC_0000a		Disguised as a demon.
+3034	1	100	icon_SC_0000a		Disguised as a demon.
+3035	1	100	icon_SC_0000a		Disguised as a demon.
+3036	1	100	icon_SC_0000a		Disguised as a demon.
+3037	1	100	icon_SC_0000a		Disguised as a demon.
+3038	1	100	icon_SC_0000a		Disguised as a demon.
+3039	1	100	icon_SC_0000a		Disguised as a demon.
+3040	1	100	icon_SC_0000a		Disguised as a demon.
+3041	1	100	icon_SC_0000a		Disguised as a demon.
+3042	1	100	icon_SC_0000a		Disguised as a demon.
+3043	1	100	icon_SC_0000a		Disguised as a demon.
+3044	1	100	icon_SC_0000a	PDEF,0,20;RATE_CLSR,1,5;RATE_LNGR,1,5	Physical Defense is increased. Close-Range and\nLong-Range damage dealt is increased by 5%.
+3045	1	100	icon_SC_0000a		Disguised as a demon.
+3046	1	100	icon_SC_0000a	MDEF,0,20;RATE_SPELL,1,5;BOOST_HEAL,0,5	Magical Defense is increased. Spell damage dealt\nand Healing Received are increased by 5%.
+3047	1	100	icon_SC_0000a		Disguised as a demon.
+3048	1	100	icon_SC_0000a		Disguised as a demon.
+3049	1	100	icon_SF_0062a		LB Chance: +20%\nCritical Rate: +100\nClose-Range/Long-Range/Spell: +20\nBlast of Envy's Damage Dealt: +100%\nBlast of Envy's Cooldown: -50%
+3050	1	100	icon_SC_0000a		Disguised as a demon.
+3051	1	100	icon_SC_0000a		Disguised as a demon.
+3052	1	100	icon_SC_0000a		Disguised as a demon.
+3053	1	100	icon_SC_0000a		Disguised as a demon.
+3054	1	100	icon_SC_0000a		Disguised as a demon.
+3055	1	100	icon_SC_0000a		Disguised as a demon.
+3056	1	100	icon_SC_0000a		Disguised as a demon.
+3057	1	100	icon_SC_0000a		Disguised as a demon.
+3058	1	100	icon_SC_0000a		Disguised as a demon.
+3059	1	100	icon_SC_0000a		Disguised as a demon.
+3060	1	100	icon_SC_0000a		Disguised as a demon.
+3061	1	100	icon_SC_0000a		Disguised as a demon.
+3062	1	100	icon_SC_0000a		Disguised as a demon.
+3063	1	100	icon_SC_0000a		Disguised as a demon.
+3064	1	100	icon_SC_0000a		Disguised as a demon.
+3065	1	100	icon_SC_0000a		Disguised as a demon.
+3066	1	100	icon_SC_0000a		Disguised as a demon.
+3067	1	100	icon_SC_0000a	FINAL_CRIT_CHANCE,0,1	Disguised as a demon.\n\nAgainst various watermelons, Close-Range damage\ndealt is increased by 1000%. The chance for\nCriticals is also increased.
+3068	1	100	icon_SC_0000a	FINAL_CRIT_CHANCE,0,1	Disguised as a demon.\n\nAgainst various watermelons, Close-Range damage\ndealt is increased by 1000%. The chance for\nCriticals is also increased.
+3069	1	100	icon_SC_0000a	FINAL_CRIT_CHANCE,0,1	Disguised as a demon.\n\nAgainst various watermelons, Close-Range damage\ndealt is increased by 1000%. The chance for\nCriticals is also increased.
+3070	1	100	icon_SC_0000a	FINAL_CRIT_CHANCE,0,1	Disguised as a demon.\n\nAgainst various watermelons, Close-Range damage\ndealt is increased by 1000%. The chance for\nCriticals is also increased.
+3071	1	100	icon_SC_0000a	FINAL_CRIT_CHANCE,0,1	Disguised as a demon.\n\nAgainst various watermelons, Close-Range damage\ndealt is increased by 1000%. The chance for\nCriticals is also increased.
+3072	1	100	icon_SC_0000a		Disguised as a demon.
+3073	1	100	icon_SC_0000a		Disguised as a demon.
+3074	1	100	icon_SC_0000a		Disguised as a demon.
+3075	1	100	icon_SC_0000a		Disguised as a demon.
+3999	1	100			
+4001	1	100	icon_SG_0158a	RATE_CLSR,2,75;RATE_LNGR,2,75;RATE_SPELL,2,75	A chance to turn things around!\nClose-Range, Long-Range, and Spell damage dealt\nare all up!
+4002	1	100	icon_SB_0011a	RATE_CLSR_TAKEN,2,25;RATE_SPELL_TAKEN,2,25;RATE_LNGR_TAKEN,2,25	Yikes!\nMuddled, plus damage taken from Close-Range,\nLong-Range, and Spell-based skills is up!
+4003	1	100	icon_SB_0019a	RATE_CLSR_TAKEN,2,25;RATE_SPELL_TAKEN,2,25;RATE_LNGR_TAKEN,2,25	Yikes!\nPoisoned, plus damage taken from Close-Range,\nLong-Range, and Spell-based skills has gone\nup!
+4004	1	100	icon_SB_0001a	RATE_CLSR_TAKEN,2,25;RATE_SPELL_TAKEN,2,25;RATE_LNGR_TAKEN,2,25	Yikes!\nTurned to Stone, plus damage taken from\nClose-Range, Long-Range, and Spell-based\nskills has gone up!
+4005	1	100	icon_SG_0571a	RES_FIRE,0,50;RES_ICE,0,-50	Your weapon's affinity has changed to Fire!\nYour Fire resistance is now through the roof!\nBut, uh-oh, your Ice resistance has plummeted!
+4006	1	100	icon_SG_0572a	RES_ICE,0,50;RES_FIRE,0,-50	Your weapon's affinity has changed to Ice!\nYour Ice resistance is now through the roof!\nBut, uh-oh, your Fire resistance has plummeted!
+4007	1	100	icon_SG_0573a	RES_ELEC,0,50;RES_FORCE,0,-50	Your weapon's affinity has changed to Electric!\nYour Electric resistance is now through the roof!\nBut, uh-oh, your Force resistance has plummeted!
+4008	1	100	icon_SG_0574a	RES_FORCE,0,50;RES_ELEC,0,-50	Your weapon's affinity has changed to Force!\nYour Force resistance is now through the roof!\nBut, uh-oh, your Electric resistance has plummeted!
+4009	1	100	icon_SC_0000a		Became a demon!
+4010	1	100	icon_SC_0000a		Became a demon!
+4011	1	100	icon_SC_0000a		Became a demon!
+4012	1	100	icon_SC_0000a		Became a demon!
+4013	1	100	icon_SC_0000a		Became a demon!
+4014	1	100	icon_SC_0000a		Became a demon!
+4015	1	100	icon_SC_0000a		Became a demon!
+4016	1	100	icon_SC_0000a		Became a demon!
+4017	1	100	icon_SC_0000a		Became a demon!
+4018	1	100	icon_SC_0000a		Became a demon!
+4019	2	100	icon_SB_0901a		Became invisible!\n* Sadly, skills cannot be used.
+4100	2	1		HP_MAX,0,2000;BOOST_HEAL,0,100	
+4101	2	1			
+4102	2	1		NRA_PHYS,0,2;NRA_MAGIC,0,2;NRA_ALMIGHTY,0,2	
+4103	1	1	icon_SGVG_0103a	RES_FIRE,0,30;RES_ICE,0,-20	Resistance against Fire is increased, but\nIce resistance is reduced.
+4104	1	1	icon_SGVG_0104a	RES_ICE,0,30;RES_FIRE,0,-20	Resistance against Ice is increased, but\nFire resistance is reduced.
+4105	1	1	icon_SGVG_0105a	RES_ELEC,0,30;RES_FORCE,0,-20	Resistance against Electric is increased, but\nForce resistance is reduced.
+4106	1	1	icon_SGVG_0106a	RES_FORCE,0,30;RES_ELEC,0,-20	Resistance against Force is increased, but\nElectric resistance is reduced.
+4107	1	1	icon_SGVG_0107a	RES_SLASH,0,10;RES_STRIKE,0,10;RES_THRUST,0,10	Resistance against Slash, Thrust, and\nBlunt-affinity skills are increased.
+4108	1	1	icon_SGVG_0108a	RES_LNGR,0,10;RES_PIERCE,0,10;RES_SPREAD,0,10	Resistance against Handgun, Penetrate, and\nSpread-affinity skills are increased.
+4109	2	1	icon_SGVG_0109a	RES_FIRE,0,100	Resistance against Fire-affinity skills is\nincreased.
+4110	2	1	icon_SGVG_0110a	RES_ICE,0,100	Resistance against Ice-affinity skills is\nincreased.
+4111	2	1	icon_SGVG_0111a	RES_ELEC,0,100	Resistance against Electric-affinity skills is\nincreased.
+4112	2	1	icon_SGVG_0112a	RES_FORCE,0,100	Resistance against Force-affinity skills is\nincreased.
+4201	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 1
+4202	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 2
+4203	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 3
+4204	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 4
+4205	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 5
+4206	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 6
+4207	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 7
+4208	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 8
+4209	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 9
+4210	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 10
+4211	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 11
+4212	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 12
+4213	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 13
+4214	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 14
+4215	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 15
+4216	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 16
+4217	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 17
+4218	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 18
+4219	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 19
+4220	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 20
+4221	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 21
+4222	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 22
+4223	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 23
+4224	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 24
+4225	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 25
+4226	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 26
+4227	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 27
+4228	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 28
+4229	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 29
+4230	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 30
+4231	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 31
+4232	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 32
+4233	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 33
+4234	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 34
+4235	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 35
+4236	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 36
+4237	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 37
+4238	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 38
+4239	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 39
+4240	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 40
+4241	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 41
+4242	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 42
+4243	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 43
+4244	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 44
+4245	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 45
+4246	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 46
+4247	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 47
+4248	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 48
+4249	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 49
+4250	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 50
+4251	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 51
+4252	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 52
+4253	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 53
+4254	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 54
+4255	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 55
+4256	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 56
+4257	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 57
+4258	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 58
+4259	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 59
+4260	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 60
+4261	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 61
+4262	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 62
+4263	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 63
+4264	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 64
+4265	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 65
+4266	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 66
+4267	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 67
+4268	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 68
+4269	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 69
+4270	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 70
+4271	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 71
+4272	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 72
+4273	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 73
+4274	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 74
+4275	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 75
+4276	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 76
+4277	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 77
+4278	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 78
+4279	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 79
+4280	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 80
+4281	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 81
+4282	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 82
+4283	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 83
+4284	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 84
+4285	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 85
+4286	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 86
+4287	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 87
+4288	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 88
+4289	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 89
+4290	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 90
+4291	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 91
+4292	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 92
+4293	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 93
+4294	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 94
+4295	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 95
+4296	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 96
+4297	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 97
+4298	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 98
+4299	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 99
+4300	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 100
+4301	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 101
+4302	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 102
+4303	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 103
+4304	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 104
+4305	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 105
+4306	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 106
+4307	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 107
+4308	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 108
+4309	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 109
+4310	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 110
+4311	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 111
+4312	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 112
+4313	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 113
+4314	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 114
+4315	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 115
+4316	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 116
+4317	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 117
+4318	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 118
+4319	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 119
+4320	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 120
+4321	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 121
+4322	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 122
+4323	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 123
+4324	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 124
+4325	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 125
+4326	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 126
+4327	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 127
+4328	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 128
+4329	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 129
+4330	0	1	icon_SG_0116a	HP_MAX,0,10	For Debugging No. 130
+5000	0	1	icon_SB_0019a	HP_REGEN,1,0;CLSR,0,-5	HP is gradually decreased and its regeneration\nis stopped; Close-Range damage dealt is lowered.
+5001	0	1	icon_SB_0019a	HP_REGEN,1,0;CLSR,0,-5	HP is gradually decreased and its regeneration\nis stopped; Close-Range damage dealt is lowered.
+5002	0	100	icon_SB_0019a	HP_REGEN,1,0;CLSR,0,-5	HP is gradually decreased and its regeneration\nis stopped; Close-Range damage dealt is lowered.
+5003	1	5	icon_SG_0113a	MOVE1,1,20;MOVE2,1,20	Movement speed is increased, except during combat.
+5004	1	5	icon_SG_0113a	MOVE1,1,20;MOVE2,1,20	Movement speed is increased, except during combat.
+5005	1	5	icon_SG_0113a	MOVE1,1,20;MOVE2,1,20	Movement speed is increased, except during combat.
+5006	1	5	icon_SG_0113a	MOVE1,1,20;MOVE2,1,20	Movement speed is increased, except during combat.
+5007	2	100	icon_SB_0409a	CHANT_TIME,1,10	The incantation time of skills is extended.
+5008	2	1	icon_SG_0114a	RATE_XP,0,6000	The amount of Experience Points earned is increased.
+5009	0	1	icon_SG_0150a		Proof granted to those who had\none of the top spots in the previous month's\nUltimate Battle rankings.
+6001	2	1	icon_SG_0136a		Health is constantly drained\nbut grants the wielder +50% Weapon Affinity\nand Null Interrupt.
+6002	2	100	icon_SB_0415a	RATE_CLSR_TAKEN,1,2;RATE_LNGR_TAKEN,1,2;RATE_SPELL_TAKEN,1,2;RATE_SUPPORT_TAKEN,1,2	Damage taken is increased\nby 2% for each floor cleared.
+6003	1	100	icon_SGVG_0109a	MOVE1,1,-25;MOVE2,1,-25	Movement speed is reduced.
+6004	1	100	icon_SGVG_0111a	RATE_CLSR,1,-50;RATE_LNGR,1,-50;RATE_SPELL,1,-50	Damage dealt is reduced.
+6005	1	100	icon_SGVG_0112a	CHANT_TIME,1,50	Incanation time is increased.
+6006	0	1	icon_SB_SmirkBlock		
+6012	1	2	icon_SB_Slimed		Turned into a foul-smelling slime, yuck!
+6013	1	100	icon_SB_0019a	HP_REGEN,1,0	HP and MP are gradually decreased and its \nregeneration is stopped.
+6051	2	4	icon_SB_0051a	RATE_CLSR,1,-22;RATE_LNGR,1,-22	CLS-R and LNG-R damage dealt is reduced.\nCan be applied up to 4 times simultaneously.
+6052	2	4	icon_SB_0052a	RATE_SPELL,1,-22;RATE_SUPPORT,1,-22	Spell and Support damage dealt is reduced.\nCan be applied up to 4 times simultaneously.
+6053	2	4	icon_SB_0053a	FINAL_CRIT_CHANCE,0,-10	Final Critical Correction is reduced.\nCan be applied up to 4 times simultaneously.
+6054	2	4	icon_SB_0054a	RATE_CLSR_TAKEN,1,22;RATE_LNGR_TAKEN,1,22	CLS-R and LNG-R damage taken is increased.\nCan be applied up to 4 times simultaneously.
+6055	2	4	icon_SB_0055a	RATE_SPELL_TAKEN,1,22;RATE_SUPPORT_TAKEN,1,22	Magic and Support damage taken is increased.\nCan be applied up to 4 times simultaneously.
+6056	0	5	icon_SG_0179a	HP_MAX,1,-40;RATE_CLSR,1,-50;RATE_LNGR,1,-50;RATE_SPELL,1,-50	You've been cursed...
+6057	0	1	icon_SG_0136a	HP_MAX,1,-99	Your max health is decreased greatly.
+6058	0	100	icon_SB_0056a		Unable to move or act.
+6059	0	1	icon_SB_0056a	RATE_CLSR_TAKEN,2,0;RATE_LNGR_TAKEN,2,0;RATE_SPELL_TAKEN,2,0;NRA_SLASH,3,100;NRA_THRUST,3,100;NRA_STRIKE,3,100;NRA_LNGR,3,100;NRA_PIERCE,3,100;NRA_SPREAD,3,100;NRA_FIRE,3,100;NRA_ICE,3,100;NRA_ELEC,3,100;NRA_FORCE,3,100;NRA_ALMIGHTY,3,100;NRA_EXPEL,3,100;NRA_CURSE,3,100;NRA_MAGICFORCE,3,100;NRA_NERVE,3,100;NRA_MIND,3,100;NRA_SUICIDE,3,100	Unable to move or act but impervious to damage.
+6060	0	1	icon_SB_0056a	LB_CHANCE,1,100;FINAL_CRIT_CHANCE,0,100	
+6061	2	1	icon_ST_1182		Magic Bullet skills gain +40% Limit Break Power\nand +3000 Limit Break Cap. Your Rapid skills \ncannot critical hit and do less damage.
+6062	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6063	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6064	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6065	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6066	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6067	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6068	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6069	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6070	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6071	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6072	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6073	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6074	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6075	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6076	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6077	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6078	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6079	1	1	icon_SG_0155a		Temporarily disguised as a different demon.
+6080	1	100	icon_SG_0155a		Temporarily disguised as a different demon.
+6081	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6082	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6083	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6084	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6085	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6086	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6087	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6088	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6089	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6090	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6091	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6092	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6093	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6094	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6095	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6096	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6097	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6098	1	1	icon_SG_0155a		Temporarily disguised as a demon.
+6099	1	100	icon_SG_0155a		Temporarily disguised as a demon.
+6100	2	1	icon_SB_IceCream		MP and HP Regeneration increased.\nAttacks that Knockback: +33% chance to cause Freeze.\n+10% Damage Taken.
+6101	2	1	icon_SB_IceCream		MP and HP Regeneration increased.\nAttacks that Knockback: +33% chance to cause Blaze.\n+10% Damage Taken.
+6102	2	1	icon_SB_IceCream		MP and HP Regeneration increased.\nAttacks that Knockback: +33% chance to cause Electroshock.\n+10% Damage Taken.
+6103	2	1	icon_SB_IceCream		MP and HP Regeneration increased.\nAttacks that Knockback: +33% chance to cause Stun.\n+10% Damage Taken.
+6104	2	1	icon_SB_IceCream		MP and HP Regeneration increased.\n+15% Magnetite Acquired.\n+10% Damage Taken.
+6106	0	1	icon_SG_0179a		Cannot use conventional healing items.\nPrevents Null/Reflect/Absorb Physical, Magic and Almighty.
+6107	2	20	icon_SF_0060a		Force Limit Break Cap is increased.
+6668	0	1	icon_SB_0052a	RES_FORCE,0,-30	Resistance against Force-affinity skills is \nreduced.
+6669	1	1	icon_SG_0630a		Grants Critical Defense +100 and Ailment Resistance +20.
+7000	1	1	icon_SB_0821a		Something went horribly wrong. You're better off ending\nyour contract with this demon.
+7006	0	1	icon_SG_0179a		. Continously lose HP   \n. While using MB and Skills, Long-range damage, \nLB Power, and LB Cap increased, applies curses.
+7010	0	1	icon_SD20_MageAura		MP is gradually decreased
+7011	1	1	icon_ST_Concentrated		When using Megidolaon, Limit Break \nCap is increased
+7012	2	4	icon_ST_FireMom		Fire Boost, LB Power, \nLB Cap for all Fire-based skills.
+7013	2	4	icon_ST_IceMom		Ice Boost, LB Power,\nLB Cap for all Ice-based skills.
+7014	2	4	icon_ST_ElecMom		Elec Boost, LB Power,\nLB Cap for all Electric-based skills.
+7015	2	4	icon_ST_AlmMom		Almighty Boost, LB Power,\nLB Cap for all Almighty-based skills.
+7016	2	4	icon_ST_ForceMom		Force Boost, LB Power,\nLB Cap for all Force-based skills.
+7017	2	1	icon_SG_0645a	RATE_LNGR,1,5;LB_DAMAGE,0,5	Magic Bullet Skill\nwill have increased LngR Damage, LB Power, and LB Cap
+7020	2	100	icon_FleetfootAura	MOVE1,1,50;MOVE2,1,50	Movement Speed is slightly increased.
+7021	2	1	icon_SB_Impulse		Knockback from receiving attacks is temporarily\nnullified. +15% LB Power, +15% TA Power
+7022	2	100	icon_SF_DopingStatus	HP_MAX,0,50	MAX HP and LB Cap is increased
+7023	2	50	icon_SG_HealEnh	HP_REGEN,1,1;MP_REGEN,1,1;RATE_HEAL_TAKEN,1,1	Your HP and MP Regen\nand Received Healing is increased.
+7024	2	100	icon_SG_LimitEnh	BOOST_SLASH,0,1;BOOST_THRUST,0,1;BOOST_STRIKE,0,1;BOOST_PIERCE,0,1;BOOST_SPREAD,0,1;BOOST_LNGR,0,1	Slash, Thrust, Blunt,\n Penetrate, Spread, Handgun increased.
+7025	2	100	icon_SG_0186a		Your Limit Break Cap\nis increased.
+7026	2	1	icon_SB_0056a		Prevent NRA \nand also -50% resistance to various affinities
+7027	2	100	icon_SG_1058a		For 15 minutes, TA Chance +5%,\nTA Power +5%, +30% all affinity damage, \nLB Power +15%
+7028	1	1	icon_SB_Smirk		For 30 minutes, increases\ndemon's CLSR damage and LB Cap
+7030	1	10	icon_ST_Concentrated	RATE_CLSR,1,50;RATE_HEAL_TAKEN,1,50	+Clench, +Movement Speed,\n+Received Healing, +LB Cap and +LBP \nfor Attack skills. \nContinuously loses HP
+7031	2	1	icon_defensiveStance	RATE_CLSR,1,5	Grants\nClose-range Damage, Lifesteal Chance\nand Power for all attack skills.
+7032	2	10	icon_attackStance	LB_DAMAGE,0,2	Each Stack grants\nLimit Break Cap and \nLimit Break Power.\nStacks up to 10 times
+7033	2	1	icon_attackStance		Grants\nLimit Break Cap by 500 and \nLimit Break Power by 30%.
+7034	2	11	icon_SF_0050a		
+7035	1	40	icon_ST_Concentrated		Increases Limit Break Cap\nLBP for all Spin skills.\n+ Spin skill stacks.
+7036	0	1	icon_SG_0645a		+Lifesteal Chance and Power\n+General Damage Boost, +LBCap
+7037	1	100	icon_SG_0572a		Weapon affinity is temporarily\nchanged to Ice. Also gains LBP, Rapid Boost and LNG-R \nDamage Boost for All Rapid Skills.
+7038	2	100	icon_SG_0109a	HP_REGEN,1,500	HP regeneration is greatly increased.
+7039	2	100	icon_SG_0110a	MP_REGEN,1,500	MP regeneration is greatly increased.
+7040	1	100	icon_SG_0573a		Weapon affinity is temporarily\nchanged to Electric. Also gains LBP, Rapid Boost and LNG-R \nDamage Boost for All Rapid Skills.
+7041	1	100	icon_SG_0574a		Weapon affinity is temporarily\nchanged to Force. Also gains LBP, Attack Boost and LNG-R \nDamage Boost for All Rapid Skills.
+7042	2	10	icon_SG_ElectricBullet		Each Stack grants\na skill stack and LB Cap to\n13 Shots in Hell and Ashes and Dust.\nStacks up to 10 times
+7043	2	1	icon_SG_0316a		With a full stack of Grit,\nyou can unleash destruction and chaos..
+7044	2	1	icon_SG_HighNoon		Grants LB Cap to\n13 Shots in Hell and Ashes and Dust
+7045	2	4	icon_ST_MysMom		Mystic Boost, LB Power, \nLB Cap for all Mystic-based skills.
+7046	1	1	icon_SB_Smirk		For 30 minutes, increases\ndemon's Spell damage and LB Cap
+7047	1	1	icon_SB_Smirk		For 30 minutes, increases\ndemon's LNGR damage and LB Cap
+7048	1	1	icon_SB_Smirk		For 30 minutes, increases\ndemon's Support damage and LB Cap
+7049	2	5	icon_SB_0416a	RATE_LNGR_TAKEN,1,10	Long-Range damage\ntaken is increased.
+7050	2	1	icon_SB_0052a	RES_FIRE,0,-50;RES_FORCE,0,-50;RES_ICE,0,-50;RES_ELEC,0,-50	Resistance against Fire, Ice, Electric\nand Force affinity skills is reduced.
+7051	2	1	icon_SB_0416a	RATE_CLSR_TAKEN,1,20	Close Range damage\ntaken is increased.
+7052	0	1	icon_SG_0640a		Null Knockback, Rush skill stack,\nLB Power and LB Cap are increased.
+7053	0	1	icon_SB_0022a	RATE_CLSR_TAKEN,1,75;RATE_LNGR_TAKEN,1,75;RATE_SPELL_TAKEN,1,75;RATE_SUPPORT_TAKEN,1,-50	Close-Range, Long-Range and\nSpell damage taken is greatly increased \nbut Support-base damage taken is reduced
+7054	0	1	icon_SB_0022a	RATE_CLSR_TAKEN,1,35;RATE_LNGR_TAKEN,1,35;RATE_SPELL_TAKEN,1,35;RATE_SUPPORT_TAKEN,1,-50	Close-Range, Long-Range and\nSpell damage taken is increased \nbut Support-base damage taken is reduced
+7055	1	100	icon_SG_0571a		Weapon affinity is temporarily changed to Fire. \nAlso gains LBP, Attack Boost and CLS-R \nDamage Boost for All Attack Skills.
+7056	1	100	icon_SG_0572a		Weapon affinity is temporarily changed to Ice. \nAlso gains LBP, Attack Boost and \nCLS-R Damage Boost \nfor All Attack Skills.
+7057	1	100	icon_SG_0573a		Weapon affinity is temporarily\nchanged to Electric. \nAlso gains LBP, Attack Boost and CLS-R \nDamage Boost for All Attack Skills.
+7058	1	100	icon_SG_0574a		Weapon affinity is temporarily\nchanged to Force. \nlso gains LBP, Attack Boost and CLS-R \nDamage Boost for All Attack Skills.
+7059	2	1	icon_SG_0179a		Player becomes invincible.
+7060	1	100	icon_SG_0571a		Weapon affinity is temporarily\nchanged to Fire. Also gains LBP, Attack Boost and LNG-R \nDamage Boost for All Rapid Skills.
+7061	2	1	icon_SB_SmirkBlock		Undying Rage on cooldown. \nIncreases STR by 50
+7062	2	1	icon_SG_0141a		Gains LNGR by (LCK * 0.5)\nand Gains LB Cap by (LNGR * 1.2)
+7063	2	1	icon_SB_0416a		Gains LB Cap by (LNGR * 0.5)
+7064	2	1	icon_SG_0645a		All Rapid skills\ngains LB Cap.
+7065	1	1	icon_SD20_MageAura		Fire skills' damage and \naffinity Cap increased \nfor nearby party member.
+7066	1	1	icon_SD20_MageAura		Ice skills' damage and \naffinity Cap increased \nfor nearby party member.
+7067	1	1	icon_SD20_MageAura		Electric skills' damage and LB Cap\nincreased for nearby party member.
+7068	1	1	icon_SD20_MageAura		Force skills' damage and \naffinity Cap increased \nfor nearby party member.
+7069	1	1	icon_SD20_MageAura		Mystic skills' damage and \naffinity Cap increased \nfor nearby party member.
+7070	1	1	icon_SD20_MageAura		Almighty skills' damage and \naffinity Cap increased \nfor nearby party member.
+7071	1	1	icon_SB_0805a		Ethereal Greatsword's Affinity\nis changed to Fire.
+7072	1	1	icon_SB_0805a		Ethereal Greatsword's Affinity\nis changed to Ice.
+7073	1	1	icon_SB_0805a		Ethereal Greatsword's Affinity\nis changed to Electric.
+7074	1	1	icon_SB_0805a		Ethereal Greatsword's Affinity\nis changed to Force.
+7075	1	1	icon_SB_0805a		Ethereal Greatsword's Affinity\nis changed to Almighty.
+7076	1	1	icon_SB_0805a		Ethereal Greatsword's LB Cap\nis increased.
+7077	1	1	icon_SF_DopingStatus	HP_MAX,1,10;RATE_CLSR_TAKEN,1,-5;RATE_LNGR_TAKEN,1,-5;RATE_SPELL_TAKEN,1,-5	MAX HP is increased, \nGeneral Damage Received Reduced.
+7078	2	1	icon_SB_0412a	RATE_CLSR_TAKEN,1,-15;RATE_LNGR_TAKEN,1,-15;RATE_SPELL_TAKEN,1,-15	Knockback from receiving attacks is temporarily\nnullified. General Damage Received Reduced.
+7079	0	3	icon_SG_0103a	NRA_FIRE,0,1	Fire-affinity skills received will be\nnullified. Fire Damage and \nFire Affinity Cap Increased.
+7080	0	3	icon_SG_0103a	NRA_ICE,0,1	Ice-affinity skills received will be\nnullified. Ice Damage and \nIce Affinity Cap Increased.
+7081	0	3	icon_SG_0103a	NRA_ELEC,0,1	Electric-affinity skills received will be \nnullified. Electric Damage and \nElectric Affinity Cap Increased.
+7082	0	3	icon_SG_0103a	NRA_FORCE,0,1	Force-affinity skills received will be\nnullified. Force Damage and \nForce Affinity Cap Increased.
+7083	2	50	icon_SG_0141a	LB_DAMAGE,0,1	Limit Break Power is increased.
+7084	2	1	icon_SB_Impulse		Knockback from receiving attacks is temporarily\nnullified. +30% LB Power, +30% TA Power\n-15% General DMR
+7085	2	1	icon_SG_0379a		For 30 seconds, the number of consecutive uses of\nall skills is increased by 5 for all members of\nthe party.
+7086	2	10	icon_SB_0052a	RES_SLASH,0,-10;RES_THRUST,0,-10;RES_STRIKE,0,-10	Resistance against Slash, Blunt, Thrust\nmomentarily reduced.
+7087	2	5	icon_SB_0052a	RES_LNGR,0,-10;RES_SPREAD,0,-10;RES_PIERCE,0,-10	Resistance against Handgun, Penetrate, Spread \nmomentarily reduced.
+7088	2	5	icon_SB_0051a	RATE_LNGR,1,-10	Long-Range Damage reduced.
+7089	2	5	icon_SG_ElectricBullet		Each Stack grants\nLB Cap to Shot and Magic Bullet Skills
+7090	2	5	icon_SG_0387a		Increase Rush LBP, LB Cap.\nChance to lower enemy\nCLSR Damage Taken
+7091	2	5	icon_SG_0316a	RES_FORCE,0,-10	Lowered Force resistance.
+7092	2	5	icon_SG_0316a	RES_MAGICFORCE,0,-10	Lowered Mystic resistance.
+7093	2	5	icon_SG_0316a	RES_MIND,0,-10	Lowered Mind resistance.
+7094	2	5	icon_SG_0316a	RES_FIRE,0,-10	Lowered Fire resistance.
+7095	2	5	icon_SG_0316a	RES_ICE,0,-10	Lowered Ice resistance.
+7096	2	5	icon_SG_0316a	RES_ELEC,0,-10	Lowered Electric resistance.
+7097	2	5	icon_SG_0316a	RES_NERVE,0,-10	Lowered Nerve resistance.
+7098	2	1	icon_SG_0316a		With a full stack of Killshot,\nyou can unleash destruction and chaos..
+7099	2	10	icon_SB_0052a	RES_HEAL,0,50;RATE_HEAL_TAKEN,0,-50	Healing received is reduced.
+7100	2	1	icon_SB_0407a	RATE_CLSR_TAKEN,1,100	Close-Range damage taken is increased.
+7101	2	1	icon_SB_0408a	RATE_LNGR_TAKEN,1,100	Long-Range damage taken is increased.
+7102	2	1	icon_SB_0409a	RATE_SPELL_TAKEN,1,100	Spell damage taken is increased.
+7103	2	1	icon_SB_0408a		Skill cooldown time is increased.
+7104	2	1	icon_SB_0409a		Skill incantation time is increased.
+7105	2	4	icon_SB_0051a	CLSR,0,-10;LNGR,0,-10	Close-Range and Long-Range are reduced.\nCan be applied up to 4 times simultaneously.
+7106	2	4	icon_SB_0052a	SPELL,0,-10;SUPPORT,0,-10	Spell and Support are reduced.\nCan be applied up to 4 times simultaneously.
+7107	2	4	icon_SB_0053a	CRIT_DEF,0,-20;CRITICAL,0,-20	Critical Rate and Critical Defense are reduced.\nCan be applied up to 4 times simultaneously.
+7108	2	4	icon_SB_0054a	PDEF,0,-6	Physical Defense is reduced.\nCan be applied up to 4 times simultaneously.
+7109	2	4	icon_SB_0055a	MDEF,0,-6	Magical Defense is reduced.\nCan be applied up to 4 times simultaneously.
+7110	2	100	icon_SB_0055a		Receives additional\nLB Cap Damage
+7111	2	10	icon_SG_0179a	BOOST_CURSE,0,10;BOOST_NERVE,0,10;BOOST_MIND,0,10;RATE_SUPPORT,1,20	Grants LBP, LB Cap,\nDeath, Nerve, Mind. Drains HP and MP.
+7112	2	1	icon_SB_0052a	RES_FIRE,0,-50;RES_FORCE,0,-50;RES_ICE,0,-50;RES_ELEC,0,-50	Resistance against Fire, Ice, Electric\nand Force affinity skills is reduced.
+7113	1	1	icon_SG_0620a		Increase all party members'\nLB Cap Damage
+7114	2	1	icon_SG_0387a		
+7115	2	1	icon_attackStance	RATE_CLSR,1,100	Increases Rush skills LB Cap,\nRush Boost, CLSR Damage Boost.
+7116	2	5	icon_SG_0388a		Increase Rush LBP, LB Cap.\nChance to lower enemy\nSpell Damage Taken
+7117	2	1	icon_SG_0388a		
+7118	2	1	icon_SD20_MageAura	RATE_SPELL,1,100	Increases Rush skills LB Cap,\nRush Boost, Spell Damage Boost.
+7119	2	1	icon_SB_0416a	RATE_CLSR_TAKEN,1,50	Increased CLSR Taken
+7120	2	1	icon_SB_0416a	RATE_SPELL_TAKEN,1,50	Increased Spell Taken
+7121	2	10	icon_RampagingWhirlwind		Each Stack grants\nSpin Limit Break Cap and \nSpin Limit Break Power.\nStacks up to 10 times
+7122	2	10	icon_defensiveStance		Each Stack reduces\nCLSR, Spell, LNGR Damage\ntaken, increases Lifesteal \nChance and Power
+7123	2	1	icon_SB_0416a	RATE_CLSR_TAKEN,1,50;RATE_SPELL_TAKEN,1,50;RATE_LNGR_TAKEN,1,50	Increased CLSR, LNGR, Spell Taken
+7124	2	1	icon_SG_0186a		Party's Limit Break Cap\nis increased. 100% to evade projectiles.
+7125	2	1	icon_ST_FireMom		Fire Boost, LB Power, \nLB Cap for all Fire-based skills.
+7126	2	1	icon_ST_IceMom		Ice Boost, LB Power,\nLB Cap for all Ice-based skills.
+7127	2	1	icon_ST_ElecMom		Elec Boost, LB Power,\nLB Cap for all Electric-based skills.
+7128	2	1	icon_ST_AlmMom		Almighty Boost, LB Power,\nLB Cap for all Almighty-based skills.
+7129	2	1	icon_ST_ForceMom		Force Boost, LB Power,\nLB Cap for all Force-based skills.
+7130	2	1	icon_ST_MysMom		Mystic Boost, LB Power, \nLB Cap for all Mystic-based skills.
+7131	2	100	icon_SG_1058a	PDEF,0,30;MDEF,0,30	For 15 minutes, Physical and Magical Defense are\nincreased by 30.
+7132	2	100	icon_SG_1058a	CLSR,0,30;LNGR,0,30;SPELL,0,30	For 15 minutes, Close-Range, Long-Range, and Spell\nare increased by 30.
+7133	2	1	icon_SG_0645a		Increases LB Cap by\n(Support x 1)
+7200	2	100	icon_ST_FireMom	HP_REGEN,1,0;RATE_HEAL_TAKEN,0,-5	HP/MP drained. Stops HP Regen. \nHealing received reduced.
+7201	2	10	icon_SG_0136a	RATE_CLSR_TAKEN,1,5;RATE_LNGR_TAKEN,1,5;RATE_SPELL_TAKEN,1,5	Physical, Spell and LNGR\ndefense are decreased.
+7202	2	100	icon_SB_0036a	RATE_CLSR_TAKEN,1,5;RATE_LNGR_TAKEN,1,5;RATE_SPELL_TAKEN,1,5	Noone is safe inside Abaddon's \ndomain... All party members' NRA and defense\nare reduced and receive damage over time.
+7203	0	1		CLSR,2,100;LNGR,2,100;SPELL,2,100;SUPPORT,2,100;RATE_CLSR_TAKEN,1,-25;RATE_LNGR_TAKEN,1,-25;RATE_SPELL_TAKEN,1,-25;RATE_SUPPORT_TAKEN,1,-25;RATE_CLSR,1,100;RATE_LNGR,1,100;RATE_SPELL,1,100;RATE_SUPPORT,1,100	
+7204	2	10		RATE_CLSR_TAKEN,1,15;RATE_LNGR_TAKEN,1,15;RATE_SPELL_TAKEN,1,15;RATE_HEAL_TAKEN,0,-10	Lowers Abaddon's Defense
+7205	2	1	icon_SB_0415a		Only a hollow shell remains..\nYour LB Cap is massively reduced.
+7206	2	1			Increases enemies' damage dealt.
+7207	2	1	icon_SB_0415a		Lower the party's defense and NRA
+7208	2	5	icon_SG_0188a		Increases LB Cap, LBP, \nchance of All Physical, Magic, Almighty Null
+7209	0	1	icon_SB_0412a		
+7210	2	100	icon_SB_0412a	CLSR,2,50;LNGR,2,50;SPELL,2,50;RATE_CLSR_TAKEN,1,-5;RATE_LNGR_TAKEN,1,-5;RATE_SPELL_TAKEN,1,-5;RATE_SUPPORT_TAKEN,1,-5;RATE_CLSR,1,10;RATE_LNGR,1,10;RATE_SPELL,1,10;FINAL_CRIT_CHANCE,0,10;LB_CHANCE,0,10;LB_DAMAGE,0,20	Gains Offensive and Defensive buffs \neach time the balance is violated.
+7211	2	100	icon_SB_0412a		Player and Partner Offensive \nand Defensive debuffs each time \nthe balance is violated.
+7212	2	10	icon_ST_Concentrated	CLSR,2,50;LNGR,2,50;SPELL,2,50;RATE_CLSR_TAKEN,1,-30;RATE_LNGR_TAKEN,1,-30;RATE_SPELL_TAKEN,1,-30;RATE_SUPPORT_TAKEN,1,-30;RATE_CLSR,1,50;RATE_LNGR,1,50;RATE_SPELL,1,50;FINAL_CRIT_CHANCE,0,100;LB_CHANCE,0,100;LB_DAMAGE,0,50	
+7213	2	1	icon_SB_0036a		Attack and Rapid disabled.
+7214	2	1	icon_SB_0036a		Shot and Spin disabled.
+7215	2	5	icon_SG_0136a		Receiving damage over time.\nMax HP is reduced.
+7216	2	5	icon_SG_0136a		Increased damage taken and\nlowered NRA
+7217	2	5	icon_SG_0136a		Increased stiffness, \ncooldowns
+7218	2	5	icon_SG_0136a		Decreased General damage, \nLB Power, LB Cap
+7219	1	4	icon_ST_Concentrated		
+7220	1	1			
+7221	1	1			
+7222	1	1			
+7223	2	1	icon_SB_0054a		-Move Speed, \nno healing item/Guard/Counter\n/Dodge,+Stiffness
+7224	2	1	icon_SB_0416a		
+7225	2	1	icon_SB_0416a		
+7226	2	100	icon_SB_0055a		Receives additional\nFire LB Cap Damage
+7227	2	100	icon_SB_0055a		Receives additional\nIce LB Cap Damage
+7228	2	100	icon_SB_0055a		Receives additional\nElectric LB Cap Damage
+7229	2	100	icon_SB_0055a		Receives additional\nForce LB Cap Damage
+7230	2	100	icon_SB_0055a		Receives additional\nAlmighty LB Cap Damage
+7231	2	100	icon_SB_0055a		Receives additional\nMystic LB Cap Damage
+7232	2	10	icon_SB_0834a	MP_MAX,1,10	Max MP +, COTW and\nCurse Magic LB Cap Damage +.\nStacks up to 10 times
+7233	2	1	icon_SG_0179a		Grants LBP, LB Cap,\nDeath, Nerve, Mind. Drains HP.
+7234	2	7	icon_SG_HighNoon		Increases Party LB Cap Damage.
+7235	2	1	icon_ST_Concentrated		
+7236	2	5	icon_SG_0645a		All Attack skills\ngains LB Cap, stiffness, extra attack.
+7237	2	1	icon_SG_0645a		All Attack skills\ngains LB Cap, stiffness, extra attack.
+7238	2	1	icon_ST_Concentrated	RATE_CLSR,1,50	+Clench, +Movement Speed,\n+LB Cap and +LBP \nfor Attack skills.
+7239	2	1	icon_ST_Concentrated	RATE_SPELL,1,50	Spell Damage+, +LB Cap
+7240	2	1	icon_SG_HighNoon	RATE_LNGR,1,50	LNGR Damage+, +LB Cap\nto Shot and Rapid skills
+7241	2	1	icon_SG_0179a	RATE_SUPPORT,1,50	Support Damage+, +LB Cap
+7242	2	1	icon_RampagingWhirlwind		
+7243	2	1	icon_RampagingWhirlwind		
+7244	2	1	icon_SG_0365a		Increases CLSR/LNGR/SPELL/SUPPORT\nby 5%
+7245	2	100	icon_RampagingWhirlwind		
+7246	2	5	icon_SG_0136a	RES_HEAL,0,25;RATE_HEAL_TAKEN,2,-25	HP/MP Regen reduced, received Healing\ndecreased.
+7247	2	5	icon_SG_0136a	RES_FIRE,0,-30;RES_ICE,0,-30;RES_ELEC,0,-30;RES_FORCE,0,-30;RES_MAGICFORCE,0,-30;RES_SLASH,0,-30;RES_THRUST,0,-30;RES_STRIKE,0,-30;RES_LNGR,0,-30;RES_PIERCE,0,-30;RES_SPREAD,0,-30	Affinity resistances lowered
+7248	1	1	icon_SG_0158a	SPELL,0,50	Player and Partner Spell +50
+7249	1	1	icon_SG_0158a	CLSR,0,50	Player and Partner Close-Range +50
+7250	1	1	icon_SG_0158a	LB_DAMAGE,0,10	Player and Partner LB Power +10%
+7251	1	1	icon_SG_0158a	MOVE1,1,5;MOVE2,1,5	Player and Partner Movement Speed +5%
+7252	1	1	icon_SG_0158a	SUPPORT,0,50	Player and Partner Support +50
+7253	1	1	icon_SG_0158a	LNGR,0,50	Player and Partner Long-Range +50
+7254	1	1	icon_SG_0158a	RATE_CLSR_TAKEN,1,-10;RATE_LNGR_TAKEN,1,-10;RATE_SPELL_TAKEN,1,-10;RATE_SUPPORT_TAKEN,1,-10	Player and Partner Damage Taken -10%
+7255	1	1	icon_SG_0158a		Player and Partner LB Cap +500
+7256	2	1	icon_SF_0068a		Lowers Defense, nullify\nExpel and Death NRA and resistance.
+7257	2	100	icon_SG_0136a	RATE_CLSR_TAKEN,1,5;RATE_LNGR_TAKEN,1,5;RATE_SPELL_TAKEN,1,5;HP_REGEN,1,0;MP_REGEN,1,0	HP and MP are continuously drained and their \nregeneration is stopped. Damage taken\nis increased.
+7258	2	100	icon_SG_0645a	CLSR,2,10;LNGR,2,10;SPELL,2,10;RATE_CLSR_TAKEN,1,-5;RATE_LNGR_TAKEN,1,-5;RATE_SPELL_TAKEN,1,-5;RATE_SUPPORT_TAKEN,1,-5;RATE_CLSR,1,5;RATE_LNGR,1,5;RATE_SPELL,1,5;FINAL_CRIT_CHANCE,0,5;LB_CHANCE,0,5;LB_DAMAGE,0,5	Empowers Gozuki and Mezuki as the \nmiasma thickens
+7259	0	1			
+7260	1	1	icon_SG_0388a		Increases DMR, Spell Damage, \nall Attack LB Cap by (Spell x2)
+7261	0	1	icon_SB_0004a		Unable to move or act.
+7262	0	1	icon_SG_1020a	RATE_XP,0,100;CLSR,0,50;LNGR,0,50;SUPPORT,0,50;SPELL,0,50;LB_DAMAGE,0,50	+100% XP, +100% SP, \n+100% Digi, +50 Clsr/Lng/Spell/Spt,\n+50% LB Power, +500 LB Cap
+7263	2	100	icon_SB_0018a		DoT, -NRA, -Res,\n-LB Cap
+7264	2	1	icon_SB_0018a	RES_HEAL,0,90;RATE_HEAL_TAKEN,0,-150	DoT, -DMR, -LB Cap
+7265	2	10	icon_SG_0179a	HP_MAX,2,-10;MP_MAX,2,-10	-Max HP, -Max MP
+7266	0	1	icon_SB_0001a		Unable to move or act.
+7267	0	1	icon_SG_0633a		The defenders of Babel rally together.\n    LB Chance +100%, LB Power +50%.\n    Active during the Halloween invasion.
+7268	0	1	icon_SG_0633a		LB Chance +100%, LB Power +50%.\n    Status RES -50, Damage Dealt +5%,\n    Damage Taken -2%.\n    Active during the Halloween invasion.
+7269	0	1	icon_SG_0633a		LB Chance +100%, LB Power +50%.\n    Status RES -100, Damage Dealt +10%,\n    Damage Taken -4%, LB Cap +500\n    Active during the Halloween invasion.
+7270	0	1	icon_SG_0633a		LB Chance +100%, LB Power +50%.\n    Status RES -150, Damage Dealt +15%,\n    Damage Taken -6%, LB Cap +1000.\n    Active during the Halloween invasion.
+99999	2	100			

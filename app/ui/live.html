@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- The live panel: a small window BABEL keeps above the game while Capture live runs (main.rs Panel, live.rs). It
+       shows what the live capture sends it: HP/MP, the key stats with what the effects on you add, and the effects
+       with their time left. Same rules as the main page: its own files only (pictures from the data host). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://data.imagine.app; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BABEL live</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="app.css">
+  <style>
+    html, body { height: 100%; }
+    body { margin: 0; overflow: hidden; background: var(--bg); color: var(--text); font-size: 12px; display: flex; flex-direction: column; }
+    .p-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; background: var(--surface); border-bottom: 1px solid var(--border); cursor: move; user-select: none; }
+    .p-head b { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* the Stop question, under the header */
+    .p-ask { flex: none; display: grid; gap: 6px; padding: 8px 10px; background: var(--surface); border-bottom: 1px solid var(--border); line-height: 1.4; }
+    .p-ask-btns { display: flex; align-items: center; gap: 6px; }
+    .p-stop { height: 22px; padding: 0 8px; font-size: 11px; border-radius: 6px; gap: 6px; }
+    .p-btn { border: 0; background: none; color: var(--text-2); font: inherit; font-size: 14px; line-height: 1; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
+    .p-btn:hover { background: var(--surface-2); color: var(--text); }
+    .p-body { flex: 1; overflow-y: auto; padding: 8px 10px 10px; display: grid; align-content: start; gap: 10px; }
+    .p-note { color: var(--text-2); line-height: 1.45; }
+    .p-err { color: var(--down); line-height: 1.45; }
+    /* HP and MP: a thin bar each, current / max */
+    /* the top line: name and level, then the effects' pictures in a row (wrapping when there are many) */
+    .v-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; color: var(--text-2); line-height: 18px; }
+    .v-top b { color: var(--text); }
+    .v-bars { display: grid; gap: 5px; }
+    .v-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
+    .v-row > span:first-child { color: var(--text-2); font-weight: 600; }
+    .v-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+    .v-bar i { display: block; height: 100%; border-radius: 3px; }
+    .v-hp i { background: var(--chaos); }
+    .v-mp i { background: var(--gear); }
+    /* the key stats: two columns of name and total; what the effects add, small, in the effects' colour */
+    .s-head { color: var(--text-3); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+    .s-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; row-gap: 3px; }
+    .s-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 1px 4px; margin: 0 -4px; border-radius: 4px; }
+    /* a value that just changed: its whole row lit, fading out (live.js flash): green when better for you, red when
+       worse (Tokyo Night's green and red, as the app's --up / --down), purple when it went both ways */
+    .flash { --fc: var(--changed); }
+    .flash.flash-good { --fc: var(--up); }
+    .flash.flash-bad { --fc: var(--down); }
+    .s-row.flash, .a-tbl tr.flash td { animation: row-flash 8s ease-out both; animation-delay: var(--fd, 0s); }
+    .a-tbl tr.flash td:first-child { border-radius: 4px 0 0 4px; }
+    .a-tbl tr.flash td:last-child { border-radius: 0 4px 4px 0; }
+    @keyframes row-flash { 0%, 60% { background: color-mix(in srgb, var(--fc) 32%, transparent); } 100% { background: transparent; } }
+    .s-name { flex: 1; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .s-val { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .s-fx { color: var(--live); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .s-row.boosted .s-val { color: var(--text); }
+    .s-row.zero .s-val, .s-row.zero .s-name { color: var(--text-3); }
+    .s-row.capped .s-val { text-decoration: underline dotted; text-underline-offset: 3px; }
+    /* a line alone in its row (LB Cap): the left column, the right one left empty, the next line starts a new row */
+    .s-row.s-solo { grid-column: 1; }
+    .s-row.s-solo + .s-row { grid-column-start: 1; }
+    .s-mode { color: var(--text-2); font-weight: 600; margin-bottom: -4px; }
+    /* affinity: element, boost, cap, resistance */
+    .a-tbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .a-tbl th { color: var(--text-3); font-weight: 400; font-size: 10px; text-align: right; padding: 0 0 2px; }
+    .a-tbl th:first-child, .a-tbl td:first-child { text-align: left; }
+    .a-tbl td { text-align: right; padding: 1px 0; font-weight: 600; }
+    .a-tbl td:first-child { color: var(--text-2); font-weight: 400; }
+    .a-tbl td.zero { color: var(--text-3); font-weight: 400; }
+    .a-tbl td.raised { color: var(--text); }
+    .a-tbl td.bad { color: var(--down); }
+    /* the effects on you, the soonest to end first */
+    .e-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+    .e-list li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 7px; align-items: center; }
+    .e-ic { width: 18px; height: 18px; border-radius: 3px; }
+    .e-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .e-what { display: block; color: var(--text-3); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .e-left { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .e-left.soon { color: var(--down); }
+    /* Effect icons: the effects' pictures in a row (a stack count in the corner, a red ring in the last two minutes) */
+    .i-strip { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+    .i-fx { position: relative; width: 18px; height: 18px; border-radius: 3px; cursor: default; outline: none; }
+    .i-fx img, .i-fx .i-none { display: block; width: 18px; height: 18px; border-radius: 3px; }
+    .i-fx .i-none { display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); font-size: 10px; font-weight: 700; }
+    .i-fx:hover, .i-fx:focus-visible { box-shadow: 0 0 0 1.5px var(--changed); }
+    .i-fx.soon { box-shadow: 0 0 0 1.5px var(--down); }
+    .i-stack { position: absolute; right: -3px; bottom: -3px; min-width: 9px; padding: 0 1px; border-radius: 3px; background: var(--bg); border: 1px solid var(--border-strong); font-size: 8px; font-weight: 700; line-height: 9px; text-align: center; color: var(--text); }
+    .i-tip { position: fixed; z-index: 30; max-width: 260px; display: grid; gap: 3px; padding: 7px 9px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; line-height: 1.4; }
+    .i-tip .t-left { color: var(--text-2); font-variant-numeric: tabular-nums; }
+    .i-tip .t-what { color: var(--live); font-weight: 600; white-space: pre-line; }
+    .i-tip .t-none { color: var(--text-3); }
+    .i-tip .t-desc { color: var(--text-3); font-size: 11px; white-space: pre-line; }
+    /* the Sections editor, under the header: show / hide and the order */
+    .icon { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    .p-ic { display: inline-flex; align-items: center; padding: 3px 5px; }
+    .p-ic[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+    .p-edit { flex: none; max-height: 60%; overflow-y: auto; padding: 8px 10px; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .x-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .x-head b { flex: 1; }
+    .x-reset { font-size: 11px; }
+    .x-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+    .x-list li { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); }
+    .x-list li.off .x-name { color: var(--text-3); text-decoration: line-through; }
+    .x-list li.dragging { border-color: var(--changed); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); position: relative; z-index: 1; }
+    .x-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .x-grip { display: inline-flex; border: 0; background: none; color: var(--text-3); padding: 2px; border-radius: 4px; cursor: grab; touch-action: none; }
+    .x-grip:hover, .x-grip:focus-visible { color: var(--text); background: var(--surface-2); }
+    .x-list li.dragging .x-grip { cursor: grabbing; }
+    .x-eye { display: inline-flex; align-items: center; padding: 3px 5px; }
+    /* resize grips: invisible strips along the edges, squares in the corners */
+    .rz { position: fixed; z-index: 20; }
+    .rz-n { top: 0; left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+    .rz-s { bottom: 0; left: 8px; right: 8px; height: 5px; cursor: ns-resize; }
+    .rz-e { right: 0; top: 8px; bottom: 8px; width: 5px; cursor: ew-resize; }
+    .rz-w { left: 0; top: 8px; bottom: 8px; width: 5px; cursor: ew-resize; }
+    .rz-ne, .rz-nw, .rz-se, .rz-sw { width: 8px; height: 8px; }
+    .rz-ne { top: 0; right: 0; cursor: nesw-resize; } .rz-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+    .rz-nw { top: 0; left: 0; cursor: nwse-resize; } .rz-se { bottom: 0; right: 0; cursor: nwse-resize; }
+  </style>
+</head>
+<body>
+  <div class="p-head" id="head">
+    <span class="live-dot" style="background: var(--live)" aria-hidden="true"></span>
+    <b>BABEL live</b>
+    <button class="p-btn p-ic" id="sections" type="button" title="Sections: hide some, or change their order" aria-label="Sections" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+    <button class="p-btn" id="minimize" type="button" title="Minimize (it stays reading: click BABEL live in the taskbar to bring it back)" aria-label="Minimize">–</button>
+    <button class="btn p-stop" id="stop" type="button" title="Stop Capture live (the pages go back to your last snapshot)">Stop</button>
+  </div>
+  <!-- Stop asks first: keep this moment as a snapshot? -->
+  <div class="p-ask" id="ask" hidden>
+    <span>Save this as a snapshot? Without it, BABEL goes back to your last snapshot.</span>
+    <div class="p-ask-btns">
+      <button class="btn btn-primary p-stop" id="ask-save" type="button">Save</button>
+      <button class="btn p-stop" id="ask-stop" type="button">Don’t save</button>
+      <button class="p-btn" id="ask-cancel" type="button" style="font-size:11px">Keep running</button>
+    </div>
+  </div>
+  <div class="p-edit" id="edit" hidden></div>
+  <div class="p-body" id="body"><p class="p-note">Reading the game…</p></div>
+  <div class="i-tip" id="tip" role="tooltip" hidden></div>
+  <!-- resize grips on the edges and corners: the page covers the whole window, so the window's own edges can't be
+       grabbed; a press here starts the window's resize (live.js, main.rs PanelResize) -->
+  <div class="rz rz-n" data-rz="n"></div><div class="rz rz-s" data-rz="s"></div><div class="rz rz-e" data-rz="e"></div><div class="rz rz-w" data-rz="w"></div>
+  <div class="rz rz-ne" data-rz="ne"></div><div class="rz rz-nw" data-rz="nw"></div><div class="rz rz-se" data-rz="se"></div><div class="rz rz-sw" data-rz="sw"></div>
+  <script src="live.js"></script>
+</body>
+</html>

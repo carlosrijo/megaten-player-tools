@@ -9,6 +9,7 @@
 //! non-ASCII and `<>&'+` escaped as `\uXXXX`. The helpers here write and read exactly that (the C# and the Rust program
 //! read each other's files).
 
+use crate::data::memfs::MemPath;
 use std::path::Path;
 
 use chrono::NaiveDateTime;
@@ -249,14 +250,14 @@ impl DigitalizeSave {
 
     pub fn load(store: &Store) -> Result<Option<DigitalizeSave>> {
         let path = store.digitalize_path();
-        if !path.exists() {
+        if !path.mem_exists() {
             return Ok(None);
         }
         Ok(DigitalizeSave::unpack(&json::read_all_text(&path)?))
     }
 
     pub fn save(&self, store: &Store) -> Result<()> {
-        std::fs::create_dir_all(store.cache_dir())?;
+        crate::data::memfs::create_dir_all(store.cache_dir())?;
         crate::data::json::write_atomic(store.digitalize_path(), self.pack())?;
         Ok(())
     }
@@ -322,9 +323,9 @@ impl DigitalizeSave {
             DigitalizeSave::load(store)?.is_some_and(|s| s.mitama_boost)
         };
         let run = || -> std::io::Result<()> {
-            std::fs::create_dir_all(store.cache_dir())?;
+            crate::data::memfs::create_dir_all(store.cache_dir())?;
             let v = json!({ "At": iso_s(now), "Assists": progress.assists, "MitamaBoost": boost });
-            std::fs::write(store.digitalize_progress_path(), compact(&v))
+            crate::data::memfs::write(store.digitalize_progress_path(), compact(&v))
         };
         let _ = run(); // catch (IOException or UnauthorizedAccessException) { }
         Ok(())
@@ -332,7 +333,7 @@ impl DigitalizeSave {
 
     pub fn load_progress(store: &Store) -> Option<SeenProgress> {
         let path = store.digitalize_progress_path();
-        if !path.exists() {
+        if !path.mem_exists() {
             return None;
         }
         let text = json::read_all_text(&path).ok()?; // catch (JsonException or IOException) { return null; }
@@ -371,8 +372,8 @@ impl DigitalizeSave {
     pub fn save_icon(store: &Store, data: &GameData, pid: u32, r#type: i32) -> Result<()> {
         let Some(png) = DigitalizeSave::icon(store, data, pid, r#type)? else { return Ok(()) };
         let run = || -> std::io::Result<()> {
-            std::fs::create_dir_all(store.dash_dir())?;
-            std::fs::write(store.demon_picture_path(), &png)
+            crate::data::memfs::create_dir_all(store.dash_dir())?;
+            crate::data::memfs::write(store.demon_picture_path(), &png)
         };
         let _ = run();
         Ok(())
@@ -383,21 +384,21 @@ impl DigitalizeSave {
     pub fn icon(store: &Store, data: &GameData, pid: u32, r#type: i32) -> Result<Option<Vec<u8>>> {
         let cached = store.demon_icon_path(r#type);
         let run = || -> std::io::Result<Option<Vec<u8>>> {
-            if cached.is_file() {
-                return Ok(Some(std::fs::read(&cached)?));
+            if cached.mem_is_file() {
+                return Ok(Some(crate::data::memfs::read(&cached)?));
             }
             let Some((name, folder)) = data.devil_icon_file(r#type).map_err(std::io::Error::other)? else { return Ok(None) };
             // the client's folder: the running game's, else the one remembered from before (ItemIcons.ClientDir)
             let dir = item_icons::client_dir(store, pid);
             let tga_path = dir.unwrap_or_default().join("Interface").join(folder).join(format!("{name}.tga"));
-            if !tga_path.is_file() {
+            if !tga_path.mem_is_file() {
                 return Ok(None);
             }
-            let Some(png) = tga::to_png(&std::fs::read(&tga_path)?) else { return Ok(None) };
+            let Some(png) = tga::to_png(&crate::data::memfs::read(&tga_path)?) else { return Ok(None) };
             if let Some(parent) = Path::new(&cached).parent() {
-                std::fs::create_dir_all(parent)?;
+                crate::data::memfs::create_dir_all(parent)?;
             }
-            std::fs::write(&cached, &png)?;
+            crate::data::memfs::write(&cached, &png)?;
             Ok(Some(png))
         };
         // catch (IOException or UnauthorizedAccessException or ...) { return null; }

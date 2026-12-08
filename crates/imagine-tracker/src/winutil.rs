@@ -55,6 +55,19 @@ pub fn apply_chrome(hwnd: HWND, dark: bool) {
     }
 }
 
+/// No drop shadow and square corners (the live panel, flush against the screen's edge). The shadow of a borderless
+/// window on Windows 11 is the window manager's, drawn for any window it renders a frame for: DWMWA_NCRENDERING_POLICY
+/// (2) = DWMNCRP_DISABLED (1) stops that, and DWMWA_WINDOW_CORNER_PREFERENCE (33) = DWMWCP_DONOTROUND (1) keeps the
+/// corners square (Windows 10 has neither rounding nor this attribute: the call just fails there).
+pub fn no_shadow(hwnd: HWND) {
+    unsafe {
+        let disabled: i32 = 1;
+        let _ = DwmSetWindowAttribute(hwnd, windows::Win32::Graphics::Dwm::DWMWINDOWATTRIBUTE(2), &disabled as *const i32 as *const c_void, 4);
+        let square: i32 = 1;
+        let _ = DwmSetWindowAttribute(hwnd, windows::Win32::Graphics::Dwm::DWMWINDOWATTRIBUTE(33), &square as *const i32 as *const c_void, 4);
+    }
+}
+
 /// The window's and the taskbar's icon: the exe's own icon resource (app.ico), at the sizes Windows wants at this
 /// screen scale (32 px at 100%, 48 px at 150%, ...), like the C# `new Icon(ico, SystemInformation.IconSize)`.
 pub fn set_icons(hwnd: HWND) {

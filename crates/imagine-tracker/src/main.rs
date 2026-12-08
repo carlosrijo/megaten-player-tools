@@ -42,7 +42,7 @@ use imagine::diag::{about, crash, log};
 use crate::host::WebHost;
 use crate::main_form::MainForm;
 use crate::options::AppOptions;
-use crate::ui::{Ui, UserEvent};
+use crate::ui::{PanelKind, Ui, UserEvent};
 
 const TITLE: &str = "BABEL";
 const MIN_WIDTH: i32 = 760;
@@ -232,21 +232,34 @@ fn main() {
     }
     web.resize();
     let mut web = Some(web);
-    // the quest panel: made the first time it is asked for, then shown and hidden
-    let mut panel: Option<Panel> = None;
-    let panel_open = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    // the panels (quests, live): each made the first time it is asked for, then shown and hidden
+    let mut panels: [Option<Panel>; 2] = [None, None];
+    let panel_open = Arc::new(std::sync::atomic::AtomicBool::new(false));   // the quest panel's reading thread runs
 
     event_loop.run(move |event, target, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
-            // the quest panel's own window: its size follows, closing it only hides it
-            Event::WindowEvent { window_id, event, .. } if panel.as_ref().is_some_and(|p| p.window.id() == window_id) => {
-                let p = panel.as_ref().expect("checked above");
+            // a panel's own window: its size follows, closing it only hides it (the live panel: stops the capture)
+            Event::WindowEvent { window_id, event, .. } if panels.iter().flatten().any(|p| p.window.id() == window_id) => {
+                let p = panels.iter().flatten().find(|p| p.window.id() == window_id).expect("checked above");
                 match event {
-                    WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => p.web.resize(),
+                    WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                        p.web.resize();
+                        // restored from the taskbar after its own minimize button: off the taskbar again
+                        if p.in_taskbar.get() && !p.window.is_minimized() {
+                            p.in_taskbar.set(false);
+                            let _ = p.window.set_skip_taskbar(true);
+                        }
+                    }
                     WindowEvent::CloseRequested => {
-                        panel_open.store(false, Ordering::Relaxed);
                         p.window.set_visible(false);
+                        match p.kind {
+                            PanelKind::Quests => panel_open.store(false, Ordering::Relaxed),
+                            PanelKind::Live => {
+                                let app = app.clone();
+                                std::thread::spawn(move || app.live_stop());
+                            }
+                        }
                     }
                     _ => {}
                 }
@@ -270,34 +283,42 @@ fn main() {
                 WindowEvent::ThemeChanged(_) => winutil::apply_chrome(hwnd, chrome_dark),
                 _ => {}
             },
-            // ---- the quest panel ----
-            Event::UserEvent(UserEvent::Panel { open, near }) => {
+            // ---- the panels ----
+            Event::UserEvent(UserEvent::Panel { kind, open, near }) => {
+                let slot = &mut panels[kind.index()];
                 if !open {
-                    panel_open.store(false, Ordering::Relaxed);
-                    if let Some(p) = &panel {
+                    if kind == PanelKind::Quests {
+                        panel_open.store(false, Ordering::Relaxed);
+                    }
+                    if let Some(p) = slot.as_ref() {
                         p.window.set_visible(false);
+                        p.restore();
                     }
                     return;
                 }
-                if panel.is_none() {
-                    match Panel::create(target, &user_data, chrome_dark, opt.dev, site.clone(), app.clone()) {
-                        Ok(p) => panel = Some(p),
+                if slot.is_none() {
+                    match Panel::create(kind, target, &user_data, chrome_dark, opt.dev, site.clone(), app.clone()) {
+                        Ok(p) => *slot = Some(p),
                         Err(e) => {
-                            imagine::log_error!("the quest panel couldn't open: {e:#}");
+                            imagine::log_error!("a panel couldn't open ({kind:?}): {e:#}");
                             return;
                         }
                     }
                 }
-                let p = panel.as_ref().expect("made above");
-                p.place(near);
+                let p = slot.as_ref().expect("made above");
+                p.restore();
+                if !p.window.is_visible() {
+                    p.place(near);
+                }
                 p.window.set_visible(true);
-                // while it is open, the app reads the quests itself and sends them over (every 3 s)
-                if !panel_open.swap(true, Ordering::Relaxed) {
+                // while the quest panel is open, the app reads the quests itself and sends them over (every 3 s); the
+                // live panel is sent what the live capture reads (MainForm::live_start)
+                if kind == PanelKind::Quests && !panel_open.swap(true, Ordering::Relaxed) {
                     let (app, open) = (app.clone(), panel_open.clone());
                     std::thread::spawn(move || {
                         while open.load(Ordering::Relaxed) {
                             let json = app.quest_progress().unwrap_or_else(|_| "null".to_string());
-                            app.ui.panel_post(format!("{{\"progress\":{json}}}"));
+                            app.ui.panel_post(PanelKind::Quests, format!("{{\"progress\":{json}}}"));
                             for _ in 0..30 {
                                 if !open.load(Ordering::Relaxed) {
                                     break;
@@ -308,13 +329,32 @@ fn main() {
                     });
                 }
             }
-            Event::UserEvent(UserEvent::PanelPost(json)) => {
-                if let Some(p) = &panel {
+            Event::UserEvent(UserEvent::PanelPost(kind, json)) => {
+                if let Some(p) = &panels[kind.index()] {
                     p.web.post_json(&json);
                 }
             }
-            Event::UserEvent(UserEvent::PanelDrag) => {
-                if let Some(p) = &panel {
+            Event::UserEvent(UserEvent::PanelMinimize(kind)) => {
+                if let Some(p) = &panels[kind.index()] {
+                    // a window with no taskbar button would minimize to a stub in the screen's corner: it gets one
+                    // until it is restored (Resized above)
+                    p.in_taskbar.set(true);
+                    let _ = p.window.set_skip_taskbar(false);
+                    p.window.set_minimized(true);
+                }
+            }
+            Event::UserEvent(UserEvent::PanelFit(kind, height)) => {
+                if let Some(p) = &panels[kind.index()] {
+                    p.fit(height);
+                }
+            }
+            Event::UserEvent(UserEvent::PanelResize(kind, dir)) => {
+                if let Some(p) = &panels[kind.index()] {
+                    let _ = p.window.drag_resize_window(dir);
+                }
+            }
+            Event::UserEvent(UserEvent::PanelDrag(kind)) => {
+                if let Some(p) = &panels[kind.index()] {
                     let _ = p.window.drag_window();
                 }
             }
@@ -341,12 +381,13 @@ fn main() {
                         *control_flow = ControlFlow::Exit;
                     }
                     // handled above
-                    UserEvent::Panel { .. } | UserEvent::PanelPost(_) | UserEvent::PanelDrag => {}
+                    UserEvent::Panel { .. } | UserEvent::PanelPost(..) | UserEvent::PanelDrag(_) | UserEvent::PanelMinimize(_) | UserEvent::PanelResize(..) | UserEvent::PanelFit(..) => {}
                 }
             }
             Event::LoopDestroyed => {
                 panel_open.store(false, Ordering::Relaxed);
-                if let Some(p) = panel.take() {
+                app.live_stop();
+                for p in panels.iter_mut().filter_map(Option::take) {
                     p.web.close();
                 }
                 if let Some(w) = web.take() {
@@ -362,20 +403,22 @@ fn main() {
     });
 }
 
-/// The quest panel: a small frameless window that stays above the game (always on top, not in the taskbar) with its own
-/// page, panel.html, so a player sees the next step of their quests without leaving the game. The page only shows
-/// what it is sent (the quest progress, read by the app while it is open) and can ask for three things: to be moved,
-/// to be closed, and to be sent the progress now.
+/// A panel: a small frameless window that stays above the game (always on top, not in the taskbar) with its own page,
+/// so a player sees something without leaving the game. The quest panel (panel.html) shows the next step of their
+/// quests; the live panel (live.html) Capture live's compact stats. The page only shows what it is sent (read by the
+/// app while it is open) and can ask for three things: to be moved, to be closed (the live panel: the capture stops),
+/// and to be sent what it shows now.
 struct Panel {
+    kind: PanelKind,
     window: tao::window::Window,
     web: WebHost,
+    /// minimized with its own button: on the taskbar until restored
+    in_taskbar: std::cell::Cell<bool>,
 }
 
 impl Panel {
-    const WIDTH: f64 = 380.0;
-    const HEIGHT: f64 = 260.0;
-
     fn create(
+        kind: PanelKind,
         target: &tao::event_loop::EventLoopWindowTarget<UserEvent>,
         user_data: &std::path::Path,
         dark: bool,
@@ -383,20 +426,29 @@ impl Panel {
         site: Arc<site::Site>,
         app: Arc<MainForm>,
     ) -> anyhow::Result<Panel> {
+        let (title, page, w, h) = match kind {
+            PanelKind::Quests => ("BABEL quests", "panel.html", 380.0, 260.0),
+            PanelKind::Live => ("BABEL live", "live.html", 340.0, 640.0),
+        };
         let window = WindowBuilder::new()
-            .with_title("BABEL quests")
+            .with_title(title)
             .with_visible(false)
             .with_decorations(false)
             .with_always_on_top(true)
             .with_skip_taskbar(true)
             .with_resizable(true)
-            .with_inner_size(LogicalSize::new(Self::WIDTH, Self::HEIGHT))
+            .with_inner_size(LogicalSize::new(w, h))
             .with_min_inner_size(LogicalSize::new(260.0, 120.0))
             .with_drag_and_drop(false)
+            .with_undecorated_shadow(false)
             .build(target)?;
         let hwnd = winutil::hwnd_of(window.hwnd());
         winutil::set_icons(hwnd);
         winutil::apply_chrome(hwnd, dark);
+        if kind == PanelKind::Live {
+            // flush against the screen's right edge: no shadow, square corners
+            winutil::no_shadow(hwnd);
+        }
         // what the panel's page may ask: only from the app's own page, and only these
         let app2 = app.clone();
         let handler: host::MessageHandler = Arc::new(move |json, source| {
@@ -406,15 +458,51 @@ impl Panel {
                 return;
             }
             let Ok(m) = serde_json::from_str::<serde_json::Value>(&json) else { return };
-            match m.get("cmd").and_then(|c| c.as_str()) {
-                Some("drag") => app.ui.panel_drag(),
-                Some("close") => app.ui.panel(false, None),
-                Some("ready") => {
+            match (m.get("cmd").and_then(|c| c.as_str()), kind) {
+                (Some("drag"), _) => app.ui.panel_drag(kind),
+                (Some("minimize"), _) => app.ui.panel_minimize(kind),
+                // { height }: the height (CSS pixels) that shows all of the page (the live panel, once its content is in)
+                (Some("fit"), PanelKind::Live) => {
+                    if let Some(h) = m.get("height").and_then(|h| h.as_f64()).filter(|h| h.is_finite() && *h > 0.0) {
+                        app.ui.panel_fit(kind, h);
+                    }
+                }
+                // { dir }: a grip on the page's edge (the page covers the whole window, so its edges are the page's)
+                (Some("resize"), _) => {
+                    use tao::window::ResizeDirection as D;
+                    let dir = match m.get("dir").and_then(|d| d.as_str()) {
+                        Some("n") => Some(D::North),
+                        Some("s") => Some(D::South),
+                        Some("e") => Some(D::East),
+                        Some("w") => Some(D::West),
+                        Some("ne") => Some(D::NorthEast),
+                        Some("nw") => Some(D::NorthWest),
+                        Some("se") => Some(D::SouthEast),
+                        Some("sw") => Some(D::SouthWest),
+                        _ => None,
+                    };
+                    if let Some(dir) = dir {
+                        app.ui.panel_resize(kind, dir);
+                    }
+                }
+                (Some("close"), PanelKind::Quests) => app.ui.panel(kind, false, None),
+                // the live panel's Stop ends the capture, which hides it; { save }: the player wants this moment kept
+                // as a snapshot (the main page takes it)
+                (Some("close"), PanelKind::Live) => {
+                    let app = app.clone();
+                    let save = m.get("save").and_then(|s| s.as_bool()).unwrap_or(false);
+                    std::thread::spawn(move || app.live_stop_with(save));
+                }
+                (Some("ready"), PanelKind::Quests) => {
                     let app = app.clone();
                     std::thread::spawn(move || {
                         let json = app.quest_progress().unwrap_or_else(|_| "null".to_string());
-                        app.ui.panel_post(format!("{{\"progress\":{json}}}"));
+                        app.ui.panel_post(PanelKind::Quests, format!("{{\"progress\":{json}}}"));
                     });
+                }
+                (Some("ready"), PanelKind::Live) => {
+                    let app = app.clone();
+                    std::thread::spawn(move || app.live_send_panel());
                 }
                 _ => {}
             }
@@ -423,14 +511,51 @@ impl Panel {
         let theme = app.theme();
         let web = WebHost::create(hwnd, user_data, dark, dev, false, false, site, handler)?;
         web.set_scheme(theme.as_deref());
-        web.navigate(&format!("https://{}/panel.html", site::HOST))?;
+        web.navigate(&format!("https://{}/{page}", site::HOST))?;
         web.resize();
-        Ok(Panel { window, web })
+        Ok(Panel { kind, window, web, in_taskbar: std::cell::Cell::new(false) })
     }
 
-    /// Over the top right of the game's window (inside it, below its title bar), or of the screen without one.
+    /// The live panel: `height` tall (physical pixels; at most the desktop's height), against the right edge of the
+    /// monitor that reaches furthest right, centred on it vertically (the user's wish, 2026-12-08).
+    fn place_right(&self, height: i32) {
+        let hwnd = winutil::hwnd_of(self.window.hwnd());
+        let wa = winutil::work_areas().into_iter().max_by_key(|r| (r.right, r.top)).unwrap_or_else(winutil::primary_work_area);
+        let (w, _) = winutil::outer_size(hwnd);
+        let h = height.clamp(120, wa.bottom - wa.top);
+        winutil::set_outer_bounds(hwnd, wa.right - w, wa.top + (wa.bottom - wa.top - h) / 2, w, h);
+    }
+
+    /// The height that shows all of the page (`css` CSS pixels, from the page): the live panel takes it, centred on the
+    /// right edge (see [`Self::place_right`]).
+    fn fit(&self, css: f64) {
+        if self.kind != PanelKind::Live {
+            return;
+        }
+        let scale = self.window.scale_factor();
+        self.place_right((css * scale).ceil() as i32);
+    }
+
+    /// Back from minimized (and off the taskbar again), before it is shown or hidden.
+    fn restore(&self) {
+        if self.window.is_minimized() {
+            self.window.set_minimized(false);
+        }
+        if self.in_taskbar.replace(false) {
+            let _ = self.window.set_skip_taskbar(true);
+        }
+    }
+
+    /// The quest panel: over the top right of the game's window (inside it, below its title bar), or of the screen
+    /// without one. The live panel: the whole height of the desktop, against the right edge of the monitor that reaches
+    /// furthest right (the taskbar left free: its work area), every time it opens (the user's wish, 2026-12-08).
     fn place(&self, near: Option<isize>) {
         let hwnd = winutil::hwnd_of(self.window.hwnd());
+        if self.kind == PanelKind::Live {
+            let (_, h) = winutil::outer_size(hwnd);
+            self.place_right(h);
+            return;
+        }
         let (w, h) = winutil::outer_size(hwnd);
         let (x, y) = match near.and_then(winutil::window_rect) {
             Some(r) => (r.right - w - 16, r.top + 48),

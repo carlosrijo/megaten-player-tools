@@ -25,6 +25,9 @@ New-Item -ItemType Directory -Force "$out\tokusei", "$out\website\armory", "$out
 Copy-Item "$TokuseiXml\*.xml" "$out\tokusei\"
 $license = Join-Path (Split-Path (Split-Path $TokuseiXml)) 'LICENSE'
 if (Test-Path $license) { Copy-Item $license "$out\tokusei\LICENSE" }
+# ... and its status effect -> tokusei list (SStatusData): what a buff or incense does when its own stat table and text
+# have no numbers (calc\live_effects.rs). Same licence.
+Copy-Item (Join-Path (Split-Path $TokuseiXml) 'sstatus.xml') "$out\sstatus.xml"
 # constants.xml: digitalize rates, Mitama set boost, quest and compendium bonuses, clan level skills
 Copy-Item $Constants "$out\constants.xml"
 
@@ -65,6 +68,7 @@ Made by ``tools\refresh-bundled-data.ps1`` on $(Get-Date -Format yyyy-MM-dd); do
 
 | Here | From |
 |---|---|
+| ``sstatus.xml`` | comp_hack's datastore, ``data\sstatus.xml`` (each status effect's tokusei), CC BY-SA 4.0 (``tokusei\LICENSE``) |
 | ``tokusei\*.xml`` | comp_hack's datastore, ``data\tokusei`` ([colpertac/datastore](https://github.com/colpertac/datastore)), CC BY-SA 4.0 (``tokusei\LICENSE``) |
 | ``constants.xml`` | the IMAGINE server's ``config\constants.xml`` (also in [colpertac/ai-custom-smt-server](https://github.com/colpertac/ai-custom-smt-server), ``deploy\seed\config``) |
 | ``website\`` | the IMAGINE website's ``content`` folder ([colpertac/ai-custom-smt-server](https://github.com/colpertac/ai-custom-smt-server)); ``items.json``, ``skills.json`` and ``devils.json`` keep only the fields the reader reads |

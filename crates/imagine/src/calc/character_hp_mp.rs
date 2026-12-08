@@ -23,6 +23,7 @@
 //! - `GameData.Passives` is the JSON object it holds (`passives`: keyed by the skill id as text);
 //! - `Store.LastStatsPath` is the path itself ([`from_saved_stats`]).
 
+use crate::data::memfs::MemPath;
 use super::effect::Effect;
 use crate::data::json;
 use crate::fmt;
@@ -175,10 +176,10 @@ pub fn calibrate_from_reading(
 /// them), with the toggles saved alongside (older saves: the toggles of now). None when nothing is saved.
 /// `last_stats_path` is `Store.LastStatsPath`; `toggles_now` None is a null list. Returns (calibration, taken_at).
 pub fn from_saved_stats(last_stats_path: &Path, passives: &serde_json::Map<String, Value>, toggles_now: Option<&[i32]>) -> Result<(Option<Calibration>, Option<String>)> {
-    if !last_stats_path.exists() {
+    if !last_stats_path.mem_exists() {
         return Ok((None, None));
     }
-    let text = std::fs::read_to_string(last_stats_path)?;
+    let text = crate::data::memfs::read_to_string(last_stats_path)?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let last: Value = serde_json::from_str(text)?;
     let pairs: Vec<i32> = match last.get("pairs") {

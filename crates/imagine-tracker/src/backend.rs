@@ -220,6 +220,33 @@ impl Backend {
         Ok(SnapshotOutcome { source: r.source, stats_note: r.stats_note, missing: Some(r.missing), level: r.level, ranks: ranks as i32 })
     }
 
+    /// "Capture live": the status effects on the character now, saved for the page data (`Pipeline::capture_live_effects`).
+    /// Returns how many there are.
+    pub fn capture_live_effects(&self, name: &str, character_dir: &Path) -> Result<usize> {
+        self.pipe(character_dir).capture_live_effects(name)
+    }
+
+    /// One tick of a live capture (`Pipeline::live_tick`): the effects (saved when they changed), HP/MP, digitalized.
+    pub fn live_tick(&self, name: &str, character_dir: &Path, session: &mut Option<imagine::build::pipeline::LiveSession>) -> Result<imagine::build::pipeline::LiveTick> {
+        self.pipe(character_dir).live_tick(name, session)
+    }
+
+    /// Capture live's quick read after a gear or stats change (`Pipeline::live_snapshot`).
+    pub fn live_snapshot(&self, name: &str, character_dir: &Path, csv: &str, keep_digitalize: bool) -> Result<()> {
+        self.pipe(character_dir).live_snapshot(name, csv, keep_digitalize).map(|_| ())
+    }
+
+    /// The page data again, only the parts a change of the character touches (`Pipeline::rebuild_some`).
+    pub fn rebuild_character(&self, character_dir: &Path, csv: &str) -> Result<()> {
+        self.pipe(character_dir).rebuild_some(csv, imagine::build::pipeline::RebuildParts::CHARACTER, &mut Vec::new()).map(|_| ())
+    }
+
+    /// Re-read the expertise ranks, toggles, learned skills and Digitalization Levels (`expertise-ranks.json`, the
+    /// profile's toggles), as a snapshot's first step does, without a CSV row. Returns how many are ranked.
+    pub fn read_expertise(&self, name: &str, character_dir: &Path) -> Result<usize> {
+        Ok(self.pipe(character_dir).exp().read(name)?.len())
+    }
+
     /// C# `Pipe(e).Rebuild(e.Csv).Snapshots` (src\Build\Pipeline.cs:348): rebuilds the dash\*.json files from the CSV;
     /// returns the number of snapshots (`Counts.Snapshots`).
     pub fn rebuild(&self, character_dir: &Path, csv: &str) -> Result<i32> {

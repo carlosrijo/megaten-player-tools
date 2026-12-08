@@ -24,6 +24,9 @@ use crate::site::DATA_HOST;
 use crate::ui::Ui;
 use crate::{bots, dialogs, support, tour, update, winutil};
 
+#[path = "live.rs"]
+mod live;
+
 /// Everything that changes while the app runs.
 struct State {
     set: AppSettings,
@@ -69,6 +72,8 @@ pub struct MainForm {
     updater: update::Updater,
     /// IMAGINATION's bots, run from the Bots page (bots.rs)
     pub bots: bots::Bots,
+    /// Capture live: the live capture while it runs (live.rs)
+    live: live::Live,
 }
 
 impl MainForm {
@@ -110,6 +115,7 @@ impl MainForm {
             log_level: level_name,
             updater: update::Updater::new(scripted),
             bots: bots::Bots::default(),
+            live: live::Live::default(),
         })
     }
 
@@ -380,6 +386,20 @@ impl MainForm {
                     })
                     .to_string())
                 })
+            }
+
+            // ---- Capture live (live.rs): a live capture the player starts and stops ----
+            "liveStart" => self.live_start(),
+            "liveStop" => {
+                self.live_stop();
+                Ok(self.live_state().to_string())
+            }
+            "liveState" => Ok(self.live_state().to_string()),
+            // { sheet }: the Overview's key stats and affinities for the live panel (the page sends it after each load
+            // while Capture live runs; only numbers it already shows, passed on to the panel as they are)
+            "livePanelSheet" => {
+                self.live_set_sheet(args.get("sheet").cloned().unwrap_or(Value::Null));
+                Ok("true".to_string())
             }
 
             "rebuild" => {
@@ -826,7 +846,7 @@ impl MainForm {
                 } else {
                     None
                 };
-                self.ui.panel(open, near);
+                self.ui.panel(crate::ui::PanelKind::Quests, open, near);
                 Ok(json!(open).to_string())
             }
 
@@ -1245,6 +1265,8 @@ impl MainForm {
     /// Everything the page shows for the selected character: the four data files the reader builds, the expertise ranks, and a little context.
     fn load_data(&self) -> Result<String> {
         let e = self.active_entry();
+        // while Capture live runs for this character, its page data is the live reading kept in memory (live.rs)
+        let _live = e.as_ref().and_then(|e| self.live_overlay(e.name())).map(imagine::data::memfs::enter);
         let store = Store::new(match &e {
             Some(e) => self.char_dir(e),
             None => self.data_dir.join("characters").join("_none"),
@@ -1253,7 +1275,7 @@ impl MainForm {
         let meta = json!({
             "character": e.as_ref().and_then(|e| e.name.clone()),
             "alignment": if e.is_some() { store.alignment()? } else { String::new() },
-            "alignmentKnown": e.is_some() && store.profile_path().is_file(),
+            "alignmentKnown": e.is_some() && imagine::data::memfs::is_file(store.profile_path()),
             // when the toggle (switch) skills' on/off state was read ("game, <date time>"), for the Bonuses footnote
             "togglesSource": if e.is_some() { store.toggles_source().ok().flatten() } else { None },
             "csv": e.as_ref().and_then(|e| e.csv.clone()).unwrap_or_default(),
@@ -1266,7 +1288,7 @@ impl MainForm {
         });
         let dd = store.dash_dir();
         Ok(format!(
-            "{{\"snapshots\":{},\"gear\":{},\"expertise\":{},\"bonuses\":{},\"ranks\":{},\"digitalize\":{},\"unlocks\":{},\"summoned\":{},\"icons\":{},\"meta\":{}}}",
+            "{{\"snapshots\":{},\"gear\":{},\"expertise\":{},\"bonuses\":{},\"ranks\":{},\"digitalize\":{},\"unlocks\":{},\"summoned\":{},\"live\":{},\"icons\":{},\"meta\":{}}}",
             dash("snapshots"),
             dash("gear"),
             dash("expertise"),
@@ -1275,6 +1297,7 @@ impl MainForm {
             raw_json(&dd.join("digitalize.json"), "null"),
             raw_json(&dd.join("digi-unlocks.json"), "[]"),
             raw_json(&dd.join("summoned.json"), "null"),
+            raw_json(&dd.join("live.json"), "null"),
             raw_json(&dd.join("icons.json"), "{}"),
             meta
         ))
@@ -1284,7 +1307,7 @@ impl MainForm {
 /// One of the data files as it is, or the fallback when it is missing, empty or not JSON ("never hand the page
 /// half-written JSON").
 fn raw_json(path: &Path, fallback: &str) -> String {
-    let Ok(text) = std::fs::read_to_string(path) else { return fallback.to_string() };
+    let Ok(text) = imagine::data::memfs::read_to_string(path) else { return fallback.to_string() };
     let t = text.trim_start_matches('\u{feff}').trim();
     if t.is_empty() {
         return fallback.to_string();
