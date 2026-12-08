@@ -1083,6 +1083,20 @@ body.has-assistant .toast:last-child::after { content: ""; position: absolute; r
 .nav-dbs[hidden] { display: none; }
 /* narrow (icon-only) sidebar: the pages stay reachable, no fold-away entry */
 @media (max-width: 900px) { .nav-dbhead { display: none; } .nav-dbs, .nav-dbs[hidden] { display: grid; margin: 0; padding: 0; border: 0; } }
+/* Pinned / Other pages: the two halves of the bar once something is pinned (drawPins). The pin shows on its entry on hover. */
+.nav-sec { display: grid; gap: 2px; }
+.nav-pin { all: unset; box-sizing: border-box; position: absolute; right: 4px; top: 6px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--text-3); cursor: pointer; opacity: 0; }
+.nav-group:hover > .nav-pin, .nav-pin:focus-visible { opacity: 1; }
+.nav-pin:hover { background: var(--hover); color: var(--text); }
+.nav-pin:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.nav-pin svg.icon { width: 14px; height: 14px; }
+.nav-pin[aria-pressed="true"] svg.icon { fill: currentColor; }
+.nav-fold:not([hidden]) + .nav-pin { right: 30px; }
+/* a pinned entry being dragged, and the line where it will land */
+.nav-dragging { opacity: .4; }
+.nav-drop-before { box-shadow: 0 -2px 0 var(--focus); }
+.nav-drop-after { box-shadow: 0 2px 0 var(--focus); }
+@media (max-width: 900px) { .nav-pin { display: none; } .nav-sec[hidden], .nav-dbs[hidden] { display: grid !important; } }
 .nav-sep { margin: 10px 10px 6px; border-top: 1px solid var(--border); }   /* between your character's pages and the groups */
 .nav-head { margin: 14px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
 @media (max-width: 900px) { .nav-head { margin: 10px 8px 4px; height: 1px; overflow: hidden; background: var(--border); color: transparent; } }

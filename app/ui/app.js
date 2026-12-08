@@ -27,6 +27,7 @@
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     camera: '<path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/>',
     chevron: '<path d="M9 6l6 6-6 6"/>',
+    pin: '<path d="M9 4h6l-.8 5.5 3.3 4H6.5l3.3-4L9 4z"/><path d="M12 13.5V20"/>',
     back: '<path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/>',
     forward: '<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
@@ -1012,9 +1013,26 @@
   // ---------- chrome: header, nav, sidebar foot ----------
   document.querySelectorAll('[data-icon]').forEach((el) => el.append(icon(el.dataset.icon)));
   const nav = $('#nav');
-  PAGES.forEach(([id, label, ic], i) => nav.append(h('button', { type: 'button', class: 'nav-item', 'data-page': id, 'data-tip': `${label} (Ctrl+${i + 1})`, onclick: () => go(id) },
-    icon(ic), h('span', { class: 'nav-label', text: label }))));
-  nav.append(h('div', { class: 'nav-sep', 'aria-hidden': 'true' }));   // (under your character's pages, the groups; no "Tools" heading: user, 2026-12-06)
+  // Pins (user, 2026-12-08; a player's idea, megaten-player-tools#17): the pin on an entry moves it, with the pages under it,
+  // up into "Pinned", which folds away; the rest stay below a line, in their groups. What is pinned and what is
+  // folded (the groups too) is saved as `nav` and comes back next launch. Nothing is pinned: the bar has neither heading.
+  // A pinned entry shows its full name ("Skill Database", not the group's "Skills"). Pinned is in your own order: a new pin
+  // goes last, and you drag an entry (or Alt+Up / Alt+Down on it) to move it; the order is the saved `pins` list's.
+  const navSaved = (() => { try { return JSON.parse(store.get('nav') || '{}') || {}; } catch (e) { return {}; } })();
+  S.navPins = new Set((Array.isArray(navSaved.pins) ? navSaved.pins : []).filter((id) => PAGES.concat(TOOLS).some((p) => p[0] === id)));
+  S.navOpen = Object.assign({ pinned: true }, navSaved.open && typeof navSaved.open === 'object' ? navSaved.open : null);
+  const saveNav = () => store.set('nav', JSON.stringify({ pins: [...S.navPins], open: S.navOpen }));
+  const navEntries = [];   // every entry of the bar (a page with the pages under it), in the bar's order
+  /** One entry: its button, the pin beside it, and what hangs under it (`fold` its arrow, `under` its list). */
+  function navEntry({ id, full, short, key, ic, onclick, group, page, fold, under }) {
+    const label = h('span', { class: 'nav-label', text: short });
+    const btn = h('button', { type: 'button', class: 'nav-item', 'data-page': id, 'data-tip': short + (key || ''), onclick }, icon(ic), label);
+    const pin = h('button', { type: 'button', class: 'nav-pin', onclick: () => { if (S.navPins.has(id)) S.navPins.delete(id); else S.navPins.add(id); saveNav(); drawPins(); } }, icon('pin'));
+    const row = h('div', { class: 'nav-group' }, ...[btn, fold, pin].filter(Boolean));
+    navEntries.push({ id, full, short, key: key || '', btn, label, pin, row, group, page, nodes: under ? [row, under] : [row] });
+  }
+  PAGES.forEach(([id, label, ic], i) => navEntry({ id, full: label, short: label, key: ` (Ctrl+${i + 1})`, ic, onclick: () => go(id), page: true }));
+  const navSep = h('div', { class: 'nav-sep', 'aria-hidden': 'true' });   // (under your character's pages, the groups; no "Tools" heading: user, 2026-12-06)
   // The Build Planner's saved builds hang under its entry (drawSimNav); the small arrow on the entry folds them away.
   const simNavBox = h('div', { class: 'nav-sub', hidden: true });
   const simNavToggle = h('button', { type: 'button', class: 'nav-fold', hidden: true, 'aria-label': 'Show or hide your saved builds',
@@ -1023,8 +1041,8 @@
   const rbpNavBox = h('div', { class: 'nav-sub', hidden: true });
   const rbpNavToggle = h('button', { type: 'button', class: 'nav-fold', hidden: true, 'aria-label': 'Show or hide your saved demon builds',
     onclick: () => { S.rbp.navOpen = !S.rbp.navOpen; store.set('rbp-nav', S.rbp.navOpen ? '1' : '0'); drawRbpNav(); } }, icon('chevron'));
-  // Related tools sit together under one fold-away entry ("Databases", "Planners"), folded every time the app starts
-  // (user, 2026-12-06); the entry opens them for this session only (nothing is saved, so they are folded again next launch). Inside a group
+  // Related tools sit together under one fold-away entry ("Databases", "Planners"), folded until you open them; which
+  // ones are open is saved with the pins (user, 2026-12-08; before that they were folded again every launch). Inside a group
   // the repeated word is left off each name ("Skill Database" -> "Skills", "Fusion Planner" -> "Fusion"); the page's own
   // title keeps the full name. Tools in no group stay loose, below the groups.
   // The groups (user, 2026-12-06): Databases (look things up), Planners (plan without the game), In game (the pages that
@@ -1036,39 +1054,121 @@
     { id: 'live', title: 'In game', ids: ['tracker', 'dcmtrack', 'bots'], short: (l) => l },
     { id: 'community', title: 'Community Builds', ids: ['cbdemon', 'cbplayer'], last: true, short: (l) => l.replace(/ Builds$/, '') },
   ];
-  S.navOpen = {};
   const groupOf = (id) => NAV_GROUPS.find((g) => g.ids.includes(id));
-  NAV_GROUPS.forEach((g) => {
-    S.navOpen[g.id] = false;
+  const foldHead = (key, title, boxId, tip) => {
+    const count = h('span', { class: 'nav-key' });
+    const head = h('button', { type: 'button', class: 'nav-item nav-dbhead', 'aria-expanded': 'false', 'aria-controls': boxId, 'data-tip': tip,
+      onclick: () => { S.navOpen[key] = !S.navOpen[key]; saveNav(); drawGroupNav(); } },
+      h('span', { class: 'nav-dbchev' }, icon('chevron')), h('span', { class: 'nav-label', text: title }), count);
+    return { head, count };
+  };
+  // Your character's pages (Overview ... History) stand loose at the top while nothing is pinned. With a pin, the top is
+  // yours: the ones you did not pin go down into a group of their own, first among the groups (user, 2026-12-08). That
+  // group starts open, the others folded.
+  const charGroup = { id: 'char', title: 'Your character', ids: PAGES.map((p) => p[0]) };
+  S.navOpen.char = S.navOpen.char !== false;
+  const FOLD_GROUPS = [charGroup, ...NAV_GROUPS];
+  FOLD_GROUPS.forEach((g) => {
+    S.navOpen[g.id] = S.navOpen[g.id] === true;
     g.box = h('div', { class: 'nav-dbs', id: `nav-${g.id}`, hidden: true });
-    g.head = h('button', { type: 'button', class: 'nav-item nav-dbhead', 'aria-expanded': 'false', 'aria-controls': `nav-${g.id}`, 'data-tip': `Show or hide the ${g.title.toLowerCase()}`,
-      onclick: () => { S.navOpen[g.id] = !S.navOpen[g.id]; drawGroupNav(); } },
-      h('span', { class: 'nav-dbchev' }, icon('chevron')), h('span', { class: 'nav-label', text: g.title }), h('span', { class: 'nav-key', text: String(g.ids.length) }));
+    Object.assign(g, foldHead(g.id, g.title, `nav-${g.id}`, g === charGroup ? "Show or hide your character's pages" : `Show or hide the ${g.title.toLowerCase()}`));
   });
-  function drawGroupNav() {
-    NAV_GROUPS.forEach((g) => {
-      g.box.hidden = !S.navOpen[g.id];
-      g.head.setAttribute('aria-expanded', S.navOpen[g.id] ? 'true' : 'false');
-      // folded away while you are on one of them: the entry says so, since the page's own button is out of sight
-      g.head.classList.toggle('has-current', !S.navOpen[g.id] && g.ids.includes(NAV_SUB_OF[S.page] || S.page));
-    });
+  const pinBox = h('div', { class: 'nav-sec', id: 'nav-pinned' }), allBox = h('div', { class: 'nav-sec', id: 'nav-all' });
+  const pinSec = foldHead('pinned', 'Pinned', 'nav-pinned', 'Show or hide your pinned pages');
+  const pinSep = h('div', { class: 'nav-sep', 'aria-hidden': 'true' });   // the same line as under your character's pages, here under Pinned (user, 2026-12-08)
+  pinSec.head.classList.add('nav-sechead');
+  // Dragging a pinned entry: a line shows where it will land (above or below the entry under the pointer).
+  const pinDrag = { id: null };
+  const pinnedAt = (node) => navEntries.find((e) => S.navPins.has(e.id) && e.nodes.some((n) => n.contains(node)));
+  const clearDrop = () => pinBox.querySelectorAll('.nav-drop-before, .nav-drop-after').forEach((n) => n.classList.remove('nav-drop-before', 'nav-drop-after'));
+  /** Moves the pinned `id` to just before (or after) the pinned `to`. */
+  function movePin(id, to, after) {
+    if (id === to) return;
+    const order = [...S.navPins].filter((x) => x !== id);
+    order.splice(order.indexOf(to) + (after ? 1 : 0), 0, id);
+    S.navPins = new Set(order); saveNav(); drawPins();
   }
-  const looseTools = [];
+  const dropSpot = (ev) => {
+    const e = pinDrag.id && pinnedAt(ev.target);
+    if (!e) return null;
+    const top = e.nodes[0].getBoundingClientRect().top, bottom = e.nodes[e.nodes.length - 1].getBoundingClientRect().bottom;
+    return { e, after: ev.clientY > (top + bottom) / 2 };
+  };
+  pinBox.addEventListener('dragstart', (ev) => {
+    const e = pinnedAt(ev.target);
+    if (!e) return;
+    pinDrag.id = e.id; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', e.full);
+    requestAnimationFrame(() => e.nodes.forEach((n) => n.classList.add('nav-dragging')));   // (after the browser took its picture of the row)
+  });
+  pinBox.addEventListener('dragover', (ev) => {
+    const spot = dropSpot(ev);
+    if (!pinDrag.id) return;
+    ev.preventDefault(); ev.dataTransfer.dropEffect = 'move';
+    clearDrop();
+    if (spot && spot.e.id !== pinDrag.id) (spot.after ? spot.e.nodes[spot.e.nodes.length - 1] : spot.e.nodes[0]).classList.add(spot.after ? 'nav-drop-after' : 'nav-drop-before');
+  });
+  pinBox.addEventListener('drop', (ev) => {
+    const spot = dropSpot(ev);
+    if (!pinDrag.id) return;
+    ev.preventDefault();
+    const id = pinDrag.id; pinDrag.id = null;
+    if (spot) movePin(id, spot.e.id, spot.after);
+  });
+  pinBox.addEventListener('dragend', () => { pinDrag.id = null; clearDrop(); pinBox.querySelectorAll('.nav-dragging').forEach((n) => n.classList.remove('nav-dragging')); });
+  pinBox.addEventListener('keydown', (ev) => {
+    if (!ev.altKey || ev.ctrlKey || (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown')) return;
+    const e = pinnedAt(ev.target), order = [...S.navPins], i = e ? order.indexOf(e.id) : -1, j = i + (ev.key === 'ArrowUp' ? -1 : 1);
+    if (i < 0) return;
+    ev.preventDefault();
+    if (j < 0 || j >= order.length) return;
+    movePin(e.id, order[j], j > i); e.btn.focus();
+  });
+  const fold = (head, open, current) => { head.setAttribute('aria-expanded', open ? 'true' : 'false'); head.classList.toggle('has-current', !open && current); };
+  function drawGroupNav() {
+    const cur = NAV_SUB_OF[S.page] || S.page, curPinned = S.navPins.has(cur), any = S.navPins.size > 0;
+    FOLD_GROUPS.forEach((g) => {
+      g.box.hidden = !S.navOpen[g.id];
+      // folded away while you are on one of them: the entry says so, since the page's own button is out of sight
+      fold(g.head, S.navOpen[g.id], !curPinned && g.ids.includes(cur));
+    });
+    pinSec.head.hidden = !any; pinBox.hidden = !any || !S.navOpen.pinned;
+    fold(pinSec.head, S.navOpen.pinned, curPinned);
+    pinSep.hidden = !any || !allBox.children.length;
+  }
+  /** Puts every entry where it belongs: under Pinned, or back in its own place. */
+  function drawPins() {
+    const isPinned = (e) => S.navPins.has(e.id), free = (list) => list.filter((e) => !isPinned(e)).flatMap((e) => e.nodes);
+    navEntries.forEach((e) => {
+      const on = isPinned(e), text = on ? e.full : e.short;
+      e.label.textContent = text; e.btn.dataset.tip = text + e.key;
+      e.pin.dataset.tip = on ? 'Unpin' : 'Pin to the top'; e.pin.setAttribute('aria-label', `${on ? 'Unpin' : 'Pin'} ${e.full}`); e.pin.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const pinned = [...S.navPins].map((id) => navEntries.find((e) => e.id === id)).filter(Boolean);
+    navEntries.forEach((e) => { e.row.draggable = isPinned(e); });
+    pinBox.replaceChildren(...pinned.flatMap((e) => e.nodes));
+    pinSec.count.textContent = String(pinned.length);
+    const any = pinned.length > 0, pages = free(navEntries.filter((e) => e.page));
+    charGroup.box.replaceChildren(...(any ? pages : []));
+    FOLD_GROUPS.forEach((g) => { if (g !== charGroup) g.box.replaceChildren(...free(navEntries.filter((e) => e.group === g))); g.count.textContent = String(g.ids.filter((id) => !S.navPins.has(id)).length); });
+    // (a group with every tool pinned is left out; a group marked last, Community Builds, goes after the loose tools)
+    const groups = (last) => NAV_GROUPS.filter((g) => !!g.last === last && g.box.children.length).flatMap((g) => [g.head, g.box]);
+    const rest = [...(any && pages.length ? [charGroup.head, charGroup.box] : []), ...groups(false), ...free(navEntries.filter((e) => !e.page && !e.group)), ...groups(true)];
+    allBox.replaceChildren(...(any ? [] : pages), ...(!any && pages.length && rest.length ? [navSep] : []), ...rest);
+    drawGroupNav();
+  }
   // a page that belongs to another one sits under it in the left bar (Plugins under Demons), not as its own entry
   const NAV_SUBS = { ddb: [['dplug', 'Plugins'], ['rank', 'Ranking']], dungeons: [['guides', 'Guides']] };
   const NAV_SUB_OF = Object.fromEntries(Object.entries(NAV_SUBS).flatMap(([parent, subs]) => subs.map(([id]) => [id, parent])));
   TOOLS.forEach(([id, fullLabel, ic]) => {
     if (NAV_SUB_OF[id]) return;
-    const g = groupOf(id), label = g ? g.short(fullLabel) : fullLabel;
-    const btn = h('button', { type: 'button', class: 'nav-item', 'data-page': id, 'data-tip': label, onclick: () => (id === 'sim' ? simGoHome() : id === 'rebirth' ? rbpGoHome() : go(id)) },
-      icon(ic), h('span', { class: 'nav-label', text: label }));
-    const entry = id === 'sim' ? [h('div', { class: 'nav-group' }, btn, simNavToggle), simNavBox] : id === 'rebirth' ? [h('div', { class: 'nav-group' }, btn, rbpNavToggle), rbpNavBox]
-      : NAV_SUBS[id] ? [btn, h('div', { class: 'nav-sub' }, NAV_SUBS[id].map(([sub, subLabel]) =>
-        h('button', { type: 'button', class: 'nav-subitem', 'data-page': sub, 'data-tip': subLabel, onclick: () => go(sub) }, subLabel)))] : [btn];
-    if (g) g.box.append(...entry); else looseTools.push(...entry);
+    const g = groupOf(id);
+    navEntry({ id, full: fullLabel, short: g ? g.short(fullLabel) : fullLabel, ic, group: g, onclick: () => (id === 'sim' ? simGoHome() : id === 'rebirth' ? rbpGoHome() : go(id)),
+      fold: id === 'sim' ? simNavToggle : id === 'rebirth' ? rbpNavToggle : null,
+      under: id === 'sim' ? simNavBox : id === 'rebirth' ? rbpNavBox : NAV_SUBS[id] ? h('div', { class: 'nav-sub' }, NAV_SUBS[id].map(([sub, subLabel]) =>
+        h('button', { type: 'button', class: 'nav-subitem', 'data-page': sub, 'data-tip': subLabel, onclick: () => go(sub) }, subLabel))) : null });
   });
-  // (a group marked last, Community Builds, goes after the loose tools)
-  nav.append(...NAV_GROUPS.filter((g) => !g.last).flatMap((g) => [g.head, g.box]), ...looseTools, ...NAV_GROUPS.filter((g) => g.last).flatMap((g) => [g.head, g.box]));
+  nav.append(pinSec.head, pinBox, pinSep, allBox);
+  drawPins();
   setTimeout(() => drawRbpNav(), 0);   // (the saved demon builds, once the page's code is all set up)
   function go(page) {
     if (S.page === page) return;
