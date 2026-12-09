@@ -829,7 +829,7 @@
     dplug: { q: '', kind: 'all', pg: 0, open: new Set() },   // Demon Plugins (fusion-data.json's plugins and special fusions)
     guides: { q: '', tag: 'all', open: new Set(), outOpen: new Set(), data: null, state: 'idle' },   // Dungeon Guides: filters, opened dungeons, opened outcomes
     tsd: { q: '', kind: 'all', slot: 'all', known: false, sort: 'name', dir: 1, open: new Set(), pg: 0 },
-    gdb: { q: '', kind: 'all', cls: 'all', known: true, gender: '', align: '', src: [], range: '', aff: [], maxLv: '', sort: 'name', dir: 1, fopen: false, open: new Set(), pg: 0, data: null, state: 'idle' },
+    gdb: { q: '', kind: 'all', cls: 'all', part: '', known: true, gender: '', align: '', src: [], range: '', aff: [], maxLv: '', sort: 'name', dir: 1, fopen: false, open: new Set(), pg: 0, data: null, state: 'idle' },
     // Fusion Planner: the engine once loaded, which view, the picked demons (forward), the demon wanted and the ones planned before it (reverse)
     dpl: { state: 'idle', eng: null, from: store.get('dpl-from') === 'scratch' ? 'scratch' : 'mine', sel: null, goals: (() => { try { const g = JSON.parse(store.get('dpl-goals') || '[]'); return Array.isArray(g) ? g : []; } catch (e) { return []; } })() },
     fus: { state: 'idle', eng: null, view: ['reverse', 'tree'].includes(store.get('fus-view')) ? 'tree' : 'forward', slots: [null, null, null], third: false,   // 'reverse' = the old "Find a recipe", now part of the tree
@@ -4904,6 +4904,11 @@
   // item comes from is traced through the server data, with the community spreadsheets' notes for gear. It sits beside
   // this file. Item pictures are in gear-db-icons\ beside it (the game's own art, made locally with geardb --client, not in git).
   const GDB_SLOTS = ['Weapon', 'Head', 'Face', 'Neck', 'Top', 'Arms', 'Bottom', 'Feet', 'Ring', 'Earring', 'Extra', 'Back', 'Talisman', 'COMP', 'Bullets'];
+  // the "Search in" chips for gear: the whole entry, or one soul infusion slot (it.hayS), as the fusion window names them
+  const GDB_PARTS = [['', 'Everything', 'Search the whole entry: name, effects, where to get it…'],
+    ['s1', 'S1 · Appearance & sets', 'Slot 1: the appearance bonus and the set bonuses. Soul infusing this piece into Slot 1 carries them over.'],
+    ['s2', 'S2 · Basic features', 'Slot 2: the basic features (the piece\'s stats). Soul infusing this piece into Slot 2 carries them over.'],
+    ['s3', 'S3 · Characteristics', 'Slot 3: the characteristics (the piece\'s special effects). Soul infusing this piece into Slot 3 carries them over.']];
   // the kinds of item (it.kind, from the builder), in the order of the chips, with the chip's label
   const GDB_KINDS = [['Gear', 'Gear'], ['Consumable', 'Consumables'], ['Material', 'Materials'], ['Voucher', 'Vouchers & boxes'], ['Enchant', 'Tarot & soul crystals'],
     ['Demon equipment', 'Demon equipment'], ['Appearance', 'Appearance'], ['Key item', 'Key items'], ['Other', 'Other']];
@@ -4936,6 +4941,11 @@
           it.tarot = lines(it.tarot); it.soul = lines(it.soul); it.force = lines(it.force); it.desc = it.desc || []; it.gives = it.gives || []; it.how = it.how || []; it.quests = it.quests || [];
           (it.sets || []).forEach((s) => { s.effects = lines(s.effects); });
           it.all = [...(it.stats || []), ...(it.effects || []), ...(it.appearance || []), ...(it.sets || []).flatMap((s) => s.effects)];
+          // what each soul infusion slot carries, for the "Search in" chips (gear): S1 the appearance bonus and the sets, S2
+          // the basic features, S3 the characteristics. Sheet-only rows have the sheet's slot texts in one list: no split.
+          const low = (l) => l.join(' ').toLowerCase();
+          it.hayS = it.sheetOnly ? { s1: '', s2: '', s3: '' }
+            : { s1: low([...it.appearance, ...(it.sets || []).flatMap((s) => s.effects)]), s2: low(it.stats), s3: low(it.effects) };
           it.get = it.get || []; it.sources = it.sources || [];
           const getWords = (list) => (list || []).flatMap((g) => [g.k, g.t, g.s || '']);
           it.known = it.get.length > 0 || it.sources.length > 0 || it.how.length > 0 || it.quests.length > 0;
@@ -5088,6 +5098,22 @@
     const typeText = (it) => D.kind === 'all' && it.kind !== 'Gear' ? [gdbKindLabel(it.kind), sub(it) !== gdbKindLabel(it.kind) && sub(it) !== it.kind ? sub(it) : ''].filter(Boolean).join(' · ') : sub(it) || gdbKindLabel(it.kind);
     const kindChips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter by kind of item' });
     const classChips = h('div', { class: 'chips gdb-sub-chips', role: 'group', 'aria-label': 'Filter by type' });
+    const partChips = h('div', { class: 'chips gdb-sub-chips', role: 'group', 'aria-label': 'Search in one soul infusion slot' });
+    // the search: every word in the whole entry, or (gear, a slot picked) in that slot's lines; a slot with no words
+    // lists the pieces that have something in it
+    const partOn = () => (D.kind === 'Gear' ? D.part : '');
+    const words = () => D.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = (it, part, w) => (part ? !!it.hayS[part] && w.every((x) => it.hayS[part].includes(x)) : w.every((x) => it.hay.includes(x)));
+    const drawParts = () => {
+      partChips.hidden = D.kind !== 'Gear';
+      if (partChips.hidden) return;
+      const w = words();
+      partChips.replaceChildren(h('span', { class: 'gdb-flabel', text: 'Search in' }), ...GDB_PARTS.map(([id, label, tip]) => {
+        const b = chip(D.part === id, label, items.filter((it) => pass(it, D.kind, D.cls) && matches(it, id, w)).length, () => { D.part = id; D.pg = 0; drawParts(); draw(); });
+        b.setAttribute('data-tip', tip);
+        return b;
+      }));
+    };
     const body = h('tbody'), pager = h('nav', { class: 'pager', 'aria-label': 'Pages' });
     const chip = (pressed, label, n, onclick) => h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(pressed), onclick }, label, h('span', { class: 'count', text: n }));
     const drawChips = () => {
@@ -5102,7 +5128,15 @@
       classChips.hidden = shown.length <= 1;
     };
     // the Gives column: what a piece gives, what a crystal fuses in, what a box can give, else the game's description
+    // with a slot picked: that slot's lines, those with the search words first
+    const partLines = (it, part) => (part === 's1' ? [...it.appearance, ...(it.sets || []).flatMap((s) => s.effects)] : part === 's2' ? it.stats : it.effects);
     const givesText = (it) => {
+      const part = partOn();
+      if (part) {
+        const w = words(), hit = (l) => w.length && w.every((x) => l.toLowerCase().includes(x)) ? 0 : 1;
+        const list = [...partLines(it, part)].sort((a, b) => hit(a) - hit(b));
+        return list.slice(0, 3).join(' · ') + (list.length > 3 ? ` · and ${list.length - 3} more` : '');
+      }
       const list = it.all.length ? it.all : it.tarot.length || it.soul.length ? [...it.tarot.map((x) => `Tarot: ${x}`), ...it.soul.map((x) => `Soul: ${x}`)]
         : it.force.length ? it.force.map((x) => `Demon Force: ${x}`) : it.gives.length ? [`Can give ${it.gives.slice(0, 2).join(', ')}` + (it.gives.length + (it.givesMore || 0) > 2 ? ` and ${fmt(it.gives.length + (it.givesMore || 0) - 2)} more` : '')] : it.desc;
       // a description is the game's whole tooltip: the start of it here, all of it in the opened row
@@ -5111,8 +5145,9 @@
     };
     const draw = () => {
       body.replaceChildren();
-      const words = D.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const rows = items.filter((it) => pass(it, D.kind, D.cls) && words.every((w) => it.hay.includes(w)));
+      drawParts();   // its counts follow the search words and the other chips
+      const w = words(), part = partOn();
+      const rows = items.filter((it) => pass(it, D.kind, D.cls) && matches(it, part, w));
       // the sorted column (a click on its header): the list is by name already; Gives sorts by how much an item gives
       // (most first when descending); Type and Where by their text, with the empty ones last
       const gives = (it) => it.all.length + it.tarot.length + it.soul.length + it.gives.length;
@@ -5135,12 +5170,13 @@
           h('td', { class: src ? '' : 'zero', text: src || 'Not known' })));
         if (open) body.append(h('tr', { class: 'detail-row' }, h('td', { colspan: 4 }, gearDbDetail(it))));
       });
-      if (!rows.length) body.append(h('tr', null, h('td', { colspan: 4, class: 'empty-row', text: words.length ? `Nothing matches “${D.q.trim()}”.` : 'No items in this group.' })));
+      const inPart = part ? ` in ${GDB_PARTS.find((p) => p[0] === part)[1].replace(' · ', ' (').toLowerCase().replace(/^s/, 'S')})` : '';
+      if (!rows.length) body.append(h('tr', null, h('td', { colspan: 4, class: 'empty-row', text: w.length ? `Nothing matches “${D.q.trim()}”${inPart}.` : part ? `No piece here has anything${inPart}.` : 'No items in this group.' })));
       drawPager(pager, D, rows.length, pg, draw, () => page.querySelector('.tbl-wrap'));
     };
     const known = h('label', { class: 'gdb-check' }, h('input', { type: 'checkbox', checked: D.known ? true : null, onchange: (ev) => { D.known = ev.target.checked; D.pg = 0; drawChips(); draw(); } }), 'Only items with a known source');
     page.append(h('div', { class: 'toolbar' }, searchBox(D.q, 'Search a name, effect, description or place (e.g. limit break celu)', (v) => { D.q = v; D.pg = 0; draw(); }), known));
-    page.append(kindChips, classChips);
+    page.append(kindChips, classChips, partChips);
     // The finer filters: labelled chip groups behind a "Filters" button (folded until opened or something is picked), each
     // chip with the count it would give with the other picks as they are. Who, Alignment and Range take one pick; Source
     // and Affinity take several (any of them). The level limit is a number box: typed, not picked.
