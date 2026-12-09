@@ -425,7 +425,10 @@ the 167 statuses the game names only in Japanese; the Dungeon Database greys
 its translated drops too.
 
 - **Gear** (10,266 pieces) shows what it gives: stats, effects, appearance bonus, the sets it belongs to, mod slots,
-  and who can wear it, with community notes from SnowSheet's gear reference for IMAGINE beside it.
+  and who can wear it, with community notes from SnowSheet's gear reference for IMAGINE beside it. A **Search in** row
+  of chips limits the search to one soul infusion slot: S1 (appearance bonus and sets), S2 (basic features) or S3
+  (characteristics), e.g. S3 and "close-range" for pieces whose characteristics give close-range damage. With no words
+  it lists the pieces that have something in that slot; the Gives column then shows that slot's lines, matches first.
 - **Other items** show the game's own description, who can use them, the stack size and the selling price. A tarot or
   soul crystal shows what each side gives when fused into a piece. A voucher, ticket or random box lists what it can
   give, when the server data links the box to the item that opens it. A fusion plugin says which quest or exchange gives it.
