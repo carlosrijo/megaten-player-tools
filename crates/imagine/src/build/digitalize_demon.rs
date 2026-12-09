@@ -78,6 +78,7 @@ pub fn demon_to_value(d: &DemonRecord) -> Value {
         "ForceValues": d.force_values,
         "ForceStack": d.force_stack,
         "Equipment": d.equipment,
+        "Familiarity": d.familiarity,
         "Summoned": d.summoned(),
         "Loaded": d.loaded(),
     })
@@ -164,6 +165,7 @@ pub fn demon_from_value(v: &Value) -> Option<DemonRecord> {
         force_values: opt_int_list(v.at("ForceValues")),
         force_stack: opt_int_list(v.at("ForceStack")),
         equipment: opt_int_list(v.at("Equipment")),
+        familiarity: json::num(v.at("Familiarity")).map(|f| f as i32),
         planned: None,
     })
 }
@@ -443,6 +445,7 @@ mod tests {
             force_values: Some(vec![0; 20]),
             force_stack: None,
             equipment: Some(vec![0; 4]),
+            familiarity: None,
             planned: None,
         }
     }
@@ -453,7 +456,7 @@ mod tests {
         let p = s.pack();
         assert!(p.starts_with(r#"{"TakenAt":"2026-11-23T22:34:36","DigitalizedWhenTaken":false,"Demon":{"Address":1058211668,"Flags":49,"Name":"Cait Sith","Type":10549,"#));
         assert!(p.contains(r#""MitamaReunion":"AAECA/o=","MitamaSetsShown":[false,true],"#));
-        assert!(p.contains(r#""ForceStack":null,"Equipment":[0,0,0,0],"Summoned":false,"Loaded":true},"Assists":[5,8],"MitamaBoost":true}"#));
+        assert!(p.contains(r#""ForceStack":null,"Equipment":[0,0,0,0],"Familiarity":null,"Summoned":false,"Loaded":true},"Assists":[5,8],"MitamaBoost":true}"#));
         assert_eq!(DigitalizeSave::unpack(&p), Some(s));
     }
 

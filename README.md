@@ -220,7 +220,14 @@ the picture). The menu paths show the game's own menu pictures, cut from the cli
   digitalize demon each add, and to jump to every source on Bonuses. An Experience group shows how much extra EXP
   and expertise points you earn (gear and clan skills), and how much extra EXP your summoned partner earns (the
   Demonology Sympathy skill for its race, if you have one). Action boosts (Spin, Attack, Rush, Rapid, Shot) and
-  Skill costs (how much less HP and MP your skills cost) have their own groups. On the right, one radar chart per element with
+  Skill costs (how much less HP and MP your skills cost) have their own groups. Above the lines, **Count bonuses for**
+  has a chip for each kind of skill that has bonuses of its own (Rapid skills, Shot skills...: "When using Rapid-based
+  skills, TA Chance and Power +50%..." on the SAULT-02 + set). Pick one and those bonuses are added to the lines (the
+  opened line shows them as "Gear, Rapid skills only"); "Any skill", the default, counts only what works for every
+  skill. What that kind gets that isn't a line (a skill modifier, skill stacks) is listed under the chips. The live
+  window follows the pick. Gear bonuses that need a friendly partner ("When Partner's Friendship is at Bonded") count
+  while the summoned demon is that friendly (its friendship is read from the game; Bonded is the most, 10000), never
+  while digitalized: the game only counts a partner that is out. On the right, one radar chart per element with
   your affinity boost, the cap it stops at (100%, or more for an element a passive raises: Ice Limit Mastery Lv1 makes
   Ice 150%) and your resistance; the buttons under it show all three or just one (its numbers then appear on the
   spokes, and the scale fits what is shown). With all three, the outer ring fits your boosts and resistances, and a
