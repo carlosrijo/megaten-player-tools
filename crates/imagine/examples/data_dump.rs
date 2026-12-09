@@ -592,7 +592,8 @@ fn game_tokusei(d: &mut Dumper, gd: &GameData) -> Result<()> {
         let sk = t.skill_conditions.iter().map(|c| format!("{}|{}", c.0.as_deref().unwrap_or(""), c.1)).collect::<Vec<_>>().join(";");
         let cor = t.correct.iter().map(tv).collect::<Vec<_>>().join(";");
         let asp = t.aspects.iter().map(tv).collect::<Vec<_>>().join(";");
-        l!(d, "tok", id, t.id, t.target, conds, sk, t.target_conditions, cor, asp, t.from_client_text);
+        let tgt = t.target_conditions.iter().map(|c| format!("{}|{}", c.0.as_deref().unwrap_or(""), c.1)).collect::<Vec<_>>().join(";");
+        l!(d, "tok", id, t.id, t.target, conds, sk, tgt, cor, asp, t.from_client_text);
     }
     let mut seen = BTreeSet::new();
     for &id in &missing {

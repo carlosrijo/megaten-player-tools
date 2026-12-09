@@ -342,7 +342,7 @@ pub fn effects_json(data: std::sync::Arc<GameData>) -> Result<Value> {
         let target = def.as_ref().map_or_else(String::new, |d| d.target.clone());
         // on a demon a PARTNER-aimed tokusei is its own (TokuseiManager: a PARTNER_DEMON keeps it); SUMMONER goes to the character
         let own = target.is_empty() || target == "SELF" || target == "PARTNER";
-        let plain = def.as_ref().is_some_and(|d| d.conditions.is_empty() && d.skill_conditions.is_empty() && !d.target_conditions);
+        let plain = def.as_ref().is_some_and(|d| d.conditions.is_empty() && d.skill_conditions.is_empty() && d.target_conditions.is_empty());
         for e in fx.tokusei(tid, "planner", "")? {
             if e.cond != "digitalized" {
                 lines.push(line(&e, &target, own && plain));

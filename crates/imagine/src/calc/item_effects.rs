@@ -223,6 +223,24 @@ pub fn skill_condition_words(data: &GameData, skill_conditions: &[(Option<String
     Ok(other_skill)
 }
 
+/// What the enemy must be for a tokusei to apply (its SkillTargetConditions: the same kinds as a skill condition, read
+/// against the skill's target, SkillManager.cpp): "vs Fairy-family demons", "vs LAW enemies", "vs Foul demons". ENEMY_TOKUSEI
+/// (the enemy has a certain hidden trait) and any kind without words say "depends on the enemy"; nothing when there
+/// are no conditions.
+pub fn target_condition_words(data: &GameData, target_conditions: &[(Option<String>, i32)]) -> Result<Vec<String>> {
+    if target_conditions.is_empty() {
+        return Ok(Vec::new());
+    }
+    let known: Vec<(Option<String>, i32)> = target_conditions.iter().filter(|s| s.0.as_deref() != Some("ENEMY_TOKUSEI")).cloned().collect();
+    let raw = skill_condition_words(data, &known, None)?;
+    let unworded = known.len() < target_conditions.len() || raw.iter().any(|w| w.starts_with("skill: "));
+    let mut words: Vec<String> = raw.into_iter().filter(|w| !w.starts_with("skill: ")).collect();
+    if unworded || words.is_empty() {
+        words.push("depends on the enemy".to_string());
+    }
+    Ok(words)
+}
+
 /// A race by the game's name ("Foul"), else its DevilData name in words.
 fn race_text(data: &GameData, race_id: i32) -> String {
     match data.demons() {
@@ -685,12 +703,13 @@ impl ItemEffects {
             .collect();
         // what the skill or the enemy must be (shared with the Expertise rows: skill_condition_words)
         let needs = ActiveNeeds::of(&self.data, &d.skill_conditions)?;
-        let other_skill = skill_condition_words(&self.data, &d.skill_conditions, (!needs.is_empty()).then(|| needs.wording(|_| None)))?;
-        if !other_skill.is_empty() || d.target_conditions {
+        let mut other_skill = skill_condition_words(&self.data, &d.skill_conditions, (!needs.is_empty()).then(|| needs.wording(|_| None)))?;
+        other_skill.extend(target_condition_words(&self.data, &d.target_conditions)?);
+        if !other_skill.is_empty() {
             if cond != "inactive" {
                 cond = "situational".into();
             }
-            notes.push(if !other_skill.is_empty() { other_skill.join(", ") } else { "depends on the enemy".to_string() });
+            notes.push(other_skill.join(", "));
         }
         if d.from_client_text {
             notes.push("from the client's text (no server data)".into());
