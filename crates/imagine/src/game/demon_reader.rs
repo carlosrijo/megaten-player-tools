@@ -20,7 +20,9 @@
 //!       reproduces MAG/VIT/SPD exactly; the default 77 of its type doesn't).
 //!       +200 4 equipment item object ids (s64, -1 = empty), +232 their 4 item types (u32, -1 = empty), one per trait
 //!       slot. Found on Seraph: slot 4 = 36244 (DevilEquipmentItemData skill 23156, Movement Speed +20%).
-//! Familiarity: data object +24 (u32); matched the COMP window's numbers for seven demons. Not read into the record yet.
+//! Familiarity: data object +24 (u32); matched the COMP window's numbers for seven demons. 10000 is the most (the
+//! tooltips' "Bonded": Spiral Code License's "When Partner's Friendship is at Bonded, Final Crit +10%" is
+//! PARTNER_FAMILIARITY 10000 in its tokusei).
 
 // The checks keep the C# shape (`x < 1 || x > 99`, index loops, nested ifs) so each line can be compared with the original.
 #![allow(clippy::manual_range_contains, clippy::needless_range_loop, clippy::collapsible_if)]
@@ -220,6 +222,7 @@ fn parse(mem: &GameMemory, addr: i64, flags: i32, s: &[u8], k: &[u8], d: &[u8]) 
                 })
                 .collect(),
         ),
+        familiarity: Some(u32_at(d, 24) as i32),
         planned: None,
     })
 }
