@@ -291,7 +291,7 @@ mod tests {
     use crate::data::game_data::TokValue;
 
     fn def(correct: Vec<TokValue>) -> TokuseiDef {
-        TokuseiDef { id: 1, target: "SELF".into(), conditions: Vec::new(), skill_conditions: Vec::new(), target_conditions: false, correct, aspects: Vec::new(), from_client_text: false }
+        TokuseiDef { id: 1, target: "SELF".into(), conditions: Vec::new(), skill_conditions: Vec::new(), target_conditions: Vec::new(), correct, aspects: Vec::new(), from_client_text: false }
     }
 
     const LORD_OF_VICTORY: &str = "A switch skill that increases \n\

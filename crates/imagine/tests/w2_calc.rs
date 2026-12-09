@@ -403,10 +403,19 @@ fn gear_database_matches_the_csharp_file() {
     // "effects"; no item added or removed (17,963 items).
     // Since 2026-12-08 (the Tarot & Soul Database), a tarot or soul side also lists the pieces it goes on ("tarotOn",
     // "soulOn", from the enchant table's equip-type mask): +71,284 bytes, exactly the 1,122 new lists; nothing else.
-    assert_eq!((text.len(), fnv(body.as_bytes())), (7179045, GEARDB_FNV));
+    // Since 2026-12-09 a tokusei's enemy conditions (SkillTargetConditions) are worded ("vs Dragon-family demons", "vs LAW
+    // enemies") instead of "depends on the enemy", and effects that differ only by them no longer merge into one line (AC
+    // Helm: four "vs X demons" lines): +4,825 bytes, compared item by item, only in "effects", "appearance", "sets",
+    // "tarot" and "soul" (193 lists); no item added or removed.
+    // Since 2026-12-09 (Japanese left in the Item Database): 25 names the client stores garbled (Greek letters as half-width
+    // kana: "Slot Initializer S1 (Type ﾎｲ)" -> "(Type β)") are BABELs English with the clients text as "ja" (item-names-en.tsv),
+    // the sheet-only rows named "Japanese / English" take the English with the Japanese as "ja" (10), and a Japanese ticket
+    // name in the sheets notes gives way to the English the sheet writes beside it: -21,962 bytes, compared item by item,
+    // only in "name", "ja", "get" (the renamed Fortune Box) and "sources" "how"; no item added or removed.
+    assert_eq!((text.len(), fnv(body.as_bytes())), (7161908, GEARDB_FNV));
 }
 
 /// FNV-1a of the `geardb` output (the C# one, with all CorrectTbl lines in "stats", plus "mods", plus every non-gear item
 /// and the key items since the Item Database, plus the crystallize and craft lines, plus BABEL's English and Demon Force,
 /// plus the pieces each tarot and soul goes on) with the date of its "generatedAt" cut out.
-const GEARDB_FNV: u64 = 6611932128732986951;
+const GEARDB_FNV: u64 = 15633366874569734627;

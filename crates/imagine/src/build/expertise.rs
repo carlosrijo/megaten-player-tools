@@ -1083,7 +1083,7 @@ impl Expertise {
                         let needs = ActiveNeeds::of(data, &full.skill_conditions)?;
                         let dep_off = needs.switches.iter().any(|s| !c.active_toggles.contains(&s.0));
                         let situational = !full.conditions.is_empty()
-                            || full.target_conditions
+                            || !full.target_conditions.is_empty()
                             || needs.undecided()
                             || full.skill_conditions.iter().any(|s| s.0.as_deref() != Some("ACTION_TYPE") && !crate::data::stat_labels::is_linked_condition(s.0.as_deref()));
                         let src = if full.from_client_text { " (from the client's text)" } else { "" };
@@ -1093,10 +1093,8 @@ impl Expertise {
                             let base = condition_text(full.conditions.iter().map(|c| (c.r#type.clone().unwrap_or_default(), c.value)));
                             let mut parts: Vec<String> = vec![trim_cond(&base).to_string()];
                             let words = crate::calc::item_effects::skill_condition_words(data, &full.skill_conditions, None)?;
-                            if words.is_empty() && full.target_conditions {
-                                parts.push("depends on the enemy".into());
-                            }
                             parts.extend(words);
+                            parts.extend(crate::calc::item_effects::target_condition_words(data, &full.target_conditions)?);
                             parts.push(needs.wording(|id| Some(c.active_toggles.contains(&id))));
                             let parts: Vec<String> = parts.into_iter().filter(|p| !p.is_empty()).collect();
                             if parts.is_empty() { String::new() } else { format!(" ({})", parts.join(", ")) }

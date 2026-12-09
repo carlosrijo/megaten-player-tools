@@ -577,7 +577,10 @@ fn xml_tokusei_def(o: roxmltree::Node, tid: i32) -> Result<TokuseiDef> {
             .into_iter()
             .map(|c| (member_text(c, "SkillConditionType"), member_text(c, "Value").and_then(|s| crate::fmt::parse_i32(&s)).unwrap_or(0)))
             .collect(),
-        target_conditions: !member_objects(o, "SkillTargetConditions").is_empty(),
+        target_conditions: member_objects(o, "SkillTargetConditions")
+            .into_iter()
+            .map(|c| (member_text(c, "SkillConditionType"), member_text(c, "Value").and_then(|s| crate::fmt::parse_i32(&s)).unwrap_or(0)))
+            .collect(),
         correct: member_objects(o, "CorrectValues")
             .into_iter()
             .chain(member_objects(o, "TokuseiCorrectValues"))
@@ -596,7 +599,9 @@ pub struct TokuseiDef {
     pub target: String,
     pub conditions: Vec<TokCond>,
     pub skill_conditions: Vec<(Option<String>, i32)>,
-    pub target_conditions: bool,
+    /// What the enemy (the skills target) must be: the same kinds as skill_conditions (DEMON_RACE, DEMON_FAMILY,
+    /// ENEMY_LNC...), worded by [crate::calc::item_effects::target_condition_words].
+    pub target_conditions: Vec<(Option<String>, i32)>,
     pub correct: Vec<TokValue>,
     pub aspects: Vec<TokValue>,
     pub from_client_text: bool,
@@ -1975,7 +1980,7 @@ fn parse_client_tokusei(id: i32, parsed: &str) -> Option<TokuseiDef> {
         if correct.iter().chain(aspects.iter()).any(|v| v.action.is_some() && v.id.as_deref() != Some("EFFECT_POWER")) {
             return None;
         }
-    }    Some(TokuseiDef { id, target, conditions: Vec::new(), skill_conditions: skill, target_conditions: false, correct, aspects, from_client_text: true })
+    }    Some(TokuseiDef { id, target, conditions: Vec::new(), skill_conditions: skill, target_conditions: Vec::new(), correct, aspects, from_client_text: true })
 }
 
 /// A linked condition ("tokusei N applies") points at the skill that lists N: Radiant Hands (a switch) lists

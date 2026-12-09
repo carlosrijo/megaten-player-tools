@@ -109,6 +109,41 @@ static RE_ITEM_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"Item ID:\s*(\
 static RE_HOW_SPLIT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s*(?:\|\||;;|>)\s*").expect("how split"));
 static RE_DIGITS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\d+").expect("digits"));
 static RE_JP_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"JP name:[^;]*;?").expect("jp name"));
+
+/// The sheet's "how obtained" without its Japanese ticket names. The sheet writes a ticket's English name and its
+/// Japanese one side by side ("Normal > Prosperity Symbol DT · 隆盛のシンボルData Ticket · Item ID: 27369", or the
+/// Japanese first: "Satan Finish > ブライダル・深紅チケット · Bridal Avatar (Crimson) DT"), so a Japanese name gives way
+/// to the English beside it (taking over its route, "Satan Finish > Bridal Avatar (Crimson) DT"). A Japanese name with no
+/// English beside it stays.
+fn sheet_how_english(how: &str) -> String {
+    use crate::data::game_data::has_japanese;
+    let plain = |s: &str| !s.is_empty() && !has_japanese(s) && !s.starts_with("Item ID") && !s.starts_with("Also ") && !s.starts_with("aka ");
+    let mut segs: Vec<String> = how.split(" · ").map(str::to_string).collect();
+    let mut i = 0;
+    while i < segs.len() {
+        let (route, last) = match segs[i].rsplit_once(" > ") {
+            Some((r, l)) => (Some(r.to_string()), l.to_string()),
+            None => (None, segs[i].clone()),
+        };
+        if !has_japanese(&last) {
+            i += 1;
+            continue;
+        }
+        if route.is_none() && i > 0 && plain(&segs[i - 1]) {
+            segs.remove(i); // the English came first
+            continue;
+        }
+        if i + 1 < segs.len() && plain(&segs[i + 1]) && !segs[i + 1].contains(" > ") {
+            let en = segs.remove(i + 1);
+            segs[i] = match route {
+                Some(r) => format!("{r} > {en}"),
+                None => en,
+            };
+        }
+        i += 1;
+    }
+    segs.join(" · ")
+}
 static RE_NOTE_SPLIT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[;]|\s/\s").expect("note split"));
 static RE_SEASON: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{4})\d{2}_(.+)$").expect("season"));
 /// "Hand over Abyss Seed to Yagiya in Suginami Tunnels", "Hand over A + 20 × B to ...": what a fusion plugin is traded
@@ -1245,7 +1280,7 @@ pub fn build(data: Arc<GameData>, decoded: &str, sheet_tsv: Option<&str>, out_fi
             let mut src = Obj::new();
             src.insert("sheet".into(), json!("SnowSheet gear reference"));
             src.insert("tab".into(), json!(f(&p, "tab")));
-            src.insert("how".into(), json!(flat(&how_raw)));
+            src.insert("how".into(), json!(sheet_how_english(&flat(&how_raw))));
             // the ticket the sheet names (by "Item ID: n", or by its name), and where the game data says that ticket comes from
             let mut ticket = 0;
             if let Some(idm) = RE_ITEM_ID.captures(&how_raw) {
@@ -1310,7 +1345,18 @@ pub fn build(data: Arc<GameData>, decoded: &str, sheet_tsv: Option<&str>, out_fi
                 }
                 let mut so = Obj::new();
                 so.insert("id".into(), json!(0));
-                so.insert("name".into(), json!(f(&p, "item_name")));
+                // "クリスタルゲート・D / Crystal Gate (Digitalize)": the sheet's Japanese name and its English; the English is
+                // the name, the Japanese kept as `ja` like the client's Japanese-only names (the page greys such a name)
+                let sheet_name = f(&p, "item_name");
+                match sheet_name.split_once(" / ").filter(|(ja, en)| crate::data::game_data::has_japanese(ja) && !crate::data::game_data::has_japanese(en)) {
+                    Some((ja, en)) => {
+                        so.insert("name".into(), json!(en.trim()));
+                        so.insert("ja".into(), json!(ja.trim()));
+                    }
+                    None => {
+                        so.insert("name".into(), json!(sheet_name));
+                    }
+                }
                 so.insert("kind".into(), json!("Gear"));
                 so.insert("slot".into(), json!(f(&p, "equip_slot_type")));
                 so.insert("gender".into(), json!(f(&p, "mf_restriction")));

@@ -253,7 +253,7 @@ pub fn generate(data: &GameData) -> Result<(usize, std::path::PathBuf)> {
             continue;
         }
         let Some(def) = data.tokusei_full(id)? else { continue };
-        if def.from_client_text || def.target != "SELF" || !def.skill_conditions.is_empty() || def.target_conditions {
+        if def.from_client_text || def.target != "SELF" || !def.skill_conditions.is_empty() || !def.target_conditions.is_empty() {
             continue;
         }
         let values: Vec<&TokValue> = def.correct.iter().chain(def.aspects.iter()).collect();

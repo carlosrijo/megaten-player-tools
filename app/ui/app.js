@@ -5019,7 +5019,7 @@
         body.append(h('tr', { class: 'row-click' + (open ? ' open' : ''), onclick: (ev) => { if (!ev.target.closest('button')) toggle(); } },
           h('td', null, h('button', { type: 'button', class: 'row-btn', 'aria-expanded': String(open), onclick: toggle },
             h('span', { class: 'chev' }, icon('chevron')), ddbImg(it.icon, 28, 'dcm-icon gdb-icon'), h('span', null, tlName(it.name, it.ja, 'item'), it.sheetOnly ? h('span', { class: 'src-count', text: 'sheet only' }) : null,
-              it.ja ? h('span', { class: 'key-jp', lang: 'ja', text: it.ja }) : null))),
+              isJa(it.ja) ? h('span', { class: 'key-jp', lang: 'ja', text: it.ja }) : null))),
           h('td', null, type || h('span', { class: 'zero', text: '—' })),
           // the start of the description when nothing else is known; greyed when that description is BABEL's translation
           h('td', { class: (gives ? 'gdb-gives' : 'zero') + (it.descJa && !it.all.length && !it.tarot.length && !it.soul.length && !it.gives.length ? ' tl-name' : ''), text: gives || '—' }),
@@ -5108,7 +5108,9 @@
       return page;
     }
     const items = G.data.items.filter((it) => it.kind === 'Enchant' && (it.tarot.length || it.soul.length));
-    const fits = (it, slot) => slot === 'all' || (it.tarotOn || []).includes(slot) || (it.soulOn || []).includes(slot);
+    // the piece filter goes by the soul side when the item has one (soul stones, demon crystals: a crystal's tarot side
+    // goes on nearly every piece, so it would let them all through), by the tarot side for tarot-only items
+    const fits = (it, slot) => slot === 'all' || ((it.soul.length ? it.soulOn : it.tarotOn) || []).includes(slot);
     const pass = (it, kind, slot) => (!D.known || it.known) && (kind === 'all' || tsdKind(it) === kind) && fits(it, slot);
     const whereText = (it) => (it.get.length ? (it.get[0].k === 'Open' ? `Open ${it.get[0].t}` : `${it.get[0].k}: ${it.get[0].t}`) : it.how.length ? it.how[0] : it.quests.length ? `Quest: ${it.quests[0]}` : '');
     const kindChips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter by how it fuses in' });
@@ -5147,7 +5149,7 @@
         body.append(h('tr', { class: 'row-click' + (open ? ' open' : ''), onclick: (ev) => { if (!ev.target.closest('button')) toggle(); } },
           h('td', null, h('button', { type: 'button', class: 'row-btn', 'aria-expanded': String(open), onclick: toggle },
             h('span', { class: 'chev' }, icon('chevron')), ddbImg(it.icon, 28, 'dcm-icon gdb-icon'), h('span', null, tlName(it.name, it.ja, 'item'),
-              it.ja ? h('span', { class: 'key-jp', lang: 'ja', text: it.ja }) : null))),
+              isJa(it.ja) ? h('span', { class: 'key-jp', lang: 'ja', text: it.ja }) : null))),
           D.kind === 'soul' ? null : side('tarot', it.tarot, it.tarotOn), D.kind === 'tarot' ? null : side('soul', it.soul, it.soulOn),
           h('td', { class: src ? '' : 'zero', text: src || 'Not known' })));
         if (open) body.append(h('tr', { class: 'detail-row' }, h('td', { colspan: cols().length }, gearDbDetail(it))));
@@ -5750,7 +5752,12 @@
   /** A name BABEL translated (or repaired) because the game has it only in Japanese or garbled: greyed out, with the game's
    *  own name in its tooltip. `ja` is that name (skills, demons, growth types: skill-names-en.tsv, demon-names-en.tsv,
    *  growth-names-en.tsv); without it the name is the game's and shows as it is. */
-  const TL_TIP = (ja, what) => `BABEL's translation: the game has no English name for this ${what}. In game it is called ${ja}`;
+  // Japanese (kana or kanji; the middle dot alone is not): the client's own text for a translated name. A "ja" that is not
+  // Japanese is the client's garbled English (Greek letters stored as half-width kana: "Type ﾎｲ" for "Type β"), which gets no
+  // Japanese line under the name and its own tooltip.
+  const isJa = (s) => !!s && /[\u3040-\u309f\u30a0-\u30fa\u30fc-\u30ff\u3400-\u9fff]/.test(s);
+  const TL_TIP = (ja, what) => (isJa(ja) ? `BABEL's translation: the game has no English name for this ${what}. In game it is called ${ja}`
+    : `BABEL's fix: the game shows this ${what}'s name garbled. In game it reads ${ja}`);
   const tlName = (name, ja, what, tag = 'span') => (ja ? h(tag, { class: 'tl-name', 'data-tip': TL_TIP(ja, what), text: name }) : h(tag, { text: name }));
   /** A description BABEL translated because the game's is Japanese (`descJa`: skill-db, demon-db, gear-db, dungeons):
    *  greyed out, the game's own text in the tooltip. */
@@ -5942,7 +5949,7 @@
       const cell = (v, cls) => h('td', { class: (cls || 'num') + (v ? '' : ' zero'), text: v || '—' });
       body.append(h('tr', { class: 'row-click' + (open ? ' open' : ''), onclick: (ev) => { if (!ev.target.closest('button')) toggle(); } },
         h('td', null, h('button', { type: 'button', class: 'row-btn', 'aria-expanded': String(open), onclick: toggle },
-          h('span', { class: 'chev' }, icon('chevron')), sklIcon(x), h('span', null, sklName(x), x.el ? h('span', { class: 'src-count', text: x.el }) : null, x.ja ? h('span', { class: 'key-jp', lang: 'ja', text: x.ja }) : null))),
+          h('span', { class: 'chev' }, icon('chevron')), sklIcon(x), h('span', null, sklName(x), x.el ? h('span', { class: 'src-count', text: x.el }) : null, isJa(x.ja) ? h('span', { class: 'key-jp', lang: 'ja', text: x.ja }) : null))),
         cell(x.cost, 'dim'), cell(x.cast), cell(x.cd), cell(x.power != null ? String(x.power) : x.heal != null ? `heals ${x.heal}` : ''), cell(x.stiff != null ? fmt(x.stiff) : ''),
         h('td', null, whoSummary(x))));
       if (open) body.append(h('tr', { class: 'detail-row' }, h('td', { colspan: COLS }, sklDetail(x, whoOf(x)))));
