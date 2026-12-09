@@ -813,7 +813,7 @@
     busy: false, scanning: false, lastScan: 0,
     state: { active: null, scanned: false, clients: [], characters: [] },   // who is in game, whose data is shown
     compare: null,
-    over: { open: null, demon: store.get('demon-open') === '1', allChanges: false, switching: null, delSnap: false, deletingSnap: false, aff: store.get('aff') || null },   // (aff: the affinity series shown on its own)   // Overview: the opened stat, demon details shown, every change listed, the demon being switched to
+    over: { open: null, skill: store.get('skill') || null, demon: store.get('demon-open') === '1', allChanges: false, switching: null, delSnap: false, deletingSnap: false, aff: store.get('aff') || null },   // (aff: the affinity series shown on its own)   // Overview: the opened stat, demon details shown, every change listed, the demon being switched to
     demons: null,   // the COMP demons as last listed (the picker shows these at once, then looks at the game again)
     bonus: { q: '', group: 'all', open: new Set() },
     gear: { view: 'pieces', sel: null, cols: {}, colq: '', sort: null, short: Q.has('short') ? Q.get('short') === '1' : store.get('short') === '1' },
@@ -996,6 +996,107 @@
     clearTimeout(liveSheetTimer);
     liveSheetTimer = setTimeout(() => { if (S.v && S.data) host.call('livePanelSheet', { sheet: liveSheet() }).catch(() => {}); }, 50);
   }
+  /**
+   * Bonuses that count only for one kind of skill ("Rapid skills only": the SAULT-02 + set's TA, pursuit and LB cap) or
+   * only with a Bonded partner ("When Partner's Friendship is at Bonded": Cedric Top's crit, on TACT-02 +) are kept in
+   * the Bonuses page's "Only in some fights" rows. Key stats adds them to the line of the same name when they apply:
+   * the kind of skill picked above the sheet (`S.over.skill`, none by default), and a summoned partner as friendly as
+   * the bonus asks (its familiarity, read from the game: 10000 is "Bonded"). The server checks the summoned partner
+   * (TokuseiManager: no partner out, no bonus), so partner bonuses never count while digitalized. A part counts only
+   * when every condition in its note is met; any other condition (an enemy, a named skill, a toggle) keeps it out.
+   */
+  const SKILL_KINDS = ['Attack', 'Spin', 'Rush', 'Shot', 'Rapid', 'Guard', 'Counter', 'Dodge'];
+  const BONDED = 10000;
+  const ONLY_GROUP = 'Only in some fights';
+  /** What one condition of a part's note asks: { kind: [skill kinds] } or { fam: [min, exact] }, or null (another condition). */
+  const condOf = (c) => {
+    let m = /^([A-Za-z]+(?:\/[A-Za-z]+)*) skills only$/.exec(c);
+    if (m && m[1].split('/').every((x) => SKILL_KINDS.includes(x))) return { kind: m[1].split('/') };
+    if (/^when partner's friendship is at "bonded"$/i.test(c)) return { fam: [BONDED, false] };
+    m = /^with partner familiarity (\d+)(\+)?$/.exec(c);
+    return m ? { fam: [+m[1], !m[2]] } : null;
+  };
+  /** The summoned partner and its friendship (null when nobody is out, while digitalized, or it wasn't read yet). */
+  const partnerNow = () => {
+    if (digi()) return null;
+    const d = S.demons ? S.demons.find((x) => x.summoned) : S.data.summoned;
+    return d && d.summoned !== false && Number.isFinite(d.familiarity) ? d : null;
+  };
+  /**
+   * The "Only in some fights" parts that count now for the line whose Bonuses row is `base` (`unit` its unit), each as
+   * { p, why: 'kind' | 'partner' }. With `noLine`, parts of rows that are no Key stats line (Skill modifier) are listed
+   * too, and their "not counted" note is let through: what else the picked kind of skill gets.
+   */
+  function condParts(base, unit, opts) {
+    const kind = S.over.skill || null, partner = partnerNow(), fam = partner ? n0(partner.familiarity) : null, out = [];
+    for (const r of (S.data.bonuses || [])) {
+      if (r.group !== ONLY_GROUP || (base !== null && (!String(r.bonus).startsWith(base + ' (') || (r.unit || '') !== (unit || '')))) continue;
+      for (const p of (r.parts || [])) {
+        if (isTrue(p.digi) && !digi()) continue;
+        let why = null, ok = true;
+        for (const c of String(p.note || '').split(/;\s*/).filter(Boolean)) {
+          if (opts && opts.noLine && /^not counted\b/.test(c)) continue;
+          const w = condOf(c);
+          if (w && w.kind && kind && w.kind.includes(kind)) why = why || 'kind';
+          else if (w && w.fam && fam !== null && (w.fam[1] ? fam === w.fam[0] : fam >= w.fam[0])) why = why || 'partner';
+          else { ok = false; break; }
+        }
+        if (ok && why) out.push({ p, row: r, why });
+      }
+    }
+    return out;
+  }
+  /** Which kinds of skill have bonuses of their own here, each with how many parts it would add to Key stats lines. */
+  function skillKinds() {
+    const n = new Map();
+    for (const r of (S.data.bonuses || [])) {
+      if (r.group !== ONLY_GROUP) continue;
+      for (const p of (r.parts || [])) for (const c of String(p.note || '').split(/;\s*/)) {
+        const w = condOf(c);
+        if (w && w.kind) w.kind.forEach((x) => n.set(x, (n.get(x) || 0) + 1));
+      }
+    }
+    return SKILL_KINDS.filter((x) => n.has(x)).map((x) => [x, n.get(x)]);
+  }
+  /** Gear, expertise or demon: which series a bonus part belongs to (its swatch on the opened line). */
+  const seriesOf = (p) => (p.kind === 'expertise' || p.kind === 'clan' ? 'exp' : p.kind === 'summoned' || p.kind === 'demon' ? 'demon' : 'gear');
+  const SERIES_NAME = { gear: 'Gear', exp: 'Expertise', demon: 'Demon' };
+  /** A Key stats line's sources from `condParts`: [swatch, name, value] per series and reason ("Gear, Rapid skills only"). */
+  function condSources(cond) {
+    const out = new Map(), partner = partnerNow();
+    for (const c of cond || []) {
+      const s = seriesOf(c.p);
+      const name = `${SERIES_NAME[s]}, ` + (c.why === 'kind' ? `${S.over.skill} skills only`
+        : partner && n0(partner.familiarity) >= BONDED ? `${partner.name} is Bonded` : `${partner ? partner.name : 'partner'}’s friendship`);
+      const key = s + '|' + name;
+      out.set(key, ['sw-' + s, name, round2((out.has(key) ? out.get(key)[2] : 0) + n0(c.p.value))]);
+    }
+    return [...out.values()];
+  }
+
+  /**
+   * Above Key stats: one chip per kind of skill that has bonuses of its own (with how many), and "Any skill" (the
+   * default: only what counts for every skill). Picking one adds its bonuses to the lines; the live window follows.
+   * Under the chips, what the picked kind also gets that is no Key stats line (the SAULT-02 + set's "Rapid skills'
+   * Modifier +100", which raises the skill's own modifier).
+   */
+  function skillPicker() {
+    const kinds = skillKinds();
+    if (!kinds.length) return null;
+    const pick = (k) => { S.over.skill = k; store.set('skill', k || ''); render(); if (S.live && S.live.running) sendLiveSheet(); };
+    const chip = (k, label, n, tip) => h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String((S.over.skill || null) === k), 'data-tip': tip, onclick: () => pick(k) },
+      label, n ? h('span', { class: 'count', text: String(n) }) : null);
+    const lines = new Set(SHEET.flat().flatMap(([, stats]) => stats.map(([k]) => { const r = S.v.by[k]; const b = r && bonusRowOf(k, r.label, r.unit); return b ? b.bonus : null; })).filter(Boolean));
+    const also = S.over.skill ? condParts(null, null, { noLine: true }).filter((c) => c.why === 'kind' && ![...lines].some((b) => String(c.row.bonus).startsWith(b + ' ('))) : [];
+    return h('div', { class: 'sheet-kinds' },
+      h('div', { class: 'chips', role: 'group', 'aria-label': 'Count the bonuses for one kind of skill' },
+        h('span', { class: 'sheet-kinds-label', text: 'Count bonuses for' }),
+        chip(null, 'Any skill', 0, 'Only the bonuses that count for every skill'),
+        kinds.map(([k, n]) => chip(k, `${k} skills`, n, `Also count the ${n} bonus${n === 1 ? '' : 'es'} that only work with ${k} skills (they are on the Bonuses page, under “Only in some fights”)`))),
+      also.length ? h('p', { class: 'note', text: `${S.over.skill} skills also get: ` + also.map((c) => `${String(c.row.bonus).replace(/ \(.*$/, '')} ${fmt(c.p.value, c.row.unit, true)} (${c.p.source})`).join(', ')
+        + '. These are not Key stats lines.' }) : null);
+  }
+
   /** One combat stat in the current mode. */
   function stat(k) {
     let r = S.v.by[k];
@@ -1003,7 +1104,13 @@
     if (k === 'xp_partner') r = { ...r, exp: digi() ? 0 : partnerXp(bonusRowOf(k, r.label, r.unit)).value };
     const gear = digi() ? r.gearDigi : r.gear;
     const demonNow = digi() ? r.demon : 0, summonedNow = digi() ? 0 : r.summoned, statsNow = digi() ? r.statsDigi : r.stats, liveNow = n0(digi() ? r.liveDigi : r.live);
-    return { ...r, gearNow: gear, demonNow, summonedNow, statsNow, liveNow, total: round2(gear + r.exp + demonNow + summonedNow + statsNow + liveNow), extra: round2(r.gearDigi - r.gear) };
+    // the bonuses for the picked kind of skill, and for a Bonded partner (see condParts)
+    const row = bonusRowOf(k, r.label, r.unit);
+    const cond = condParts(row ? row.bonus : BONUS_NAME[k] || r.label, r.unit);
+    const sum = (why) => round2(cond.filter((c) => c.why === why).reduce((a, c) => a + n0(c.p.value), 0));
+    const kindNow = sum('kind'), partnerNowV = sum('partner');
+    return { ...r, gearNow: gear, demonNow, summonedNow, statsNow, liveNow, kindNow, partnerNow: partnerNowV, cond,
+      total: round2(gear + r.exp + demonNow + summonedNow + statsNow + liveNow + kindNow + partnerNowV), extra: round2(r.gearDigi - r.gear) };
   }
 
   // ---------- tooltip ----------
@@ -2261,7 +2368,9 @@
         : px.value ? `${px.demon.name} is ${px.demon.race}: the Sympathy skill for that race adds this to its XP.`
         : `${px.demon.name} is ${px.demon.race}, and no Sympathy skill you have covers that race (${px.races.length ? 'they cover ' + px.races.join(', ') : 'you have no Sympathy skill yet'}).`;
       const srcs = [['sw-gear', 'Gear', r.gearNow], ['sw-exp', px ? 'Demonology Sympathy' : expShareName(bonusRow0), r.exp], ...(digi() && DG ? [['sw-demon', DG.demon, r.demonNow]] : []),
-        ...(!digi() ? [['sw-demon', summonedName(), r.summonedNow]] : []), ['sw-base', 'Your stats', r.statsNow], ['sw-live', 'Active effects', r.liveNow]].filter(([, , v]) => v);
+        ...(!digi() ? [['sw-demon', summonedName(), r.summonedNow]] : []), ['sw-base', 'Your stats', r.statsNow], ['sw-live', 'Active effects', r.liveNow],
+        // the picked kind of skill's own bonuses, and the partner-friendship ones, one line per series
+        ...condSources(r.cond)].filter(([, , v]) => v);
       const open = S.over.open === k;
       // a bar only where there is a cap, so every bar on the sheet means the same thing: how close to the cap
       // (full and soft red when past it, with an "Over cap" tag beside the name; by how much is in the tooltip and under the opened line)
@@ -2281,8 +2390,8 @@
         h('span', null, name, note ? h('small', { text: note }) : null), h('b', { text: value }));
       return [row, h('div', { class: 'sheet-detail' },
         srcs.length ? srcs.map(([cls, name, v]) => line(cls, name, f(v),
-          cls === 'sw-gear' && r.extra ? (digi() ? `${f(r.extra)} of it only while digitalized` : `${f(r.extra)} more while digitalized`)
-            : cls === 'sw-exp' ? toggleShareText(bonusRow0, 'it')
+          cls === 'sw-gear' && name === 'Gear' && r.extra ? (digi() ? `${f(r.extra)} of it only while digitalized` : `${f(r.extra)} more while digitalized`)
+            : cls === 'sw-exp' && !name.includes(', ') ? toggleShareText(bonusRow0, 'it')   // not on "Expertise, Rapid skills only"
             : name === 'Your stats' ? statsNote(bonusRow0) : null))
           : px ? null : h('p', { class: 'note', text: 'Nothing adds to this yet.' }),
         pxNote ? h('p', { class: 'note', text: pxNote }) : null,
@@ -2305,7 +2414,7 @@
       if (mt) page.append(mt);
       page.append(h('p', { class: 'note', text: 'Its own skills, features, demon equipment and Demon Force are included' + (mt ? ', and its Mitamas' : '') + '. Not included: switch skills, buffs, and bonuses that only count in some fights (those are on the Bonuses page). Your own key stats and affinities are in the Player view.' }));
       return page;
-    }    const sheet = h('section', { class: 'card sheet', 'aria-label': 'Key stats' }, h('div', { class: 'sheet-cols' }, SHEET.map((col) => h('div', { class: 'sheet-col' }, col.map(sheetGroup)))));
+    }    const sheet = h('section', { class: 'card sheet', 'aria-label': 'Key stats' }, skillPicker(), h('div', { class: 'sheet-cols' }, SHEET.map((col) => h('div', { class: 'sheet-col' }, col.map(sheetGroup)))));
 
     // One row under one heading: on the left the stat sheet with What changed (its own heading and snapshot picker)
     // under it, on the right affinity, whose radar and table are about as tall as those two together. Affinity carries

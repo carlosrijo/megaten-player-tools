@@ -812,7 +812,10 @@ impl ItemEffects {
                     Some(stat_labels::AspectShow::Uncounted(name)) => {
                         // shown with its number, never counted: nothing says how the server applies it
                         let mut e = mk(name.to_string(), if ok { Some(value) } else { None }, false, if acond == "inactive" { "inactive" } else { "situational" });
-                        e.cond_note = join(&anote, stat_labels::UNCOUNTED_NOTE);
+                        // the kind of skill it is for, as for the counted ones (the SAULT-02 + set's "Rapid skills'
+                        // Modifier +100" is one of these, under a Rapid action-type condition)
+                        let only = if actions.is_empty() { String::new() } else { format!("{} skills only", actions.join("/")) };
+                        e.cond_note = join(&join(&anote, &only), stat_labels::UNCOUNTED_NOTE);
                         output.push(e);
                         continue;
                     }

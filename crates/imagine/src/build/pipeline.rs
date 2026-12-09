@@ -180,6 +180,9 @@ pub struct CompDemon {
     pub stats: Option<Vec<i32>>,
     /// The 4 demon equipment slots (Epitaph Parts item ids, 0 = empty), for the planners' equipment bars.
     pub equipment_ids: Vec<i32>,
+    /// Friendship with the player when last read (10000 = "Bonded"); None when not read yet. The Overview counts gear's
+    /// partner-friendship bonuses while this demon is summoned and its friendship is high enough.
+    pub familiarity: Option<i32>,
 }
 
 impl CompDemon {
@@ -191,7 +194,7 @@ impl CompDemon {
             "icon": self.icon, "offer": self.offer.as_ref().map(DemonOffer::to_value), "unlock": self.unlock.as_ref().map(DemonUnlock::to_value),
             "loaded": self.loaded, "summoned": self.summoned, "inComp": self.in_comp,
             "growthType": self.growth_type, "reunion": self.reunion, "mitamaType": self.mitama_type, "mitamaRank": self.mitama_rank, "mitamaSlots": self.mitama_slots, "skills": self.skills, "forceStackIds": self.force_stack_ids, "equipmentIds": self.equipment_ids,
-            "stats": self.stats,
+            "stats": self.stats, "familiarity": self.familiarity,
         })
     }
 }
@@ -769,6 +772,7 @@ impl Pipeline {
                 skills: d.skills.clone(),
                 force_stack_ids: d.force_stack.clone().unwrap_or_default(),
                 equipment_ids: d.equipment.clone().unwrap_or_default(),
+                familiarity: d.familiarity,
                 stats: (d.loaded() && d.live_value.len() >= 21)
                     .then(|| [d.max_hp, d.max_mp].into_iter().chain([0usize, 1, 2, 3, 4, 5, 12, 13, 14, 15, 19, 20].into_iter().map(|i| d.live_value[i])).collect()),
             });
