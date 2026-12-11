@@ -683,7 +683,9 @@ marked **inferred** were worked out from how the script fits together rather tha
 ### Tools: Demon Database
 
 Under **Databases → Demons** in the left bar. Every demon you can own (the compendium's 359 and 592 variants such as Open-minded Ishtar) with its picture, race, base level and
-alignment. Click a demon and its details open on **Where to get it**: the places it can be contracted with their
+alignment. Each demon also has a **species**, the group above its race that the game's gear, tarot and soul texts name ("Damage to Magica species
++20%"): Magica is Yoma, Fairy, Demigod, Nocturne and Tyrant, and there are 13 species in all. It shows beside the race, and a row of **Species**
+chips with counts above the list narrows it (the Race list then shows only that species' races); the search finds a species too. Click a demon and its details open on **Where to get it**: the places it can be contracted with their
 levels, its DCM (with a button to the DCM Locator), whether it can be fused (how many two-demon recipes, tri-fusions and
 special fusions make it, the cheapest recipe, and a button that opens it in the Fusion Planner's tree with every way to make it), each
 special fusion with the plugin it needs, each plugin once with where to get it (quest, exchange; a quest has a button
