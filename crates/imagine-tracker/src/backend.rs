@@ -232,8 +232,8 @@ impl Backend {
     }
 
     /// Capture live's quick read after a gear or stats change (`Pipeline::live_snapshot`).
-    pub fn live_snapshot(&self, name: &str, character_dir: &Path, csv: &str, keep_digitalize: bool) -> Result<()> {
-        self.pipe(character_dir).live_snapshot(name, csv, keep_digitalize).map(|_| ())
+    pub fn live_snapshot(&self, name: &str, character_dir: &Path, csv: &str, keep_digitalize: bool, session: &mut Option<imagine::build::pipeline::LiveSession>) -> Result<()> {
+        self.pipe(character_dir).live_snapshot(name, csv, keep_digitalize, session).map(|_| ())
     }
 
     /// The page data again, only the parts a change of the character touches (`Pipeline::rebuild_some`).

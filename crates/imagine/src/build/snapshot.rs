@@ -30,6 +30,17 @@ use super::csv::CsvTable;
 use super::dashboard::parse_datetime;
 use super::digitalize_demon::{DigitalizeSave, iso_s};
 
+/// When a snapshot looks for the Information window (see the module notes).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowUse {
+    /// always (Take snapshot)
+    Always,
+    /// never (Take snapshot's "ignore the window")
+    Never,
+    /// only when a worn piece has neither its item record nor a saved tooltip (Capture live)
+    IfNeeded,
+}
+
 pub const DEMON_COLUMN: &str = "Digitalize demon";
 pub const DEMON_RECORD_COLUMN: &str = "Digitalize demon record";
 pub const GEAR_IDS_COLUMN: &str = "Gear ids";
@@ -137,6 +148,12 @@ impl Snapshot {
     /// the read). Capture live's quick read after a gear or stats change, when the game's digitalize flag and demon
     /// have not changed since its last whole read.
     pub fn take_with(&self, name: &str, csv_path: &str, ignore_window: bool, keep_digitalize: bool) -> Result<SnapshotResult> {
+        self.take_using(name, csv_path, if ignore_window { WindowUse::Never } else { WindowUse::Always }, keep_digitalize)
+    }
+
+    /// [`Self::take_with`], with `window` saying when the Information window is looked for (a search over all memory,
+    /// about 0.7 s with the memory copy it starts). Capture live passes [`WindowUse::IfNeeded`].
+    pub fn take_using(&self, name: &str, csv_path: &str, window: WindowUse, keep_digitalize: bool) -> Result<SnapshotResult> {
         let store: &Store = &self.ctx.store;
         let data = &*self.ctx.data;
         let proc = client_reader::find_client(name)?;
@@ -147,20 +164,31 @@ impl Snapshot {
         let now = Local::now().naive_local();
 
         let known_items = data.items()?;
-        let mut win = log::timed("snapshot: Information window", || client_reader::read_info_window(&mem, name, |id| known_items.contains_key(&id)), |w| if w.is_some() { "open".into() } else { "not open".into() });
-        // A closed window's block can linger; only trust it if its items match the live gear grid.
-        let grid = log::timed("snapshot: worn gear", || client_reader::live_gear(&mem), |g| match g {
+        // (Capture live hands the worn gear over through `remember`, read from the objects it already knows)
+        let grid = log::timed("snapshot: worn gear", || mem.remember("live gear", || client_reader::live_gear(&mem)), |g| match g {
             Some(g) => format!("found, {} of 15 slots worn, item records {}", g.ids.iter().filter(|&&i| i > 0).count(), g.records_text()),
             None => "not found".into(),
         });
         let live: Option<Vec<i32>> = grid.as_ref().map(|g| g.ids.clone());
+        let mut tips = store.load_tooltip_cache()?;
+        // IfNeeded: only when a worn piece has neither its record read nor a saved tooltip (the window is the only other
+        // place its bonus lines can come from); the stats come from the status object either way
+        let read_window = match window {
+            WindowUse::Always => true,
+            WindowUse::Never => false,
+            WindowUse::IfNeeded => grid.as_ref().is_none_or(|g| g.slots_without_record().into_iter().any(|k| tip_text(&tips, g.ids[k]).is_empty())),
+        };
+        let mut win = if read_window {
+            log::timed("snapshot: Information window", || client_reader::read_info_window(&mem, name, |id| known_items.contains_key(&id)), |w| if w.is_some() { "open".into() } else { "not open".into() })
+        } else {
+            crate::log_info!("snapshot: Information window: not looked for ({})", if window == WindowUse::Never { "ignored" } else { "every worn piece is known" });
+            None
+        };
+        // A closed window's block can linger; only trust it if its items match the live gear grid.
         if let (Some(w), Some(l)) = (&win, &live) {
             if w.items != *l {
                 win = None;
             }
-        }
-        if ignore_window {
-            win = None;
         }
 
         // Game's equipment-set table (static game data): re-read once per client start.
@@ -192,7 +220,6 @@ impl Snapshot {
             }
             digi
         };
-        let mut tips = store.load_tooltip_cache()?;
         // Digitalized or not is the game's own flag (the progress object's digitalized demon), not whether that demon's
         // record was found: when the record isn't loaded, the saved demon stands in and its object id doesn't match,
         // and the demon-inflated stats would be saved as the character's own.
@@ -252,7 +279,7 @@ impl Snapshot {
             r.while_digitalized = true;
         }
         let own_status = if win.is_none() && !digitalized_when_taken && live.is_some() {
-            log::timed("snapshot: own stats", || client_reader::read_own_status(&mem, false), |s| if s.is_some() { "found".into() } else { "not found".into() })
+            log::timed("snapshot: own stats", || mem.remember("own status", || client_reader::read_own_status(&mem, false)), |s| if s.is_some() { "found".into() } else { "not found".into() })
         } else {
             None
         };
