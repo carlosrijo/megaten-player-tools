@@ -10,7 +10,8 @@
 //! time) as its "length". Those items' two numbers tie the effects clock to the wall clock (within about a minute: the
 //! client sets the expiry from the time left when the server told it), so they are used to place the others' ends.
 //! Without one, the latest start of a timed effect stands in for "now" on that clock (a timed effect can't have started
-//! after it is seen), which can make an end look later than it is.
+//! after it is seen), which can make an end look later than it is. A live capture does better: it keeps the frame clock
+//! and works out the effects clock exactly once an effect goes on while it watches ([`LiveSave::from_read_clock`]).
 
 use crate::data::memfs::MemPath;
 use std::collections::HashMap;
@@ -50,11 +51,20 @@ pub struct LiveSave {
 impl LiveSave {
     /// From the game's list read at `now` (Unix seconds).
     pub fn from_read(list: &[LiveStatus], now: i64) -> LiveSave {
+        Self::from_read_clock(list, now, None)
+    }
+
+    /// From the game's list read at `now` (Unix seconds), with the effects clock now when it is known exactly
+    /// (`game_clock::BuffClock`, kept over a live capture's ticks). Without it the clock is placed from the
+    /// day-long items, which were 21.5 s ahead on Rubito on 2026-12-10: a 30-s Pulse then read as gone after 8 s.
+    pub fn from_read_clock(list: &[LiveStatus], now: i64, effects_clock: Option<f64>) -> LiveSave {
         // the effects clock now: day-long items say it (expiry - time left), else the latest start of a timed effect
         let mut anchors: Vec<f64> = list.iter().filter(|s| s.duration >= UNIX_LENGTH && s.expiry >= 0.0).map(|s| s.expiry as f64 - (s.duration as f64 - now as f64)).collect();
         anchors.sort_by(f64::total_cmp);
-        let rough = anchors.is_empty();
-        let clock = if rough {
+        let rough = anchors.is_empty() && effects_clock.is_none();
+        let clock = if let Some(c) = effects_clock {
+            c
+        } else if anchors.is_empty() {
             list.iter().filter(|s| s.duration < UNIX_LENGTH && s.expiry >= 0.0).map(|s| s.expiry as f64 - s.duration as f64 / 1000.0).fold(f64::NAN, f64::max)
         } else {
             anchors[anchors.len() / 2]
@@ -324,6 +334,19 @@ mod tests {
         assert_eq!(s.statuses[1].ends, Some(now + 600));
         assert_eq!(s.statuses[2].ends, None);
         assert_eq!(s.active(now + 601).count(), 2);
+    }
+
+    #[test]
+    fn an_exact_effects_clock_wins_over_the_day_long_items() {
+        let now = 1_796_800_000;
+        // the card puts the clock at 100,000, but it really reads 99,978.5 (the card 21.5 s ahead, as on Rubito
+        // 2026-12-10): a Pulse put on at 99,978 (30 s) ends in 29.5 s, not in 8 s
+        let list = [st(1088, (now + 30_000) as u32, 130_000.0), st(411, 30_000, 100_008.0)];
+        assert_eq!(LiveSave::from_read(&list, now).statuses[1].ends, Some(now + 8));
+        let s = LiveSave::from_read_clock(&list, now, Some(99_978.5));
+        assert!(!s.rough);
+        assert_eq!(s.statuses[1].ends, Some(now + 30));
+        assert_eq!(s.statuses[0].ends, Some(now + 30_000));
     }
 
     #[test]

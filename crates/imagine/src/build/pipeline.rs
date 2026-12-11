@@ -36,6 +36,9 @@ pub struct LiveSession {
     equips: Vec<i64>,
     equips_found: std::time::Instant,
     last: Option<Vec<(i32, i32, Option<i64>)>>,
+    /// the game's frame clock (`game_clock::find_clock`) and the effects clock worked out from it over the ticks
+    clock_at: Option<i64>,
+    buffs: crate::game::game_clock::BuffClock,
 }
 
 /// The parts of the page data a rebuild may leave out ([`Pipeline::rebuild_some`]).
@@ -479,7 +482,8 @@ impl Pipeline {
                 let mem = GameMemory::new(p.id())?;
                 let own = dr::find_own_at(&mem).ok_or_else(|| user_error(format!("{name} isn't logged in right now.")))?;
                 let equips = client_reader::own_equipment_at(&mem);
-                *session = Some(LiveSession { mem, own, equips, equips_found: std::time::Instant::now(), last: None });
+                let clock_at = crate::game::game_clock::find_clock(&mem);
+                *session = Some(LiveSession { mem, own, equips, equips_found: std::time::Instant::now(), last: None, clock_at, buffs: Default::default() });
             }
             let s = session.as_mut().expect("set above");
             let (Some(list), Some(vitals)) = (dr::read_statuses(&s.mem, s.own), dr::read_live_vitals(&s.mem, s.own)) else {
@@ -490,13 +494,21 @@ impl Pipeline {
                 }
                 return Err(user_error(format!("Couldn't read {name} right now.")));
             };
-            let save = crate::calc::live_effects::LiveSave::from_read(&list, chrono::Utc::now().timestamp());
+            // the effects clock, exact once an effect went on (or was refreshed) while watched; else the day-long items
+            // place it (up to about half a minute off)
+            use crate::game::game_clock as rr;
+            let frame = s.clock_at.and_then(|c| rr::clock_now(&s.mem, c));
+            let timed: Vec<rr::Status> = list.iter().map(|x| rr::Status { id: x.id, duration: x.duration, expiry: x.expiry }).collect();
+            let effects_clock = frame.and_then(|f| s.buffs.update(f, &timed)).filter(|_| s.buffs.exact());
+            let save = crate::calc::live_effects::LiveSave::from_read_clock(&list, chrono::Utc::now().timestamp(), effects_clock);
             let key: Vec<(i32, i32, Option<i64>)> = save.statuses.iter().map(|x| (x.id, x.stack, x.ends)).collect();
-            // an end that moves by under 30 s is the same effect (the clock is placed from rounded numbers)
+            // an end that moves by less than this is the same effect: with the exact clock a refresh (a Pulse recast moves
+            // its end by a few seconds) is saved; the day-long items' clock is placed from rounded numbers
+            let slack = if effects_clock.is_some() { 3 } else { 30 };
             let same = s.last.as_ref().is_some_and(|l| {
                 l.len() == key.len()
                     && l.iter().zip(&key).all(|(a, b)| a.0 == b.0 && a.1 == b.1 && match (a.2, b.2) {
-                        (Some(x), Some(y)) => (x - y).abs() < 30,
+                        (Some(x), Some(y)) => (x - y).abs() < slack,
                         (x, y) => x == y,
                     })
             });
