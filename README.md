@@ -458,6 +458,11 @@ Tarot and Soul columns sort by the pieces they go on). Click a row for the item'
 as in the Item Database. Effects and the pieces each side goes on come from the IMAGINE client's enchant table; where to
 get it is traced through the public server data, as in the Item Database.
 
+An effect that needs something of your character says so on its line, here and in the Item Database: "(if you are
+NEUTRAL)", "(level 70+)", "(needs Class 3 Bless)". A value that grows with your level is given per level: "Vitality +0.1
+per level" is +9.9 at level 99. The databases are written for no character in particular, so they never decide or work
+it out for you; the Gear page, Bonuses and the Character Planner do, with your alignment, level and expertise.
+
 ### Tools: Fusion Planner
 
 Under **Planners → Fusion** in the left bar. Two views:

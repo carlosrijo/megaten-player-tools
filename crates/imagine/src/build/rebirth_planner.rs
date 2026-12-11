@@ -317,7 +317,9 @@ fn equipment_json(data: &GameData, item_name: &dyn Fn(i32) -> Result<String>) ->
 /// with it (`effects_bytes`).
 pub fn effects_json(data: std::sync::Arc<GameData>) -> Result<Value> {
     use crate::calc::item_effects::ItemEffects;
-    let fx = ItemEffects::new(std::sync::Arc::clone(&data), "", 1, IndexMap::new());
+    // for no demon in particular: a requirement on its alignment stays on the line (decided for an empty alignment it
+    // counted as Neutral, and what a Neutral meets lost its note)
+    let fx = ItemEffects::for_anyone(std::sync::Arc::clone(&data));
     let t = data.demons()?;
     let index: std::collections::HashMap<String, i32> = rows("correct-table.tsv")?.iter().filter(|r| r.len() > 1).map(|r| (r[1].trim().to_string(), int(&r[0]))).collect();
     // the 14 stats of the page's table (RBP_STAT_IDX): an unconditional change to one of them is applied there

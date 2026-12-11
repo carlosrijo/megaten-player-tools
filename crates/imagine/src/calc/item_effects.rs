@@ -337,11 +337,24 @@ pub struct ItemEffects {
     /// The final stats of whoever gets the effects (CorrectTbl id -> value, e.g. "LUCK"), for the CORRECT_TABLE(_DIVIDE)
     /// multipliers ("Strength +100 ÷ Luck"); empty = not known here.
     stats: IndexMap<String, f64>,
+    /// Nobody in particular ([`ItemEffects::for_anyone`]): what the character must be (alignment, level, expertise) is
+    /// never decided, so every such line keeps its requirement in words.
+    anyone: bool,
 }
 
 impl ItemEffects {
     pub fn new(data: Arc<GameData>, alignment: &str, level: i32, expertise_ranks: IndexMap<i32, i32>) -> ItemEffects {
-        ItemEffects { data, level, expertise_ranks, lnc: alignment.to_uppercase(), stats: IndexMap::new() }
+        ItemEffects { data, level, expertise_ranks, lnc: alignment.to_uppercase(), stats: IndexMap::new(), anyone: false }
+    }
+
+    /// The calculator for nobody in particular: the databases, which describe an item to whoever reads the page. A
+    /// requirement on the character is left open ("situational") with its words as the note, where a character's
+    /// calculator decides it; decided for some stand-in character, the ones that character meets lost their note (a
+    /// soul's "if you are NEUTRAL" lines read as unconditional in the Tarot & Soul Database). A per-level value is what
+    /// one level gives (level 1), with its "LvL × n" note; a value that follows a stat stays unworked ("depends on your
+    /// Luck").
+    pub fn for_anyone(data: Arc<GameData>) -> ItemEffects {
+        ItemEffects { data, level: 1, expertise_ranks: IndexMap::new(), lnc: String::new(), stats: IndexMap::new(), anyone: true }
     }
 
     /// The same calculator, told the final stats of whoever gets the effects (CorrectTbl id -> value).
@@ -558,8 +571,11 @@ impl ItemEffects {
     fn enchant_condition(&self, typ: i32, p1: i32, p2: i32) -> Result<(Option<bool>, String)> {
         Ok(match typ {
             0 => (Some(true), String::new()),
+            // from level 1 (or 0) with no top level: every character, so it is no requirement at all (52 tarots keep
+            // half of their effects under it, and the game's own text lists those with the rest)
+            1 if p1 <= 1 && p2 == 0 => (Some(true), String::new()),
             1 => (
-                Some((p1 == 0 || self.level >= p1) && (p2 == 0 || self.level <= p2)),
+                (!self.anyone).then_some((p1 == 0 || self.level >= p1) && (p2 == 0 || self.level <= p2)),
                 if p2 == 0 { format!("level {p1}+") } else { format!("level {p1}-{p2}") },
             ),
             2 => {
@@ -573,13 +589,22 @@ impl ItemEffects {
                 if (p1 & 1) != 0 {
                     names.push("CHAOS");
                 }
-                (Some(names.contains(&self.lnc.as_str())), format!("if you are {}", names.join(" or ")))
+                if names.len() == 3 {
+                    // all three alignments: every character (four lines of the enchant table)
+                    (Some(true), String::new())
+                } else {
+                    ((!self.anyone).then_some(names.contains(&self.lnc.as_str())), format!("if you are {}", names.join(" or ")))
+                }
             }
             100..=158 => {
                 let id = typ - 100;
                 let have = self.expertise_ranks.get(&id).copied().unwrap_or(0);
                 let name = self.data.expertise_name(id)?.unwrap_or_else(|| format!("expertise {id}"));
-                (Some(have >= p1), format!("needs Class {} {name} (you have {})", p1 / 10, have / 10))
+                if self.anyone {
+                    (None, format!("needs Class {} {name}", p1 / 10))
+                } else {
+                    (Some(have >= p1), format!("needs Class {} {name} (you have {})", p1 / 10, have / 10))
+                }
             }
             _ => {
                 if (10..30).contains(&typ) {
@@ -950,7 +975,7 @@ impl ItemEffects {
                     5 => "LAW or CHAOS".to_string(),
                     v => format!("alignment {v}"),
                 };
-                (Some(contains == eq), if eq { format!("if you are {want}") } else { format!("unless you are {want}") })
+                ((!self.anyone).then_some(contains == eq), if eq { format!("if you are {want}") } else { format!("unless you are {want}") })
             }
             Some("EXPERTISE") => {
                 // The two lowest digits are the expertise id, the rest the rank value (class x 10 + rank), compared with
@@ -1105,6 +1130,57 @@ mod tests {
         v.mult = "CORRECT_TABLE".into();
         v.value = 2.0;
         assert_eq!(with(&v, 57.0).0, 114.0);
+    }
+
+    /// An enchant side's requirement that every character meets is none (no note, counted); one that depends on the
+    /// character is decided for a character and left open, with its words, for nobody in particular (the databases).
+    #[test]
+    fn enchant_requirements_for_a_character_and_for_anyone() {
+        let data = Arc::new(GameData::new());
+        let law = ItemEffects::new(Arc::clone(&data), "LAW", 50, IndexMap::new());
+        let anyone = ItemEffects::for_anyone(data);
+        let none = (Some(true), String::new());
+        for fx in [&law, &anyone] {
+            assert_eq!(fx.enchant_condition(1, 1, 0).unwrap(), none, "level 1+");
+            assert_eq!(fx.enchant_condition(1, 0, 0).unwrap(), none, "level 0+");
+            assert_eq!(fx.enchant_condition(2, 7, 0).unwrap(), none, "any alignment");
+        }
+        assert_eq!(law.enchant_condition(1, 70, 0).unwrap(), (Some(false), "level 70+".to_string()));
+        assert_eq!(law.enchant_condition(1, 1, 80).unwrap(), (Some(true), "level 1-80".to_string()));
+        assert_eq!(law.enchant_condition(2, 2, 0).unwrap(), (Some(false), "if you are NEUTRAL".to_string()));
+        assert_eq!(law.enchant_condition(2, 6, 0).unwrap(), (Some(true), "if you are LAW or NEUTRAL".to_string()));
+        assert_eq!(anyone.enchant_condition(1, 70, 0).unwrap(), (None, "level 70+".to_string()));
+        assert_eq!(anyone.enchant_condition(1, 1, 80).unwrap(), (None, "level 1-80".to_string()));
+        assert_eq!(anyone.enchant_condition(2, 2, 0).unwrap(), (None, "if you are NEUTRAL".to_string()));
+        // a tokusei's own alignment condition: the same
+        let lnc = TokCond { r#type: Some("LNC".into()), value: 2, cmp: "EQUALS".into(), group: 0 };
+        assert_eq!(law.condition(&lnc), (Some(false), "if you are NEUTRAL".to_string()));
+        assert_eq!(anyone.condition(&lnc), (None, "if you are NEUTRAL".to_string()));
+    }
+
+    /// Tam Lin's Crystal (enchant 319). Its soul, in the game's text: "SPD +2 / Shot damage +5% / If Player is NEUTRAL:
+    /// Burn、Stone Null": the immunities sit under the side's alignment requirement. A NEUTRAL character meets it; for
+    /// nobody in particular the line still says it (the Tarot & Soul Database showed them as unconditional). Its tarot keeps
+    /// INT -5, SPD -5 and CRT +10 under "level 1+", which is no requirement: no note.
+    #[test]
+    fn for_anyone_a_requirement_on_the_character_stays_on_the_line() {
+        let data = Arc::new(GameData::new());
+        let neutral = ItemEffects::new(Arc::clone(&data), "NEUTRAL", 99, IndexMap::new());
+        let soul = neutral.enchant(319, false, "Ring").unwrap();
+        if soul.iter().any(|e| e.missing_data) {
+            return; // the server's tokusei XML is not on this machine
+        }
+        let immune = |list: &[Effect]| list.iter().filter(|e| e.label.starts_with("Immune to")).map(|e| (e.cond.clone(), e.cond_note.clone())).collect::<Vec<_>>();
+        assert_eq!(immune(&soul), vec![("always".to_string(), "if you are NEUTRAL".to_string()); 4], "{soul:#?}");
+        let open = ItemEffects::for_anyone(Arc::clone(&data)).enchant(319, false, "Ring").unwrap();
+        assert_eq!(immune(&open), vec![("situational".to_string(), "if you are NEUTRAL".to_string()); 4], "{open:#?}");
+        // what has no requirement is as for a character
+        assert!(open.iter().any(|e| e.label == "Speed" && e.value == Some(2.0) && e.cond == "always" && e.cond_note.is_empty()), "{open:#?}");
+        for fx in [&neutral, &ItemEffects::for_anyone(data)] {
+            let tarot = fx.enchant(319, true, "Ring").unwrap();
+            assert_eq!(tarot.len(), 5, "{tarot:#?}");
+            assert!(tarot.iter().all(|e| e.cond == "always" && e.cond_note.is_empty()), "{tarot:#?}");
+        }
     }
 
     fn crystal_effects(ranks: &[(i32, i32)], id: i32, tarot: bool) -> Vec<Effect> {
