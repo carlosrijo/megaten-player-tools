@@ -8151,13 +8151,66 @@
       return box;
     }
 
+    // All the gear in one table, the last box of the Gear tab: a row per slot, in the user's order (GT_ORDER: the weapon and what goes
+    // with it, the armor from head to feet, then the accessories; not the equipment window's, which the tiles keep), and for each what is in Slot 1 (the piece, in bold with a
+    // bigger picture), Slot 2 and Slot 3 (the piece each comes from: the piece itself, greyed, unless soul infused), the
+    // tarot and the soul crystal. Hovering a cell shows what that part gives, in a few lines (Slot 1: its appearance bonus and the sets it counts for;
+    // the piece's whole tooltip, simPieceTip, is too long to hang over a table). A
+    // click on a row picks that piece above, like its tile (Bullets: the picker for another bullet). Rows are all one
+    // height unless a long name needs a third line, and the columns keep their widths, so nothing jumps when a piece changes.
+    function gearTable() {
+      const sel = gearSel();
+      const none = (text) => h('td', null, h('span', { class: 'sim-gt-none', text: text || '—' }));
+      const cell = (name, icon, cls, tip) => withTip(h('td', null, h('span', { class: 'sim-gt-item ' + cls },
+        icon ? h('img', { class: 'sim-gt-pic', src: icon, alt: '' }) : h('span', { class: 'sim-gt-pic sim-noicon' }), h('span', { class: 'sim-gt-name', text: name }))), tip);
+      // one part's tooltip: its picture, name and which part it is, then the lines it gives (as the piece's own tooltip writes them)
+      const partTip = (icon, name, sub, lines, extra, nothing) => () => {
+        const all = [(lines || []).map((l) => h('div', { class: 'tt-line', text: simLineText(l) + (l.n ? ` (${l.n})` : '') })), extra || []].flat();
+        return h('div', { class: 'tt' }, tipHead(gearIcon({ icon }), name, sub), all.length ? all : h('div', { class: 'tt-line tt-why', text: nothing || 'It adds nothing by itself.' }));
+      };
+      const GT_ORDER = ['Weapon', 'Bullets', 'COMP', 'Head', 'Arms', 'Top', 'Bottom', 'Feet', 'Face', 'Ring', 'Earring', 'Neck', 'Talisman', 'Back', 'Extra'];
+      const order = [...GT_ORDER.map((n) => meta.slots.indexOf(n)).filter((k) => k >= 0), ...meta.slots.map((n, k) => (GT_ORDER.includes(n) ? -1 : k)).filter((k) => k >= 0)];   // a slot the list doesn't name still gets its row, last
+      const rows = order.map((k) => {
+        const spec = M.build.slots[k], res = M.cur.slots[k] || {}, slotName = meta.slots[k], L = res.lines || {};
+        const fresh = spec && res.id === spec.id, bullets = k === BULLETS, changed = !blank && !simSame(spec, M.init.build.slots[k]);
+        const donor = (n, what, from, icon, lines, extra) => cell(from || res.name, from ? icon : res.icon, from ? 'infused' : 'own',
+          partTip(from ? icon : res.icon, from || res.name, `Slot ${n} · ${what} · ${from ? 'soul infused' : 'the piece itself'}`, lines, extra));
+        const crystal = (on, what, name, icon, lines) => (on && name ? cell(name, icon, 'crystal', partTip(icon, name, what, lines)) : none());
+        const fuse = () => (res.fuse || []).filter((f) => n0(f.bonus)).map((f) => h('div', { class: 'tt-line' }, `${f.stat}: `,
+          h('span', { class: 'tt-fuse', text: `+${fmt(f.bonus)} from fusion` }), isTrue(f.max) ? h('span', { class: 'tt-max', text: 'MAX' }) : null));
+        // the sets the piece counts for, a line each (a set's own lines are on the piece's box above and in the results)
+        const sets = () => { const mine = simPlain(res.name); return [...new Map((M.cur.sets || []).filter((x) => x.kind === 'set' && mine && String(x.name || '').includes(mine)).map((x) => [x.name, x])).values()]
+          .map((x) => h('div', { class: 'tt-line tt-why', text: `Set: ${x.name} · ${x.active ? 'complete' : `${x.worn} worn, not complete`}` })); };
+        const tds = !spec ? [none('Empty'), none(), none(), none(), none()]
+          : !fresh ? [none('…'), none(), none(), none(), none()]
+          : [cell(res.name, res.icon, 'piece', partTip(res.icon, res.name, 'Slot 1 · Appearance bonus', L.appearance, sets(), 'No appearance bonus.')),
+            donor(2, 'Basic features', res.basic, res.basic_icon, L.item, fuse()),
+            bullets ? none() : donor(3, 'Characteristics', res.special, res.special_icon, L.characteristic),
+            crystal(spec.tarot, 'Tarot', res.tarot, res.tarot_icon, L.tarot),
+            crystal(spec.soul, 'Soul stone', res.soul, res.soul_icon, L.soul)];
+        return h('tr', { class: 'row-click' + (k === sel ? ' on' : ''),
+          onclick: () => { if (bullets) simPick(k, 'whole', () => { drawEditor(); drawHead(); }); else if (k !== gearSel()) { M.gearSel = k; drawEditor(); bodyBox.scrollIntoView({ block: 'start', behavior: 'smooth' }); } } },
+          h('th', { scope: 'row' },
+            h('button', { type: 'button', class: 'sim-gt-slot', 'data-fk': 'gt' + k, 'aria-pressed': String(k === sel), 'data-tip': bullets ? 'Pick another bullet' : k === sel ? 'The piece shown above' : 'Edit it above' }, slotName),
+            changed ? h('span', { class: 'sim-gt-chg', role: 'img', 'aria-label': 'changed', 'data-tip': 'Changed in this build', tabindex: 0 }) : null),
+          tds);
+      });
+      const cols = [['Slot'], ['S1', 'Piece'], ['S2', 'Basic features'], ['S3', 'Characteristics'], ['Tarot'], ['Soul stone']];
+      return h('section', { class: 'card sim-gt' },
+        h('div', { class: 'card-head' }, h('h2', { class: 'section-title', text: 'All your gear' }),
+          h('span', { class: 'card-sub', text: 'Hover a cell for what it gives, click a row to edit it. Grey in S2 and S3: the piece itself' })),
+        h('div', { class: 'tbl-scroll' }, h('table', { class: 'tbl sim-gt-tbl' },
+          h('thead', null, h('tr', null, cols.map(([t, sub]) => h('th', { scope: 'col' }, t, sub ? h('small', { text: sub }) : null)))),
+          h('tbody', null, rows))));
+    }
+
     function drawEditor() {
       const keep = document.activeElement && editor.contains(document.activeElement) ? document.activeElement.dataset.fk : null;
       const c = simChanges();
       const tab = (id, label, n) => h('button', { type: 'button', 'aria-pressed': String(M.tab === id), onclick: () => { M.tab = id; drawEditor(); } }, label, n ? h('span', { class: 'sim-count', text: n }) : null);
       expLive = null;
       simFill(tabsBox, tab('gear', 'Gear', c.slots.length), tab('expertise', 'Expertise', c.ranks.length));
-      simFill(bodyBox, M.tab === 'gear' ? h('div', { class: 'sim-slots' }, slotGrid(), slotCard(gearSel()), whereCard(gearSel())) : expertiseTab());
+      simFill(bodyBox, M.tab === 'gear' ? h('div', { class: 'sim-slots' }, slotGrid(), slotCard(gearSel()), whereCard(gearSel()), gearTable()) : expertiseTab());
       if (keep) { const el = editor.querySelector(`[data-fk="${keep}"]`); if (el) el.focus({ preventScroll: true }); }
     }
 

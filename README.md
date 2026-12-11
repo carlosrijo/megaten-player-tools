@@ -750,6 +750,9 @@ game or your saved data. It starts from your character as last read (take a snap
   the tarot, the soul fusion, and the fusion bonus (the LIMIT switch: every fusion bonus of that kind of piece at MAX,
   +45 on a weapon). "Replace the whole piece" changes Slots 1 to 3 at once; a piece can also be taken off. Mods stay as
   they are.
+- **All your gear**: the last box of the Gear tab is a table of every slot, with what is in Slot 1, Slot 2 and Slot 3
+  (the piece itself, in grey, unless soul infused from another piece), the tarot and the soul stone. Hover a cell for
+  what that part gives; click a row to edit that piece. A dot marks a slot the build changes.
 - **Picking**: the list shows what each choice gives for that part. Search a name or an effect ("rapid", "limit break
   power"): searching an effect puts the pieces that give the most of it first. A stat works by the names the app shows
   (STR, MAG, CLS-R, LNG-R, P.Def, M.Def, HP, ...) or in full ("Strength", "close range"): it lists the pieces that raise

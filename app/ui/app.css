@@ -1436,6 +1436,33 @@ body.has-assistant .toast:last-child::after { content: ""; position: absolute; r
 .sim-grid-crystal { width: 16px; height: 16px; image-rendering: pixelated; }
 .sim-grid-mark { font-size: 9px; font-weight: 700; letter-spacing: .04em; padding: 0 4px; line-height: 14px; border-radius: 4px; color: var(--text-2); background: var(--surface-2); }
 .sim-grid-mark.limit { color: var(--fuse); }
+/* "All your gear": the last box of the Gear tab, a row per slot */
+.sim-gt { display: grid; gap: 10px; }
+/* columns of fixed widths (the piece gets a little more), rows 40px high unless a long name needs a third line; under 720px (where a long crystal name would break mid-word) it scrolls sideways */
+.sim-gt-tbl { table-layout: fixed; min-width: 720px; }
+.sim-gt-tbl th, .sim-gt-tbl td { padding: 4px 6px; font-size: 12px; vertical-align: middle; }
+.sim-gt-tbl thead th { position: static; padding-bottom: 6px; background: none; border-bottom-color: var(--border-strong); color: var(--text-3); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.sim-gt-tbl thead th:first-child { width: 72px; }
+.sim-gt-tbl thead th:nth-child(2) { width: 22%; }
+.sim-gt-tbl thead th small { margin-left: 6px; font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.sim-gt-tbl tbody th, .sim-gt-tbl tbody td { height: 40px; }
+.sim-gt-tbl tbody th { white-space: nowrap; }
+.sim-gt-tbl tbody tr:last-child th { border-bottom: 0; }
+.sim-gt-tbl tr.row-click:hover th { background: var(--hover); }
+.sim-gt-tbl tr.on > *, .sim-gt-tbl tr.on:hover > * { background: var(--selected); }
+.sim-gt-slot { all: unset; cursor: pointer; color: var(--text-3); font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.sim-gt-slot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+.sim-gt-tbl tr.on .sim-gt-slot { color: var(--text); }
+.sim-gt-chg { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--focus); vertical-align: middle; }
+.sim-gt-item { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.sim-gt-pic { flex: none; width: 16px; height: 16px; image-rendering: pixelated; }
+.sim-gt-item.piece .sim-gt-pic { width: 24px; height: 24px; }
+.sim-gt-item.piece .sim-gt-name { font-weight: 600; }
+/* Slot 2 or Slot 3 that is the piece itself: there, but quieter than a soul infused one */
+.sim-gt-item.own { color: var(--text-3); }
+.sim-gt-item.own .sim-gt-pic { opacity: .5; }
+.sim-gt-name { min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+.sim-gt-none { color: var(--text-3); }
 /* "Where to get it" under the picked piece: one block per item it is made of */
 .sim-where { display: grid; gap: 12px; }
 .sim-where-item { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); min-width: 0; }
