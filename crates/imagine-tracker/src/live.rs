@@ -244,7 +244,7 @@ impl MainForm {
                 let done = {
                     let _calc = self.calc.lock().unwrap_or_else(|p| p.into_inner());
                     let _shared = imagine::memory::share_sweeps();
-                    self.live_update(&name, &dir, &csv, &what, lnc)
+                    self.live_update(&name, &dir, &csv, &what, lnc, &mut session)
                 };
                 match done {
                     Ok(()) => {
@@ -281,7 +281,7 @@ impl MainForm {
     }
 
     /// What a tick's changes (`what`) need, then the page data once (see [`Self::live_loop`]). On the capture's thread.
-    fn live_update(&self, name: &str, dir: &std::path::Path, csv: &str, what: &[&str], lnc: Option<i32>) -> Result<()> {
+    fn live_update(&self, name: &str, dir: &std::path::Path, csv: &str, what: &[&str], lnc: Option<i32>, session: &mut Option<imagine::build::pipeline::LiveSession>) -> Result<()> {
         let has = |p: &str| what.contains(&p);
         if has("snapshot") {
             // after a Take snapshot: everything again, from the files it wrote
@@ -300,7 +300,7 @@ impl MainForm {
                     r.overlay.forget(std::path::Path::new(csv));
                 }
             }
-            self.backend.live_snapshot(name, dir, csv, !has("digitalize"))?;
+            self.backend.live_snapshot(name, dir, csv, !has("digitalize"), session)?;
         }
         if has("digitalize") {
             // the Digitalize page's unlocks and the summoned demon too (the partner is put away while digitalized)

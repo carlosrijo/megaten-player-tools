@@ -25,7 +25,7 @@ fn main() -> imagine::Result<()> {
         let _shared = imagine::memory::share_sweeps();
         let t = std::time::Instant::now();
         overlay.forget(std::path::Path::new(csv));
-        pipe.live_snapshot(name, csv, true)?;
+        pipe.live_snapshot(name, csv, true, &mut None)?;
         let read = t.elapsed().as_millis();
         let mut times = Vec::new();
         pipe.rebuild_some(csv, imagine::build::pipeline::RebuildParts::CHARACTER, &mut times)?;

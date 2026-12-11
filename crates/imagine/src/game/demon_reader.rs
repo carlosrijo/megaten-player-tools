@@ -293,6 +293,33 @@ pub fn read_progress(mem: &GameMemory) -> Option<Progress> {
     mem.remember("progress", || search_progress(mem)) // a snapshot asks three times
 }
 
+/// [`read_progress`] from the own character's objects found before (`own`): no search. None when they aren't those
+/// objects any more. Capture live hands it to a snapshot through `GameMemory::remember("progress")`.
+pub fn progress_at(mem: &GameMemory, own: OwnAt) -> Option<Progress> {
+    let b = mem.read(own.progress, 0x630)?;
+    if u32_at(&b, 0) != PROGRESS_VTABLE {
+        return None;
+    }
+    let assists = assist_ids(&b[0x89..0x89 + 256])?;
+    let sk = read_skill_map(mem, u32_at(&b, 412) as i64, i32_at(&b, 416));
+    let (levels, points) = read_levels(mem, u32_at(&b, 128) as i64, i32_at(&b, 132));
+    let e = b[456] as i8 as i32;
+    let level = if own.status != 0 { mem.read(own.status, 136).map(|st| st[132] as i32).filter(|lv| (1..=99).contains(lv)) } else { None };
+    Some(Progress {
+        active_quests: read_active_quests(mem, u32_at(&b, 0x598) as i64, i32_at(&b, 0x59C)),
+        assists,
+        skills: sk.as_ref().map(|m| m.keys().copied().collect()),
+        digitalized_demon: digitalized_demon_of(&b),
+        levels,
+        points,
+        switched_on: sk.as_ref().map(|m| m.iter().filter(|(_, v)| **v).map(|(k, _)| *k).collect()),
+        completed_quests: read_quests(mem, u32_at(&b, 0x624) as i64, i32_at(&b, 0x628)),
+        level,
+        expertise_extension: if (-1..=127).contains(&e) { Some(e) } else { None },
+        valuables: valuables_of(&b[VALUABLES_AT..VALUABLES_AT + 128]),
+    })
+}
+
 fn search_progress(mem: &GameMemory) -> Option<Progress> {
     let mut result: Option<Vec<i32>> = None;
     let mut skills: Option<IndexSet<i32>> = None;

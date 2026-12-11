@@ -844,7 +844,7 @@
       group: store.get('dun-group') !== '0', shown: new Set() },   // listed under the place you enter them from; the groups opened (all start folded)
     // Demon Rank: which demons, the level they are compared at ('base', '1' or '99'), the column sorted (an index of RANK_COLS) and its direction (1 = highest first)
     rank: { q: '', kind: 'own', race: '', at: 'base', mt: false, sort: 0, dir: 1 },
-    ddb: { q: '', kind: 'contract', race: '', align: '', sort: 'level', open: new Set(), level: {}, mtView: new Set(), data: null, state: 'idle', only: null,   // only: a demon id a link opened
+    ddb: { q: '', kind: 'contract', race: '', species: '', align: '', sort: 'level', open: new Set(), level: {}, mtView: new Set(), data: null, state: 'idle', only: null,   // only: a demon id a link opened
       variants: store.get('ddb-variants') !== '0' },   // list the variants (Lucky, Inexperienced ...) too; saved for next time
     // Skill Database: the action type shown ('' = all), who can get it, element, sort, opened skills, how many rows drawn
     skl: { q: '', type: '', who: 'get', el: '', sort: 'name', open: new Set(), pg: 0, data: null, state: 'idle', byDemon: null, byDemonFrom: null },
@@ -1403,7 +1403,7 @@
     expertise: { exp: ['q', 'closed'] },
     digitalize: { dg: ['q', 'closed'] },
     skills: { skl: ['q', 'type', 'who', 'el', 'sort', 'open', 'pg'] },
-    ddb: { ddb: ['q', 'kind', 'race', 'align', 'sort', 'open', 'mtView', 'only'] },
+    ddb: { ddb: ['q', 'kind', 'race', 'species', 'align', 'sort', 'open', 'mtView', 'only'] },
     geardb: { gdb: ['q', 'kind', 'cls', 'known', 'gender', 'align', 'src', 'range', 'aff', 'maxLv', 'sort', 'dir', 'fopen', 'open', 'pg'] },
     tarots: { tsd: ['q', 'kind', 'slot', 'known', 'sort', 'dir', 'open', 'pg'] },
     rank: { rank: ['q', 'kind', 'race', 'at', 'mt', 'sort', 'dir'] },
@@ -5569,7 +5569,7 @@
       S.ddb.data = d; S.ddb.state = d ? 'ready' : 'failed';
       if (d) d.demons.forEach((x) => {
         const sk = (id) => d.skills[id] || { name: 'A skill the game data does not name', desc: '' };
-        x.hay = [x.name, x.race, x.align, ...x.traits.concat(x.mt ? x.mt.traits : []).map((t) => sk(t).name), ...x.skills.map(([id]) => sk(id).name),
+        x.hay = [x.name, x.race, x.family || '', x.align, ...x.traits.concat(x.mt ? x.mt.traits : []).map((t) => sk(t).name), ...x.skills.map(([id]) => sk(id).name),
           ...[x.tarot, x.soul].filter(Boolean).flatMap((e) => [e.name, ...e.lines]), ...x.contract.map((c) => c.zone), x.variantOf || '', ...(x.get || []).map((g) => g.text)].join(' ').toLowerCase();
       });
       if (S.page === 'ddb' || S.page === 'skills' || S.page === 'rank' || S.page === 'rebirth' || S.page === 'bots' || S.page === 'fusion' || S.page === 'dcm' || S.page === 'dcmtrack') render();   // the DCM pages: each demon's alignment   // the Fusion Planner's tree: where demons can be contracted
@@ -5608,6 +5608,10 @@
     return ic;
   };
   const ddbFace = (x) => ddbImg(x.icon || (S.ddb.data && S.ddb.data.noIcon), 28);
+  /** A demon's species (demon-db.json "family": DevilData's category family, the game's "species") sits above its race:
+   *  Magica is Yoma, Fairy, Demigod, Nocturne and Tyrant. The race, then the species when it is another word. */
+  const ddbKin = (x) => (x.family && x.family !== x.race ? `${x.race} · ${x.family}` : x.race);
+  const DDB_SPECIES_TIP = 'A species groups several races (Magica: Yoma, Fairy, Demigod, Nocturne, Tyrant). Gear, tarot and soul lines such as “Damage to Magica species +20%” and skills such as Phony Amnesty check it.';
   const ddbAlign = (x) => h('span', { class: 'tag tag-align ' + alignClass(x.align), text: x.align });
   const ddbLv = (c) => (c.min === c.max ? `Lv ${c.min}` : `Lv ${c.min}–${c.max}`);
   const ddbMoon = (mask) => 'Moon: ' + [...Array(16).keys()].filter((i) => mask & (1 << i)).map((i) => (i === 0 ? 'new' : i === 8 ? 'full' : i < 8 ? `${i}/8 waxing` : `${16 - i}/8 waning`)).join(', ');
@@ -5671,7 +5675,9 @@
     const D = S.ddb, d = D.data, box = h('div', { class: 'q-detail ddb-detail' });
     const sk = (id) => d.skills[id] || { name: 'A skill the game data does not name', desc: '' };
     const block = (label, ...kids) => h('div', { class: 'gdb-block' }, h('span', { class: 'q-key', text: label }), h('div', null, ...kids));
-    box.append(h('div', { class: 'detail-meta' }, h('span', { class: 'tag', text: x.race }), h('span', { class: 'tag', text: `Base Lv ${x.level}` }), ddbAlign(x),
+    box.append(h('div', { class: 'detail-meta' }, h('span', { class: 'tag', text: x.race }),
+      x.family ? h('span', { class: 'tag', 'data-tip': DDB_SPECIES_TIP, text: `${x.family} species` }) : null,
+      h('span', { class: 'tag', text: `Base Lv ${x.level}` }), ddbAlign(x),
       x.gender && !/^(None|Na)$/i.test(x.gender) ? h('span', { class: 'tag', text: x.gender }) : null,
       x.fusion ? h('span', { class: 'tag', 'data-tip': 'The game\'s fusion picks it by level within its race.', text: 'Normal fusion' }) : null,
       x.mitama ? h('span', { class: 'tag', text: 'Mitama' }) : null,
@@ -5747,15 +5753,29 @@
       'Demons, stats, affinities, skills, tarot and soul are the IMAGINE client\'s. Where each spawns comes from the public server data, so IMAGINE may have changed it. Variants (Lucky, Inexperienced, Open-minded and the like) are listed on their own, with how to get them. Dungeon and boss copies of a demon are not: they show under “Enemy only”.')));
     const all = D.data.demons;
     const inKind = (x, k) => (k === 'all' ? true : k === 'contract' ? x.contract.length > 0 : !x.contract.length);
-    // the Race and Alignment dropdowns, and "Show variants" (a demon a link opened is shown even when it is a variant)
-    const inPick = (x) => (!D.race || x.race === D.race) && (!D.align || x.align === D.align) && (D.variants || !x.variant);
-    const races = [...new Set(all.map((x) => x.race))].sort();
+    // the Race and Alignment dropdowns, the Species chips and "Show variants" (a demon a link opened is shown even when it is a variant)
+    const pickBase = (x) => (!D.race || x.race === D.race) && (!D.align || x.align === D.align) && (D.variants || !x.variant);
+    const inPick = (x) => pickBase(x) && (!D.species || x.family === D.species);
+    const species = [...new Set(all.map((x) => x.family).filter(Boolean))].sort();
+    // the races of the picked species (all of them when none is picked); a race that is not in it is dropped
+    const racesOf = () => [...new Set(all.filter((x) => !D.species || x.family === D.species).map((x) => x.race))].sort();
+    if (D.species && !species.includes(D.species)) D.species = '';
+    if (D.race && !racesOf().includes(D.race)) D.race = '';
     const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Which demons' });
+    const spChips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Species' });
     const body = h('tbody'), count = h('p', { class: 'note' }), onlyBar = h('div');
-    const drawChips = () => chips.replaceChildren(...DDB_KINDS.map(([id, label]) =>
+    const raceSel = h('select', { class: 'input ddb-select', 'aria-label': 'Race', onchange: (ev) => { D.race = ev.target.value; D.only = null; drawChips(); draw(); } });
+    const fillRaces = () => raceSel.replaceChildren(...[['', 'All races']].concat(racesOf().map((r) => [r, r])).map(([v, t]) => h('option', { value: v, selected: v === D.race ? true : null, text: t })));
+    // each species with how many demons it has under the other filters (the kind, race, alignment and variants)
+    const drawSpecies = () => spChips.replaceChildren(...[['', 'All']].concat(species.map((f) => [f, f])).map(([id, label]) =>
+      h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(D.species === id),
+        onclick: () => { D.species = id; if (D.race && !racesOf().includes(D.race)) D.race = ''; D.only = null; fillRaces(); drawChips(); draw(); } },
+        label, h('span', { class: 'count', text: all.filter((x) => inKind(x, D.kind) && pickBase(x) && (!id || x.family === id)).length }))));
+    const drawChips = () => { chips.replaceChildren(...DDB_KINDS.map(([id, label]) =>
       h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(!D.only && D.kind === id), onclick: () => { D.kind = id; D.only = null; drawChips(); draw(); } },
-        label, h('span', { class: 'count', text: all.filter((x) => inKind(x, id) && inPick(x)).length }))));
-    const SORTS = { level: (a, b) => a.level - b.level || a.name.localeCompare(b.name), name: (a, b) => a.name.localeCompare(b.name), race: (a, b) => a.race.localeCompare(b.race) || a.level - b.level };
+        label, h('span', { class: 'count', text: all.filter((x) => inKind(x, id) && inPick(x)).length })))); drawSpecies(); };
+    const SORTS = { level: (a, b) => a.level - b.level || a.name.localeCompare(b.name), name: (a, b) => a.name.localeCompare(b.name), race: (a, b) => a.race.localeCompare(b.race) || a.level - b.level,
+      species: (a, b) => (a.family || '').localeCompare(b.family || '') || a.race.localeCompare(b.race) || a.level - b.level };
     const draw = () => {
       body.replaceChildren();
       const words = D.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -5775,7 +5795,7 @@
         const ench = [x.tarot && x.tarot.lines[0], x.soul && x.soul.lines[0]].filter(Boolean);
         body.append(h('tr', { class: 'row-click' + (open ? ' open' : ''), onclick: (ev) => { if (!ev.target.closest('button')) toggle(); } },
           h('td', null, h('button', { type: 'button', class: 'row-btn', 'aria-expanded': String(open), onclick: toggle },
-            h('span', { class: 'chev' }, icon('chevron')), ddbFace(x), h('span', null, x.name, h('span', { class: 'src-count', text: x.race })))),
+            h('span', { class: 'chev' }, icon('chevron')), ddbFace(x), h('span', null, x.name, h('span', { class: 'src-count', text: ddbKin(x) })))),
           h('td', { class: 'num', text: x.level }),
           h('td', null, ddbAlign(x)),
           h('td', null, where),
@@ -5787,14 +5807,15 @@
     };
     const sel = (label, value, options, onchange) => h('label', { class: 'gdb-check' }, label,
       h('select', { class: 'input ddb-select', 'aria-label': label, onchange: (ev) => onchange(ev.target.value) }, options.map(([v, t]) => h('option', { value: v, selected: v === value ? true : null, text: t }))));
-    page.append(h('div', { class: 'toolbar' }, searchBox(D.q, 'Search a demon, race, skill, feature, tarot or zone', (v) => { D.q = v; D.only = null; drawChips(); draw(); }),
-      sel('Race', D.race, [['', 'All races']].concat(races.map((r) => [r, r])), (v) => { D.race = v; D.only = null; drawChips(); draw(); }),
+    page.append(h('div', { class: 'toolbar' }, searchBox(D.q, 'Search a demon, race, species, skill, feature, tarot or zone', (v) => { D.q = v; D.only = null; drawChips(); draw(); }),
+      h('label', { class: 'gdb-check' }, 'Race', raceSel),
       sel('Alignment', D.align, [['', 'All'], ['Law', 'Law'], ['Neutral', 'Neutral'], ['Chaos', 'Chaos']], (v) => { D.align = v; D.only = null; drawChips(); draw(); }),
-      sel('Sort', D.sort, [['level', 'Level'], ['name', 'Name'], ['race', 'Race']], (v) => { D.sort = v; draw(); }),
+      sel('Sort', D.sort, [['level', 'Level'], ['name', 'Name'], ['race', 'Race'], ['species', 'Species']], (v) => { D.sort = v; draw(); }),
       h('label', { class: 'gdb-check', 'data-tip': 'Variants are versions of a demon with their own name, level, stats and skills (Lucky Pixie, Inexperienced Cerberus, Open-minded Ishtar ...)' },
         h('input', { type: 'checkbox', checked: D.variants ? true : null, onchange: (ev) => { D.variants = ev.target.checked; D.only = null; store.set('ddb-variants', D.variants ? '1' : '0'); drawChips(); draw(); } }),
         'Show variants')));
-    page.append(chips, onlyBar);
+    page.append(h('div', { class: 'toolbar rank-at' }, h('span', { class: 'q-key', 'data-tip': DDB_SPECIES_TIP, text: 'Species' }), spChips), chips, onlyBar);
+    fillRaces();
     page.append(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
       h('thead', null, h('tr', null, h('th', { scope: 'col', text: 'Demon' }), h('th', { scope: 'col', class: 'num', text: 'Lv' }), h('th', { scope: 'col', text: 'Alignment' }),
         h('th', { scope: 'col', text: 'Where to contract' }), h('th', { scope: 'col', text: 'Tarot · Soul' }))), body)));
@@ -8130,13 +8151,66 @@
       return box;
     }
 
+    // All the gear in one table, the last box of the Gear tab: a row per slot, in the user's order (GT_ORDER: the weapon and what goes
+    // with it, the armor from head to feet, then the accessories; not the equipment window's, which the tiles keep), and for each what is in Slot 1 (the piece, in bold with a
+    // bigger picture), Slot 2 and Slot 3 (the piece each comes from: the piece itself, greyed, unless soul infused), the
+    // tarot and the soul crystal. Hovering a cell shows what that part gives, in a few lines (Slot 1: its appearance bonus and the sets it counts for;
+    // the piece's whole tooltip, simPieceTip, is too long to hang over a table). A
+    // click on a row picks that piece above, like its tile (Bullets: the picker for another bullet). Rows are all one
+    // height unless a long name needs a third line, and the columns keep their widths, so nothing jumps when a piece changes.
+    function gearTable() {
+      const sel = gearSel();
+      const none = (text) => h('td', null, h('span', { class: 'sim-gt-none', text: text || '—' }));
+      const cell = (name, icon, cls, tip) => withTip(h('td', null, h('span', { class: 'sim-gt-item ' + cls },
+        icon ? h('img', { class: 'sim-gt-pic', src: icon, alt: '' }) : h('span', { class: 'sim-gt-pic sim-noicon' }), h('span', { class: 'sim-gt-name', text: name }))), tip);
+      // one part's tooltip: its picture, name and which part it is, then the lines it gives (as the piece's own tooltip writes them)
+      const partTip = (icon, name, sub, lines, extra, nothing) => () => {
+        const all = [(lines || []).map((l) => h('div', { class: 'tt-line', text: simLineText(l) + (l.n ? ` (${l.n})` : '') })), extra || []].flat();
+        return h('div', { class: 'tt' }, tipHead(gearIcon({ icon }), name, sub), all.length ? all : h('div', { class: 'tt-line tt-why', text: nothing || 'It adds nothing by itself.' }));
+      };
+      const GT_ORDER = ['Weapon', 'Bullets', 'COMP', 'Head', 'Arms', 'Top', 'Bottom', 'Feet', 'Face', 'Ring', 'Earring', 'Neck', 'Talisman', 'Back', 'Extra'];
+      const order = [...GT_ORDER.map((n) => meta.slots.indexOf(n)).filter((k) => k >= 0), ...meta.slots.map((n, k) => (GT_ORDER.includes(n) ? -1 : k)).filter((k) => k >= 0)];   // a slot the list doesn't name still gets its row, last
+      const rows = order.map((k) => {
+        const spec = M.build.slots[k], res = M.cur.slots[k] || {}, slotName = meta.slots[k], L = res.lines || {};
+        const fresh = spec && res.id === spec.id, bullets = k === BULLETS, changed = !blank && !simSame(spec, M.init.build.slots[k]);
+        const donor = (n, what, from, icon, lines, extra) => cell(from || res.name, from ? icon : res.icon, from ? 'infused' : 'own',
+          partTip(from ? icon : res.icon, from || res.name, `Slot ${n} · ${what} · ${from ? 'soul infused' : 'the piece itself'}`, lines, extra));
+        const crystal = (on, what, name, icon, lines) => (on && name ? cell(name, icon, 'crystal', partTip(icon, name, what, lines)) : none());
+        const fuse = () => (res.fuse || []).filter((f) => n0(f.bonus)).map((f) => h('div', { class: 'tt-line' }, `${f.stat}: `,
+          h('span', { class: 'tt-fuse', text: `+${fmt(f.bonus)} from fusion` }), isTrue(f.max) ? h('span', { class: 'tt-max', text: 'MAX' }) : null));
+        // the sets the piece counts for, a line each (a set's own lines are on the piece's box above and in the results)
+        const sets = () => { const mine = simPlain(res.name); return [...new Map((M.cur.sets || []).filter((x) => x.kind === 'set' && mine && String(x.name || '').includes(mine)).map((x) => [x.name, x])).values()]
+          .map((x) => h('div', { class: 'tt-line tt-why', text: `Set: ${x.name} · ${x.active ? 'complete' : `${x.worn} worn, not complete`}` })); };
+        const tds = !spec ? [none('Empty'), none(), none(), none(), none()]
+          : !fresh ? [none('…'), none(), none(), none(), none()]
+          : [cell(res.name, res.icon, 'piece', partTip(res.icon, res.name, 'Slot 1 · Appearance bonus', L.appearance, sets(), 'No appearance bonus.')),
+            donor(2, 'Basic features', res.basic, res.basic_icon, L.item, fuse()),
+            bullets ? none() : donor(3, 'Characteristics', res.special, res.special_icon, L.characteristic),
+            crystal(spec.tarot, 'Tarot', res.tarot, res.tarot_icon, L.tarot),
+            crystal(spec.soul, 'Soul stone', res.soul, res.soul_icon, L.soul)];
+        return h('tr', { class: 'row-click' + (k === sel ? ' on' : ''),
+          onclick: () => { if (bullets) simPick(k, 'whole', () => { drawEditor(); drawHead(); }); else if (k !== gearSel()) { M.gearSel = k; drawEditor(); bodyBox.scrollIntoView({ block: 'start', behavior: 'smooth' }); } } },
+          h('th', { scope: 'row' },
+            h('button', { type: 'button', class: 'sim-gt-slot', 'data-fk': 'gt' + k, 'aria-pressed': String(k === sel), 'data-tip': bullets ? 'Pick another bullet' : k === sel ? 'The piece shown above' : 'Edit it above' }, slotName),
+            changed ? h('span', { class: 'sim-gt-chg', role: 'img', 'aria-label': 'changed', 'data-tip': 'Changed in this build', tabindex: 0 }) : null),
+          tds);
+      });
+      const cols = [['Slot'], ['S1', 'Piece'], ['S2', 'Basic features'], ['S3', 'Characteristics'], ['Tarot'], ['Soul stone']];
+      return h('section', { class: 'card sim-gt' },
+        h('div', { class: 'card-head' }, h('h2', { class: 'section-title', text: 'All your gear' }),
+          h('span', { class: 'card-sub', text: 'Hover a cell for what it gives, click a row to edit it. Grey in S2 and S3: the piece itself' })),
+        h('div', { class: 'tbl-scroll' }, h('table', { class: 'tbl sim-gt-tbl' },
+          h('thead', null, h('tr', null, cols.map(([t, sub]) => h('th', { scope: 'col' }, t, sub ? h('small', { text: sub }) : null)))),
+          h('tbody', null, rows))));
+    }
+
     function drawEditor() {
       const keep = document.activeElement && editor.contains(document.activeElement) ? document.activeElement.dataset.fk : null;
       const c = simChanges();
       const tab = (id, label, n) => h('button', { type: 'button', 'aria-pressed': String(M.tab === id), onclick: () => { M.tab = id; drawEditor(); } }, label, n ? h('span', { class: 'sim-count', text: n }) : null);
       expLive = null;
       simFill(tabsBox, tab('gear', 'Gear', c.slots.length), tab('expertise', 'Expertise', c.ranks.length));
-      simFill(bodyBox, M.tab === 'gear' ? h('div', { class: 'sim-slots' }, slotGrid(), slotCard(gearSel()), whereCard(gearSel())) : expertiseTab());
+      simFill(bodyBox, M.tab === 'gear' ? h('div', { class: 'sim-slots' }, slotGrid(), slotCard(gearSel()), whereCard(gearSel()), gearTable()) : expertiseTab());
       if (keep) { const el = editor.querySelector(`[data-fk="${keep}"]`); if (el) el.focus({ preventScroll: true }); }
     }
 

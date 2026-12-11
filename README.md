@@ -458,6 +458,11 @@ Tarot and Soul columns sort by the pieces they go on). Click a row for the item'
 as in the Item Database. Effects and the pieces each side goes on come from the IMAGINE client's enchant table; where to
 get it is traced through the public server data, as in the Item Database.
 
+An effect that needs something of your character says so on its line, here and in the Item Database: "(if you are
+NEUTRAL)", "(level 70+)", "(needs Class 3 Bless)". A value that grows with your level is given per level: "Vitality +0.1
+per level" is +9.9 at level 99. The databases are written for no character in particular, so they never decide or work
+it out for you; the Gear page, Bonuses and the Character Planner do, with your alignment, level and expertise.
+
 ### Tools: Fusion Planner
 
 Under **Planners → Fusion** in the left bar. Two views:
@@ -683,7 +688,9 @@ marked **inferred** were worked out from how the script fits together rather tha
 ### Tools: Demon Database
 
 Under **Databases → Demons** in the left bar. Every demon you can own (the compendium's 359 and 592 variants such as Open-minded Ishtar) with its picture, race, base level and
-alignment. Click a demon and its details open on **Where to get it**: the places it can be contracted with their
+alignment. Each demon also has a **species**, the group above its race that the game's gear, tarot and soul texts name ("Damage to Magica species
++20%"): Magica is Yoma, Fairy, Demigod, Nocturne and Tyrant, and there are 13 species in all. It shows beside the race, and a row of **Species**
+chips with counts above the list narrows it (the Race list then shows only that species' races); the search finds a species too. Click a demon and its details open on **Where to get it**: the places it can be contracted with their
 levels, its DCM (with a button to the DCM Locator), whether it can be fused (how many two-demon recipes, tri-fusions and
 special fusions make it, the cheapest recipe, and a button that opens it in the Fusion Planner's tree with every way to make it), each
 special fusion with the plugin it needs, each plugin once with where to get it (quest, exchange; a quest has a button
@@ -748,6 +755,9 @@ game or your saved data. It starts from your character as last read (take a snap
   the tarot, the soul fusion, and the fusion bonus (the LIMIT switch: every fusion bonus of that kind of piece at MAX,
   +45 on a weapon). "Replace the whole piece" changes Slots 1 to 3 at once; a piece can also be taken off. Mods stay as
   they are.
+- **All your gear**: the last box of the Gear tab is a table of every slot, with what is in Slot 1, Slot 2 and Slot 3
+  (the piece itself, in grey, unless soul infused from another piece), the tarot and the soul stone. Hover a cell for
+  what that part gives; click a row to edit that piece. A dot marks a slot the build changes.
 - **Picking**: the list shows what each choice gives for that part. Search a name or an effect ("rapid", "limit break
   power"): searching an effect puts the pieces that give the most of it first. A stat works by the names the app shows
   (STR, MAG, CLS-R, LNG-R, P.Def, M.Def, HP, ...) or in full ("Strength", "close range"): it lists the pieces that raise

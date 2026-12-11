@@ -223,10 +223,15 @@ pub(crate) fn text(e: &Effect, data: &GameData) -> Result<String> {
         let first = cs.next().map(upper_char).unwrap_or_default();
         format!("{first}{}: ", cs.as_str())
     };
+    // a per-level value: the effects are worked out for nobody in particular (ItemEffects::for_anyone), so the number is
+    // what one level gives and the line says so ("Max HP +10 per level"), whether or not it has a requirement
+    let is_per_level = |p: &&str| p.starts_with("LvL × ");
+    let per_level = if e.cond_note.split("; ").any(|p| is_per_level(&p)) { " per level" } else { "" };
+    let cond_note = e.cond_note.split("; ").filter(|p| !is_per_level(p)).collect::<Vec<_>>().join("; ");
     let note = if e.cond == "always" {
         String::new()
-    } else if !e.cond_note.is_empty() {
-        e.cond_note.clone()
+    } else if !cond_note.is_empty() {
+        cond_note
     } else if e.cond == "digitalized" {
         "while digitalized".to_string()
     } else if e.cond == "situational" {
@@ -234,7 +239,7 @@ pub(crate) fn text(e: &Effect, data: &GameData) -> Result<String> {
     } else {
         String::new()
     };
-    Ok(format!("{who}{}{v}{}", e.label, if !note.is_empty() { format!(" ({note})") } else { String::new() }))
+    Ok(format!("{who}{}{v}{per_level}{}", e.label, if !note.is_empty() { format!(" ({note})") } else { String::new() }))
 }
 
 /// `char.ToUpperInvariant(c)`: one char to one char (a char with a longer upper-case form stays as it is).
@@ -658,8 +663,8 @@ pub fn build(data: Arc<GameData>, decoded: &str, sheet_tsv: Option<&str>, out_fi
             }
         }
     }
-    // Neutral, level 99, no expertise: a requirement the item states stays visible as a note on the line.
-    let fx = ItemEffects::new(Arc::clone(&data), "NEUTRAL", 99, IndexMap::new());
+    // for nobody in particular: every requirement the item states (alignment, level, expertise) stays on its line
+    let fx = ItemEffects::for_anyone(Arc::clone(&data));
     let dec = Path::new(decoded);
 
     let mut name: IndexMap<i32, String> = IndexMap::new();
@@ -1581,6 +1586,20 @@ mod tests {
         assert_eq!(text(&e, &data).unwrap(), "Partner: Max HP −2.5% (depends on the fight)");
         assert!(no_words("TALK_RATE 2"));
         assert!(!no_words("Talk Rate +2"));
+    }
+
+    /// A per-level value is worked out for nobody in particular: the number is what one level gives, and the line says
+    /// so whether or not it has a requirement (it once read as the level-99 value, "Vitality +9.9", with nothing said).
+    #[test]
+    fn a_per_level_value_says_per_level() {
+        let d = GameData::new();
+        let e = |label: &str, value: Option<f64>, pct: bool, cond: &str, note: &str| Effect { label: label.into(), value, pct, cond: cond.into(), cond_note: note.into(), target: "self".into(), ..Default::default() };
+        assert_eq!(text(&e("Vitality", Some(0.1), false, "always", "LvL × 0.1"), &d).unwrap(), "Vitality +0.1 per level");
+        assert_eq!(text(&e("Attack Damage", Some(0.9), true, "always", "LvL × 0.9"), &d).unwrap(), "Attack Damage +0.9% per level");
+        assert_eq!(text(&e("0.5% Chance to Null Electric", None, false, "situational", "level 41+; LvL × 0.5"), &d).unwrap(), "0.5% Chance to Null Electric per level (level 41+)");
+        assert_eq!(text(&e("Attack/Spin Damage", Some(0.2), true, "situational", "LvL × 0.2"), &d).unwrap(), "Attack/Spin Damage +0.2% per level (depends on the fight)");
+        // a requirement alone is untouched
+        assert_eq!(text(&e("Speed", Some(2.0), false, "situational", "if you are NEUTRAL"), &d).unwrap(), "Speed +2 (if you are NEUTRAL)");
     }
 
     #[test]

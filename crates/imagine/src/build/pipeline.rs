@@ -36,6 +36,11 @@ pub struct LiveSession {
     equips: Vec<i64>,
     equips_found: std::time::Instant,
     last: Option<Vec<(i32, i32, Option<i64>)>>,
+    /// the game's frame clock (`game_clock::find_clock`) and the effects clock worked out from it over the ticks
+    clock_at: Option<i64>,
+    buffs: crate::game::game_clock::BuffClock,
+    /// where the worn pieces' records were found, so a gear switch re-reads them instead of searching
+    gear_records: client_reader::GearRecordCache,
 }
 
 /// The parts of the page data a rebuild may leave out ([`Pipeline::rebuild_some`]).
@@ -479,7 +484,11 @@ impl Pipeline {
                 let mem = GameMemory::new(p.id())?;
                 let own = dr::find_own_at(&mem).ok_or_else(|| user_error(format!("{name} isn't logged in right now.")))?;
                 let equips = client_reader::own_equipment_at(&mem);
-                *session = Some(LiveSession { mem, own, equips, equips_found: std::time::Instant::now(), last: None });
+                let clock_at = crate::game::game_clock::find_clock(&mem);
+                // where the worn pieces' records are (one search now, while nobody waits), so the first gear switch is quick too
+                let mut gear_records = client_reader::GearRecordCache::default();
+                let _ = client_reader::live_gear_known(&mem, &equips, &mut gear_records);
+                *session = Some(LiveSession { mem, own, equips, equips_found: std::time::Instant::now(), last: None, clock_at, buffs: Default::default(), gear_records });
             }
             let s = session.as_mut().expect("set above");
             let (Some(list), Some(vitals)) = (dr::read_statuses(&s.mem, s.own), dr::read_live_vitals(&s.mem, s.own)) else {
@@ -490,13 +499,21 @@ impl Pipeline {
                 }
                 return Err(user_error(format!("Couldn't read {name} right now.")));
             };
-            let save = crate::calc::live_effects::LiveSave::from_read(&list, chrono::Utc::now().timestamp());
+            // the effects clock, exact once an effect went on (or was refreshed) while watched; else the day-long items
+            // place it (up to about half a minute off)
+            use crate::game::game_clock as rr;
+            let frame = s.clock_at.and_then(|c| rr::clock_now(&s.mem, c));
+            let timed: Vec<rr::Status> = list.iter().map(|x| rr::Status { id: x.id, duration: x.duration, expiry: x.expiry }).collect();
+            let effects_clock = frame.and_then(|f| s.buffs.update(f, &timed)).filter(|_| s.buffs.exact());
+            let save = crate::calc::live_effects::LiveSave::from_read_clock(&list, chrono::Utc::now().timestamp(), effects_clock);
             let key: Vec<(i32, i32, Option<i64>)> = save.statuses.iter().map(|x| (x.id, x.stack, x.ends)).collect();
-            // an end that moves by under 30 s is the same effect (the clock is placed from rounded numbers)
+            // an end that moves by less than this is the same effect: with the exact clock a refresh (a Pulse recast moves
+            // its end by a few seconds) is saved; the day-long items' clock is placed from rounded numbers
+            let slack = if effects_clock.is_some() { 3 } else { 30 };
             let same = s.last.as_ref().is_some_and(|l| {
                 l.len() == key.len()
                     && l.iter().zip(&key).all(|(a, b)| a.0 == b.0 && a.1 == b.1 && match (a.2, b.2) {
-                        (Some(x), Some(y)) => (x - y).abs() < 30,
+                        (Some(x), Some(y)) => (x - y).abs() < slack,
                         (x, y) => x == y,
                     })
             });
@@ -517,10 +534,29 @@ impl Pipeline {
     }
 
     /// Capture live's quick read after a change: a snapshot (gear, its records, the 12 stats; into the CSV) without the
-    /// alignment and expertise reads (`Snapshot::take_with`); `keep_digitalize`: with the saved digitalize demon (a gear
+    /// alignment and expertise reads (`Snapshot::take_using`); `keep_digitalize`: with the saved digitalize demon (a gear
     /// or stats change), else the demon is looked for again (a digitalize change).
-    pub fn live_snapshot(&self, name: &str, csv: &str, keep_digitalize: bool) -> Result<SnapshotResult> {
-        Snapshot::new(Arc::clone(&self.ctx)).take_with(name, csv, false, keep_digitalize)
+    ///
+    /// With the capture's `session` (and inside `memory::share_sweeps`, as Capture live runs it), the snapshot gets what
+    /// the session already knows instead of searching all of the game's memory for it: the progress and the 12 stats from
+    /// the character's objects, the worn gear from its equipment objects and the records' addresses seen before
+    /// (`client_reader::live_gear_known`), and the Information window only when a worn piece is unknown. A gear switch
+    /// between known pieces then reads no more than a few hundred bytes (1.3 s before, on Rubito 2026-12-11).
+    pub fn live_snapshot(&self, name: &str, csv: &str, keep_digitalize: bool, session: &mut Option<LiveSession>) -> Result<SnapshotResult> {
+        if let Some(s) = session.as_mut() {
+            let (mem, own) = (&s.mem, s.own);
+            // only what was read: a failed read (an object moved) leaves the snapshot to search as before
+            if let Some(p) = demon_reader::progress_at(mem, own) {
+                mem.remember("progress", || Some(p));
+            }
+            if let Some(o) = (own.status != 0).then(|| client_reader::own_status_at(mem, own.status)).flatten() {
+                mem.remember("own status", || Some(o));
+            }
+            if let Some(g) = client_reader::live_gear_known(mem, &s.equips, &mut s.gear_records) {
+                mem.remember("live gear", || Some(g));
+            }
+        }
+        Snapshot::new(Arc::clone(&self.ctx)).take_using(name, csv, crate::build::snapshot::WindowUse::IfNeeded, keep_digitalize)
     }
 
     /// "Capture live": the status effects on the character now (incense, food, buff items, skills' buffs), saved with
