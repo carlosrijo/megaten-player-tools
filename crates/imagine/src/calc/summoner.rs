@@ -9,7 +9,9 @@
 //! (those are in `character_extras`). So with Alilat out, the game adds her force stack's "LNG-R +60" to the character.
 //!
 //! Counted here: SUMMONER-targeted tokusei of those parts, whatever they do (stats, damage, cost changes), and the
-//! SELF-targeted ones as the partner's own (an epitaph's "Pursuit chance +20%" is the demon's). Not counted:
+//! SELF-targeted ones as the partner's own (an epitaph's "Pursuit chance +20%" is the demon's), and the stat tables of
+//! the passives (correctTbl: Limit Break chance and power, long-range damage, critical) as the partner's own too, since
+//! the demon's own stats hold them, not the summoner's. Not counted:
 //! PARTY-targeted ones (they need the character to be in a party, which the reader can't see), switch skills (which
 //! switches are on isn't read), and status effects. While the character is digitalized there is no partner, so none of
 //! this applies then (the page leaves it out of the digitalized totals); `Digitalize::compute` keeps its own rule for
@@ -101,6 +103,30 @@ impl Digitalize {
                 if tid != 0 {
                     found.push((tid, format!("{kind} {name}"), Pic::Skill(id, item_id)));
                 }
+            }
+            // The passive's own stat table (correctTbl: Limit Break chance and power, long-range damage, critical) is the
+            // demon's own stat: the partner's own bonus, counted as always, the way digitalize counts a demon's passive
+            // (digitalize.rs add_skill_effects). Without this, a passive that has only a stat table never reached the partner.
+            let from = format!("{kind} {name}");
+            for c in json::arr(p.at("correctTbl")) {
+                let mut e = self.fx.correct(
+                    &json::str(c.at("id")).unwrap_or_default(),
+                    json::int(c.at("type")),
+                    json::num(c.at("value")).unwrap_or(0.0),
+                    "always",
+                    "summoned",
+                    &item,
+                );
+                e.target = "partner".into();
+                e.source = "summoned".into();
+                e.item = item.clone();
+                e.skill_id = id;
+                e.item_id = item_id;
+                if kind == "trait" {
+                    e.picture = FEATURE_PICTURE.to_string();
+                }
+                e.cond_note = from.clone();
+                out.push(e);
             }
         }
 
