@@ -784,6 +784,16 @@ pub fn read_own_status(mem: &GameMemory, digitalized: bool) -> Option<OwnStatus>
     res
 }
 
+/// [`read_own_status`] (not digitalized) from the own status object at `status` (found before, e.g. `OwnAt::status`):
+/// one small read instead of a search. None when it isn't that object any more.
+pub fn own_status_at(mem: &GameMemory, status: i64) -> Option<OwnStatus> {
+    let s = mem.read(status, 264)?;
+    if u32_at(&s, 0) != STATUS_VTABLE {
+        return None;
+    }
+    own_status_of(&s, false)
+}
+
 /// The numbers [`read_own_status`] takes from one own-character status object (`s`: its first 264 bytes, vtable already
 /// checked), or None when they can't be a live status.
 pub(crate) fn own_status_of(s: &[u8], _digitalized: bool) -> Option<OwnStatus> {
@@ -1034,6 +1044,9 @@ struct RecordScan<'a> {
     res: Vec<Option<WornItem>>,
     other_flags: [bool; 15],
     conflict: [bool; 15],
+    /// with Some: where each record taken was found (the buffer's address is `base`), for [`GearRecordCache`]
+    found_at: Option<Vec<((i32, u64), i64)>>,
+    base: i64,
 }
 
 impl<'a> RecordScan<'a> {
@@ -1043,7 +1056,7 @@ impl<'a> RecordScan<'a> {
         // the old step-by-4 loop over every offset (~0.45 s of a snapshot).
         let ids: Vec<i32> = obj_of.keys().map(|&(id, _)| id).collect();
         let (lo, hi) = (ids.iter().copied().min().unwrap_or(1), ids.iter().copied().max().unwrap_or(0));
-        RecordScan { worn, obj_of, ids, lo, hi, res: vec![None; 15], other_flags: [false; 15], conflict: [false; 15] }
+        RecordScan { worn, obj_of, ids, lo, hi, res: vec![None; 15], other_flags: [false; 15], conflict: [false; 15], found_at: None, base: 0 }
     }
 
     /// Looks through one buffer (a region of the game's memory, or any bytes) for records.
@@ -1063,6 +1076,9 @@ impl<'a> RecordScan<'a> {
             if !known_flags(buf, pp, k) {
                 self.other_flags[k] = true; // this item's own record (item id and object id), in a form not known
                 continue;
+            }
+            if let Some(f) = &mut self.found_at {
+                f.push(((i32_at(buf, pp), obj), self.base + pp as i64));
             }
             if self.conflict[k] {
                 continue;
@@ -1219,6 +1235,74 @@ pub fn gear_signature(mem: &GameMemory, equips: &[i64]) -> Option<Vec<(i32, u64)
         }
     }
     None
+}
+
+/// Where each worn piece's record was found ((item id, object id) -> every copy's address), kept by Capture live so
+/// a gear switch between pieces seen before re-reads those records instead of searching all memory for them
+/// ([`live_gear_known`]).
+#[derive(Debug, Clone, Default)]
+pub struct GearRecordCache {
+    addrs: std::collections::HashMap<(i32, u64), Vec<i64>>,
+}
+
+/// [`live_gear`] from the equipment objects already found (`equips`, from [`own_equipment_at`]) and the records'
+/// addresses seen before (`cache`): when every worn piece's record is known, only those few records are read again
+/// (the same checks as the search: item id, full object id, flags, copies agreeing); otherwise all memory is searched
+/// once, as [`live_gear`] does, and where each record was found is kept. A copy of a record that appears elsewhere
+/// later (a piece re-enchanted during the capture) is not seen until a piece is missing or a whole snapshot is taken.
+/// Falls back to [`live_gear`] when a worn slot's record can't be read this way.
+pub fn live_gear_known(mem: &GameMemory, equips: &[i64], cache: &mut GearRecordCache) -> Option<GearGrid> {
+    let own: IndexSet<i64> = equips.iter().copied().collect();
+    let worn = read_worn_items_in(mem, &own)?;
+    let mut obj_of: Option<std::collections::HashMap<(i32, u64), usize>> = None;
+    for &equip in &own {
+        if let Ok(m) = worn_object_ids(mem, equip, &worn) {
+            if obj_of.as_ref().is_some_and(|o| *o != m) {
+                return live_gear(mem);
+            }
+            obj_of = Some(m);
+        }
+    }
+    let Some(obj_of) = obj_of else { return live_gear(mem) };
+    let grid_of = |found: WornRecords| GearGrid {
+        address: 0,
+        ids: worn.clone(),
+        tarot: found.read.iter().map(|d| d.as_ref().map_or(0, |d| d.tarot)).collect(),
+        soul: found.read.iter().map(|d| d.as_ref().map_or(0, |d| d.soul)).collect(),
+        matched: worn.iter().filter(|&&i| i > 0).count() as i32,
+        newest_ms: 0,
+        details: Some(found.read),
+        details_missing: None,
+        details_unread: Vec::new(),
+    };
+    if obj_of.keys().all(|k| cache.addrs.contains_key(k)) {
+        let mut scan = RecordScan::new(&worn, &obj_of);
+        for k in obj_of.keys() {
+            for &a in &cache.addrs[k] {
+                if let Some(b) = mem.read(a, 64) {
+                    scan.feed(&b);
+                }
+            }
+        }
+        let found = scan.finish();
+        if found.unread.is_empty() {
+            return Some(grid_of(found));
+        }
+    }
+    let mut scan = RecordScan::new(&worn, &obj_of);
+    scan.found_at = Some(Vec::new());
+    for (r, buf) in mem.scan() {
+        scan.base = r.base;
+        scan.feed(&buf);
+    }
+    for (k, a) in scan.found_at.take().unwrap_or_default() {
+        let v = cache.addrs.entry(k).or_default();
+        if !v.contains(&a) {
+            v.push(a);
+        }
+    }
+    let found = scan.finish();
+    if found.unread.is_empty() { Some(grid_of(found)) } else { live_gear(mem) }
 }
 
 /// The worn-items object-id map of one equipment object (equipment +60 / +64, see above): (item id, object id) -> slot.
