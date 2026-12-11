@@ -412,10 +412,19 @@ fn gear_database_matches_the_csharp_file() {
     // the sheet-only rows named "Japanese / English" take the English with the Japanese as "ja" (10), and a Japanese ticket
     // name in the sheets notes gives way to the English the sheet writes beside it: -21,962 bytes, compared item by item,
     // only in "name", "ja", "get" (the renamed Fortune Box) and "sources" "how"; no item added or removed.
-    assert_eq!((text.len(), fnv(body.as_bytes())), (7161908, GEARDB_FNV));
+    // Since 2026-12-11 the lines are worded for nobody in particular (ItemEffects::for_anyone) instead of a Neutral level-99
+    // character with no expertise, whose met requirements lost their note: compared item by item with the file before,
+    // 187 items, only in "effects", "soul", "tarot", "appearance" and "sets" (203 lists, 403 lines): a line gains "(if you
+    // are NEUTRAL)" (or "LAW or NEUTRAL", "NEUTRAL or CHAOS"), "(level 41+)" to "(level 97+)" or its "LvL × n", loses
+    // "(you have 0)" after a class requirement, loses "level 1+" (everyone meets it); four lists gain the line that used to
+    // merge with its unconditional twin: +5,719 bytes; no item added or removed. The same day, for the same reason, a
+    // per-level value is what one level gives and says so ("Vitality +0.1 per level", "0.5% Chance to Drain Expel per
+    // level") instead of the level-99 number with nothing said ("Vitality +9.9"): 549 items, 562 lists, every changed
+    // line gains "per level" (and loses its "LvL × n" note where it showed one): +11,726 bytes.
+    assert_eq!((text.len(), fnv(body.as_bytes())), (7179353, GEARDB_FNV));
 }
 
 /// FNV-1a of the `geardb` output (the C# one, with all CorrectTbl lines in "stats", plus "mods", plus every non-gear item
 /// and the key items since the Item Database, plus the crystallize and craft lines, plus BABEL's English and Demon Force,
-/// plus the pieces each tarot and soul goes on) with the date of its "generatedAt" cut out.
-const GEARDB_FNV: u64 = 15633366874569734627;
+/// plus the pieces each tarot and soul goes on, worded for nobody in particular) with the date of its "generatedAt" cut out.
+const GEARDB_FNV: u64 = 9561458644868004256;
