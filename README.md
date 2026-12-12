@@ -771,6 +771,11 @@ game or your saved data. It starts from your character as last read (take a snap
   Chain expertises follow by themselves. Click a name to see what its ranks unlock.
 - **Result** (right): every difference first (your 12 stats, Max HP and MP, then each bonus, with what it was), then the
   full stat sheet with the changes marked. Sets won and lost are named.
+- **Player / Demon user** (above the result, the same pick as the Overview's switch for that character): the Demon
+  user view shows what the build gives your summoned partner instead: its key stats line for line as yours (crit,
+  limit break, damage, action boosts, cooldown ...), what you add to its stats, its affinities and the rest, each with
+  what the change does to it. Your partner's changes come first in the list of differences; of your own stats only Max
+  HP, Max MP and VIT stay. Its own stats, skills and Demon Force are not part of it.
 - Every change has an Undo. **Reset to default** (top right of the gear list) goes back to your character as last
   read: gear, expertise ranks and point cap ("Undo reset" brings back what you had, until you change something else).
   The chips stay.
