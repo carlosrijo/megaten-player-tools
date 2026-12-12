@@ -43,12 +43,13 @@ jobs:
           key: cargo-registry-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
 
       # The sealed data is in git only encrypted (reference\sealed\). Stop if a local file, a key or tokusei XML outside
-      # reference\bundled\tokusei\ was committed by mistake.
+      # reference\bundled\tokusei\ was committed by mistake. A tokusei XML is <object name="Tokusei">: the match is
+      # case-sensitive, so the lowercase "tokusei" member of comp_hack's bundled sstatus.xml (public, CC BY-SA) is no hit.
       - name: Check the sealed data
         shell: pwsh
         run: |
           $bad = @(git ls-files | Where-Object { $_ -match '(?i)(\.local\.json$|(^|/)\.secrets/|pack\.key$)' })
-          $bad += @(git ls-files '*.xml' '*.json' '*.tsv' | Where-Object { $_ -notmatch '^reference/bundled/tokusei/' -and (Select-String -LiteralPath $_ -Pattern 'name="Tokusei"' -SimpleMatch -Quiet) })
+          $bad += @(git ls-files '*.xml' '*.json' '*.tsv' | Where-Object { $_ -notmatch '^reference/bundled/tokusei/' -and (Select-String -LiteralPath $_ -Pattern 'name="Tokusei"' -SimpleMatch -CaseSensitive -Quiet) })
           if ($bad) { Write-Error "Not for git: $($bad -join ', ')"; exit 1 }
           if (-not $env:BABEL_PACK_KEY) { Write-Warning 'No BABEL_PACK_KEY secret: this exe is built without the sealed data.' }
         env:
