@@ -2045,6 +2045,12 @@
     (g.parts || []).forEach(({ row }) => { if (row.group === 'Partner') p++; else if (row.group !== 'Only in some fights') y++; });
     return p && y ? 'both' : p ? 'partner' : y ? 'you' : 'none';
   };
+  /** The names a key stat's "Partner" row may have in the bonus list (the Overview's and the Character Planner's partner sheets). */
+  const partnerNamesOf = (k) => { const c = COMBAT.find((x) => x[0] === k), o = OTHER_STATS.find((x) => x[0] === k); return [BONUS_NAME[k], c && c[1], o && o[1], k === 'dmg_support' ? 'Support Damage' : null]; };
+  /** A key stat's unit ('%' or ''). */
+  const keyUnitOf = (k) => { const c = COMBAT.find((x) => x[0] === k), o = OTHER_STATS.find((x) => x[0] === k); return c ? c[2] : o ? o[2] : ''; };
+  /** A partner bonus line that the affinity card shows (boost, cap, resistance). */
+  const isAffinityLine = (name) => / (affinity cap|affinity|resist)$/i.test(String(name));
   /**
    * What the partner gets from you: the "Partner" rows of the bonus list (gear, expertise, digitalize levels,
    * compendium), in the Key stats groups, then its stats, its affinities and the rest. Only lines something adds to.
@@ -2055,13 +2061,12 @@
     const byName = new Map(rows.map((r) => [String(r.bonus).trim().toLowerCase(), r]));
     const used = new Set();
     const take = (...names) => { for (const n of names) { const r = n && byName.get(String(n).toLowerCase()); if (r && !used.has(r)) { used.add(r); return r; } } return null; };
-    const namesOf = (k) => { const c = COMBAT.find((x) => x[0] === k), o = OTHER_STATS.find((x) => x[0] === k); return [BONUS_NAME[k], c && c[1], o && o[1], k === 'dmg_support' ? 'Support Damage' : null]; };
+    const namesOf = partnerNamesOf, unitOf = keyUnitOf;
     // The player's sheet, line for line (the user's layout): every Key stats line, 0 where nothing of yours adds to the
     // partner's. Then what the player's sheet has no line for: what you add to its stats, and the rest.
-    const unitOf = (k) => { const c = COMBAT.find((x) => x[0] === k), o = OTHER_STATS.find((x) => x[0] === k); return c ? c[2] : o ? o[2] : ''; };
     const groups = new Map(SHEET.flat().map(([title, stats]) => [title, stats.filter(([k]) => k !== 'xp_partner').map(([k, label]) => [take(...namesOf(k)), label, unitOf(k), k])]));
     groups.set('Added to its stats', ['Max HP', 'Max MP', ...STATS.map(([, label]) => label)].map((n) => [take(n), n]).filter(([r]) => r));
-    rows.forEach((r) => { if (/ (affinity cap|affinity|resist)$/i.test(String(r.bonus))) used.add(r); });   // the affinity card beside the sheet has these
+    rows.forEach((r) => { if (isAffinityLine(r.bonus)) used.add(r); });   // the affinity card beside the sheet has these
     groups.set('Other', rows.filter((r) => !used.has(r)).map((r) => [r, r.bonus]));
     // a line with no sources can't be opened (the user's call): no chevron, not a button
     const plain = (label, text, bad) => h('div', { class: 'sheet-row static', tabindex: 0, 'data-tip': g ? 'Nothing adds to this' : 'Nothing of yours adds to this for your partner' },
@@ -8238,9 +8243,11 @@
           h('span', { class: 'sheet-label', text: label }), capTag(to, CAPS[k] === undefined ? null : CAPS[k], unit),
           h('b', { class: 'sheet-value' + (to < 0 && !lowIsGood(cdef[1]) ? ' bad' : ''), text: fmt(to, unit) }), d ? simDelta(x) : h('span', { class: 'delta same' }));
       };
-      const sheet = SHEET.flat().map(([title, rows]) => h('div', { class: 'sheet-group' }, h('h3', { class: 'list-head', text: title }), rows.map(keyRow)));
-      // every difference, in one list at the top: your stats, then the bonuses group by group
+      const du = simDu();
+      const sheet = du ? partnerKeySheet(base, cur) : SHEET.flat().map(([title, rows]) => h('div', { class: 'sheet-group' }, h('h3', { class: 'list-head', text: title }), rows.map(keyRow)));
+      // every difference, in one list at the top: your stats, then the bonuses group by group (a demon user's view: the partner's first)
       const groups = [['Stats', blank ? 'Stats' : mine ? 'Your stats' : `${M.char}’s stats`], ['Combat', 'Combat'], ['Affinity', 'Affinity'], ['Other', 'Other'], ['Partner', blank ? 'A partner' : 'Your partner'], ['Only in some fights', 'Only in some fights']];
+      if (du) groups.unshift(...groups.splice(4, 1));
       const allRows = groups.flatMap(([g]) => diff.filter((x) => x.group === g));
       const few = M.allDiff || allRows.length <= 12;
       const diffList = h('div', { class: 'sim-others' });
@@ -8266,7 +8273,10 @@
       const otherDemon = !blank && M.demon !== simDemonDefault(M.init);   // not the one a build starts with
       const title = blank ? 'What this build gives' : c.total ? `With your ${c.total} change${c.total === 1 ? '' : 's'}`
         : otherDemon ? (M.demon ? `Digitalized with ${cur.demon || simDemonName(M.demon)}` : 'Not digitalized') : `As ${mine ? 'you are' : M.char + ' is'} now`;
+      // a demon user's view: of your own stats only those the Overview's demon user head keeps (Max HP, Max MP, VIT)
+      const tiles = [['max_hp', 'Max HP'], ['max_mp', 'Max MP'], ...STATS].filter(([k]) => !du || k === 'max_hp' || k === 'max_mp' || k === 'vit');
       simFill(out,
+        simViewSwitch(),
         h('section', { class: 'card sim-card' },
           h('div', { class: 'card-head' }, h('h2', { class: 'section-title', text: title }), h('span', { class: 'card-sub', role: 'status', text: M.working ? 'working it out…' : blank ? 'no base' : D ? `digitalized with ${cur.demon || simDemonName(M.demon)}` : 'not digitalized' })),
           !c.total && !diff.length ? h('p', { class: 'note', text: blank ? 'Put pieces in the slots and raise expertise ranks on the left: what they give together is listed here. Or press “Import base” at the top right to start from one of your characters.'
@@ -8274,12 +8284,57 @@
           c.total && !diff.length && !M.working ? h('p', { class: 'note', text: 'These changes move none of your numbers.' }) : null,
           setNotes.length ? h('div', { class: 'sim-setnotes' }, setNotes) : null,
           allRows.length ? diffList : null),
-        h('section', { class: 'card sim-card' }, h('div', { class: 'sim-stats' + (st.max_hp === undefined ? ' no-hp' : '') }, [['max_hp', 'Max HP'], ['max_mp', 'Max MP'], ...STATS].map(tile))),
-        h('section', { class: 'card sim-card sheet' }, sheet),
+        du ? h('section', { class: 'card sim-card sheet' },
+          h('div', { class: 'card-head' }, h('h2', { class: 'section-title', text: blank ? 'A partner' : 'Your partner' }), h('span', { class: 'card-sub', text: 'what this build gives it while it is out' })), sheet) : null,
+        h('section', { class: 'card sim-card' + (du ? ' sim-du-you' : '') }, du ? h('h3', { class: 'list-head', text: blank ? 'The build’s own' : mine ? 'Yours' : `${M.char}’s` }) : null,
+          h('div', { class: 'sim-stats' + (st.max_hp === undefined ? ' no-hp' : '') + (du ? ' sim-stats-du' : '') }, tiles.map(tile))),
+        du ? null : h('section', { class: 'card sim-card sheet' }, sheet),
         blind.length ? h('div', { class: 'notice notice-warn' }, icon('alert'), h('div', null, h('b', { text: 'Not everything is counted. ' }), `The game data has no numbers the reader can use for some effects of ${blind.join(', ')}. They are listed on the piece, and left out of the totals.`)) : null,
         h('p', { class: 'note', text: blank
           ? `No base: these are the bonuses of the pieces and expertise ranks alone, for level ${meta.level} and ${alignName(meta.alignment)}. There is no character behind them, so no base stats, no Max HP or MP, no learned skills and no demon.`
-          : `Stats start from the game’s own numbers for ${M.char} (read ${when(meta.stats_at)}, level ${meta.level}) and move by what the change adds. As everywhere in the app: no buffs and nothing from the partner demon.` }));
+          : `Stats start from the game’s own numbers for ${M.char} (read ${when(meta.stats_at)}, level ${meta.level}) and move by what the change adds. As everywhere in the app: no buffs and nothing from the partner demon.` }),
+        du ? h('p', { class: 'note', text: 'Your partner’s lines are what you give it while it is summoned (gear, expertise, digitalize levels, compendium'
+          + (mine ? ', and its own Mitamas' : '') + '). Its own stats, skills and Demon Force are not included, and nothing counts for it while you are digitalized.' }) : null);
+    }
+
+    // ---- a demon user's view (the Overview's Player / Demon user switch, remembered per base character with it) ----
+    const simDuKey = () => (blank ? 'du-sim-nobase' : 'du-' + M.char);
+    const simDu = () => store.get(simDuKey()) === '1';
+    function simViewSwitch() {
+      const pick = (on, label, tip) => h('button', { type: 'button', 'aria-pressed': String(simDu() === on), 'data-tip': tip,
+        onclick: () => { if (simDu() !== on) { store.set(simDuKey(), on ? '1' : '0'); drawResults(); } } }, label);
+      return h('div', { class: 'sim-view' }, h('div', { class: 'seg', role: 'group', 'aria-label': 'Results for' },
+        pick(false, 'Player', 'Your own stats and key stats'), pick(true, 'Demon user', 'What the build gives your partner demon, and the few stats of your own that still matter')));
+    }
+    /**
+     * The partner's key stats as the build gives them, against the base: the "Partner" rows of each result (what you give
+     * the summoned partner), line for line as the player's sheet and the Overview's demon user sheet: every Key stats
+     * line (0 where nothing adds to it), then what you add to its stats, its affinities and the rest. No cap tags: the
+     * partner's caps aren't known. For the character the app shows, its summoned demon's Mitamas are in both sides.
+     */
+    function partnerKeySheet(base, cur) {
+      const d = mine ? (S.demons ? S.demons.find((x) => x.summoned) : S.data.summoned) : null;
+      const rowsOf = (res) => partnerRows({ d, base: (res.bonuses || []).filter((r) => r.group === 'Partner' && r.counted !== false) });
+      const ra = rowsOf(base), rb = rowsOf(cur);
+      const ma = new Map(ra.map((r) => [String(r.bonus).trim().toLowerCase(), r])), mb = new Map(rb.map((r) => [String(r.bonus).trim().toLowerCase(), r]));
+      const used = new Set();   // names already on a line
+      const take = (...names) => { for (const n of names) { const key = n && String(n).toLowerCase(); if (key && !used.has(key) && (ma.has(key) || mb.has(key))) { used.add(key); return key; } } return null; };
+      const line = (key, label, unit) => {
+        const a = key ? ma.get(key) : null, b = key ? mb.get(key) : null, r = b || a, name = r ? r.bonus : label;
+        unit = r ? r.unit || '' : unit || '';
+        const to = b ? round2(n0(b.total)) : 0, from = blank ? to : a ? round2(n0(a.total)) : 0, dd = round2(to - from);
+        const x = { d: dd, unit, good: lowIsGood(name) ? dd < 0 : dd > 0 };
+        return h('div', { class: 'sim-key' + (dd ? ' changed' : ''), 'data-tip': dd ? `${name}: ${fmt(from, unit)} → ${fmt(to, unit)}` : r ? null : 'Nothing adds to this for your partner' },
+          h('span', { class: 'sheet-label', text: label }),
+          h('b', { class: 'sheet-value' + (to < 0 && !lowIsGood(name) ? ' bad' : ''), text: fmt(to, unit, true) }), dd ? simDelta(x) : h('span', { class: 'delta same' }));   // signed, as the Overview's: what you give it
+      };
+      const group = (title, lines) => (lines.length ? h('div', { class: 'sheet-group' }, h('h3', { class: 'list-head', text: title }), lines) : null);
+      const out = SHEET.flat().map(([title, rows]) => group(title, rows.filter(([k]) => k !== 'xp_partner').map(([k, label]) => line(take(...partnerNamesOf(k)), label, keyUnitOf(k)))));
+      const rest = [...new Set([...mb.keys(), ...ma.keys()])];
+      out.push(group('Added to its stats', ['Max HP', 'Max MP', ...STATS.map(([, label]) => label)].map((n) => take(n)).filter(Boolean).map((key) => line(key, (mb.get(key) || ma.get(key)).bonus))));
+      out.push(group('Affinities', rest.filter((key) => !used.has(key) && isAffinityLine(key)).map((key) => { used.add(key); return line(key, (mb.get(key) || ma.get(key)).bonus); })));
+      out.push(group('Other', rest.filter((key) => !used.has(key)).map((key) => line(key, (mb.get(key) || ma.get(key)).bonus))));
+      return out.filter(Boolean);
     }
 
     M.redraw = () => {
