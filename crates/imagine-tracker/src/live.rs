@@ -303,7 +303,7 @@ impl MainForm {
             self.backend.live_snapshot(name, dir, csv, !has("digitalize"), session)?;
         }
         if has("digitalize") {
-            // the Digitalize page's unlocks and the summoned demon too (the partner is put away while digitalized)
+            // the Digitalize page's unlocks and the summoned demon too (digitalizing with the demon that is out puts it away)
             return self.backend.rebuild(dir, csv).map(|_| ());
         }
         self.backend.rebuild_character(dir, csv)

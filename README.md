@@ -233,8 +233,8 @@ the picture). The menu paths show the game's own menu pictures, cut from the cli
   opened line shows them as "Gear, Rapid skills only"); "Any skill", the default, counts only what works for every
   skill. What that kind gets that isn't a line (a skill modifier, skill stacks) is listed under the chips. The live
   window follows the pick. Gear bonuses that need a friendly partner ("When Partner's Friendship is at Bonded") count
-  while the summoned demon is that friendly (its friendship is read from the game; Bonded is the most, 10000), never
-  while digitalized: the game only counts a partner that is out. The **Bonded** and **Wishes Death** friendship
+  while the summoned demon is that friendly (its friendship is read from the game; Bonded is the most, 10000),
+  digitalized or not: a demon stays out while you are digitalized with another one. The **Bonded** and **Wishes Death** friendship
   chips beside the skill chips (the most and the least friendly; Wishes Death is friendship 500 or less, as on the
   Devil Prison set) show which of these count and let you pick one yourself (click back to what the game says to follow
   it again); the Character Planner has the same chips above its Key stats, off until you pick one. On the right, one radar chart per element with
@@ -954,10 +954,10 @@ demon columns with it (the CSV is copied to `<csv>.backup-before-demon-switch.cs
 snapshots refresh it from the COMP, and one taken while digitalized switches to the demon in use. The demon that was summoned when the game was last read (a snapshot, or "Load demons from the game") shows as the "Your partner" card under your stats on the Overview. The Digitalized view then adds it: a demon line on the Overview (framed in its alignment colour, as the player picture is in theirs; its 32x32 game icon, converted from the
 client's `Interface\tga` into `data\dash\demon.png` when the demon is saved; **Details** opens the stats it adds and its assists per level), a
 third part in each key stat's breakdown, and
-a demon column on Bonuses (rows only the demon gives appear in that view only). While not digitalized, the demon summoned beside you
+a demon column on Bonuses (rows only the demon gives appear in that view only). Digitalized or not, the demon summoned beside you
 gives you what its effects aim at its summoner (a Demon Force entry's "Long-Range +60", its passives' cooldown and cost cuts): they
-appear on Bonuses as a column and parts named "<demon> (summoned)" and in the key stats' breakdown, and are left out of the digitalized
-totals. Cooldown and Incantation also count what your own stats take off (the server's rule, comp_hack
+appear on Bonuses as a column and parts named "<demon> (summoned)" and in the key stats' breakdown, in both totals (you can't digitalize
+with the demon that is out, so it is always another one). Cooldown and Incantation also count what your own stats take off (the server's rule, comp_hack
 `CalculateDependentStats`): 2.5% per 10 VIT (cooldown) or INT (incantation) plus 1.5% per 10 SPD, rounded down, on the
 final stats of the shown mode (the last saved normal stats; while digitalized plus the demon's stats). They show as a
 "Your stats" source on Bonuses and in the Overview's Cooldown breakdown; cooldown stops at 95% off and incantation at

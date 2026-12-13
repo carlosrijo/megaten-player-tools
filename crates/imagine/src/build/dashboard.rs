@@ -823,7 +823,14 @@ impl Dashboard {
                 Some(p) => p.mitama_boost,
                 None => dsave.as_ref().is_some_and(|s| s.mitama_boost),
             };
-            parts.extend(self.summoner_parts(partner, boost)?);
+            let mut sp = self.summoner_parts(partner, boost)?;
+            if Dashboard::is_digi_demon(partner, dsave.as_ref().and_then(|s| s.demon.as_ref()).map(|d| d.object_id)) {
+                // you can't digitalize with the demon that is out: with it as the digitalize demon, only the normal totals have it
+                for p in sp.iter_mut().filter(|p| p.cond == "always") {
+                    p.cond = "normal".into();
+                }
+            }
+            parts.extend(sp);
         }
         parts.extend(self.live_parts()?);
         let sorted = self.bonus_rows(&mut parts, Some(&mut icons))?;
@@ -979,8 +986,23 @@ impl Dashboard {
         demons.into_iter().find(|d| d.summoned() && d.loaded())
     }
 
+    /// Whether the summoned `partner` is the digitalize demon (object id `digi`). The game never has both: you can't
+    /// digitalize with the demon that is out, so a partner beside a digitalized character is always another demon.
+    pub fn is_digi_demon(partner: &DemonRecord, digi: Option<u32>) -> bool {
+        partner.object_id != 0 && digi == Some(partner.object_id)
+    }
+
+    /// Effects of the summoned partner that count in the normal totals only (cond "always" -> "normal"): for when the
+    /// partner is the digitalize demon, which can't be out while you are digitalized with it.
+    pub fn normal_only(effects: &mut [Effect]) {
+        for e in effects.iter_mut().filter(|e| e.cond == "always") {
+            e.cond = "normal".into();
+        }
+    }
+
     /// The bonus lines the summoned partner `demon` gives its summoner (kind "summoned", source "<name> (summoned)"): see
-    /// `Digitalize::summoner_effects`. Counted in a normal total, never in a digitalized one (no partner while digitalized).
+    /// `Digitalize::summoner_effects`. Counted in the normal and the digitalized totals alike (the server counts whatever
+    /// demon is out: TokuseiManager has no digitalize check), except "normal" ones ([`Dashboard::normal_only`]).
     /// Kept apart from [`Dashboard::parts`]: the caller adds them to a build's parts.
     pub fn summoner_parts(&self, demon: &DemonRecord, mitama_boost: bool) -> Result<Vec<Part>> {
         let effects = self.ctx.digitalize(self.store().tooltips_level()?)?.summoner_effects(demon, mitama_boost)?;
@@ -1069,8 +1091,10 @@ impl Dashboard {
             let mut gear_d = sum("gear", &["always", "digitalized"]);
             let mut exp_a = sum("expertise", &["always"]);
             let mut demon_d = sum("demon", &["digitalized"]);
-            // what the summoned partner gives its summoner (kind "summoned"): in the normal totals, not the digitalized ones
-            let mut summoned_a = sum("summoned", &["always"]);
+            // what the summoned partner gives its summoner (kind "summoned"): in both totals (a partner stays out while
+            // digitalized), "normal" ones (it is the digitalize demon itself) only in the normal total
+            let mut summoned_a = sum("summoned", &["always", "normal"]);
+            let mut summoned_d = sum("summoned", &["always"]);
             let has_summoned = list.iter().any(|p| p.kind == "summoned");
             // the effects on the character at the last Capture live (kind "live"): in both totals (they stay on while digitalized)
             let mut live_a = sum("live", &["always"]);
@@ -1096,6 +1120,7 @@ impl Dashboard {
                 exp_a = best("expertise");
                 demon_d = best("demon");
                 summoned_a = best("summoned");
+                summoned_d = summoned_a;
                 live_a = best("live");
                 live_d = live_a;
             }
@@ -1264,7 +1289,7 @@ impl Dashboard {
                 "group": f.group, "bonus": f.bonus, "unit": unit, "counted": counted,
                 "gear": fmt::round(gear_a, 2), "gear_digi": fmt::round(gear_d, 2), "expertise": fmt::round(exp_a, 2), "demon": fmt::round(demon_d, 2),
                 "total": if counted { json!(fmt::round(gear_a + exp_a + summoned_a + stats_a + live_a, 2)) } else { Value::Null },
-                "total_digi": if counted { json!(fmt::round(gear_d + exp_a + demon_d + stats_d + live_d, 2)) } else { Value::Null },
+                "total_digi": if counted { json!(fmt::round(gear_d + exp_a + demon_d + summoned_d + stats_d + live_d, 2)) } else { Value::Null },
                 "from": from_text, "parts": rows_value(parts),
             }));
             if has_stats {
@@ -1278,8 +1303,9 @@ impl Dashboard {
                 row.insert("live_digi".into(), json!(fmt::round(live_d, 2)));
             }
             if has_summoned {
-                // only with a partner out: what it gives the character (in "total", never in "total_digi")
+                // only with a partner out: what it gives the character (in "total" and "total_digi")
                 row.insert("summoned".into(), json!(fmt::round(summoned_a, 2)));
+                row.insert("summoned_digi".into(), json!(fmt::round(summoned_d, 2)));
             }
             let s2 = match COMBAT_ORDER.get(&f.bonus) {
                 Some(&ci) if f.group == "Combat" => ci as f64,
