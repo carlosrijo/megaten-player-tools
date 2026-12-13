@@ -2079,9 +2079,15 @@
     const count = (w) => items.filter((g) => gearFor(g) === w).length;   // (the pieces: the tiles that carry a dot)
     // (a piece of a complete set says so to a screen reader; its tooltip has the set's own section)
     const inSet = (g) => sets.some((s) => (s.piece_ids || []).includes(g.item_id));
+    // A soul infused piece (its basic features or its characteristics come from another piece: gear.json "si", from
+    // the item's record) carries the game's own mark for it on its top right corner, as in the game's item windows
+    // (icons.json "si": the sword and plus of Interface\tga\inv_icon_01.tga). A demon user's dot moves to the top
+    // left for it, on every tile, so the two never share a corner.
+    const siMark = S.data.icons && S.data.icons.si;
     const tile = (g) => withTip(h('button', { type: 'button', class: 'gear-pc', onclick: () => open(g),
-      'aria-label': `${g.slot}: ${g.item}` + (inSet(g) ? ', part of a complete set' : '') + (du && WHO[gearFor(g)] ? ', ' + WHO[gearFor(g)] : '') },
-      gearIcon(g), du && WHO[gearFor(g)] ? h('i', { class: 'who-dot who-' + gearFor(g) }) : null), gearTip(g));
+      'aria-label': `${g.slot}: ${g.item}` + (isTrue(g.si) ? ', soul infused' : '') + (inSet(g) ? ', part of a complete set' : '') + (du && WHO[gearFor(g)] ? ', ' + WHO[gearFor(g)] : '') },
+      gearIcon(g), isTrue(g.si) && siMark ? h('img', { class: 'si-mark', src: siMark, alt: '' }) : null,
+      du && WHO[gearFor(g)] ? h('i', { class: 'who-dot who-' + gearFor(g) }) : null), gearTip(g));
     // The complete sets: one chip, "Sets" and how many, the same size whatever the number (the user's call: set tiles
     // on the title's line grew with every set). Its tooltip lists them, each with its picture, how much of it is worn
     // and what it adds (a set's own tooltip without its list of pieces: each piece's tooltip names its set); a click
@@ -2100,14 +2106,18 @@
     // of their own). So the title is the way to the Gear page (a link with a chevron, in place of a View more button),
     // and the sets chip sits on the title's line, at its right. A demon user's counts (who the pieces boost: the key
     // to the dots) go under the grid, the one place left.
-    return h('section', { class: 'card band gear-band', 'aria-label': 'Gear' },
-      h('h3', { class: 'band-title' }, h('button', { type: 'button', class: 'band-link', 'data-tip': 'Every piece and what it adds, on the Gear page', onclick: () => open(null) },
-        // ("View more" before the arrow: the user's call, once the sets chip left room for it. The arrow is inside the
-        // words' own box, so it is centred on them and not on the taller title beside them.)
-        'Gear', h('span', { class: 'band-more' }, 'View more', h('span', { class: 'chev' }, icon('chevron'))))),
-      setsChip,
-      h('div', { class: 'gear-grid' }, CB_SLOTS.map((s) => (bySlot.has(slotKey(s)) ? tile(bySlot.get(slotKey(s))) : empty(s))), others.map(tile)),
-      du ? legend(...[['who-partner', 'Partner', 'partner'], ['who-both', 'Both', 'both'], ['who-you', 'You', 'you']].filter(([, , w]) => count(w)).map(([cls, text, w]) => [cls, `${text} ${count(w)}`])) : null);
+    // Two parts, as your own block beside it has: the title's line (.gear-head, level with your name's line: the head's
+    // containers line up at the top) and, right under it, .gear-body: the slots and, for a demon user, the counts.
+    return h('section', { class: 'gear-band', 'aria-label': 'Gear' },   // (no card around it: the user's call; it stands bare beside your stats, as they do)
+      h('div', { class: 'gear-head' },
+        h('h3', { class: 'band-title' }, h('button', { type: 'button', class: 'band-link', 'data-tip': 'Every piece and what it adds, on the Gear page', onclick: () => open(null) },
+          // ("View more" before the arrow: the user's call, once the sets chip left room for it. The arrow is inside the
+          // words' own box, so it is centred on them and not on the taller title beside them.)
+          'Gear', h('span', { class: 'band-more' }, 'View more', h('span', { class: 'chev' }, icon('chevron'))))),
+        setsChip),
+      h('div', { class: 'gear-body' },
+        h('div', { class: 'gear-grid' }, CB_SLOTS.map((s) => (bySlot.has(slotKey(s)) ? tile(bySlot.get(slotKey(s))) : empty(s))), others.map(tile)),
+        du ? legend(...[['who-partner', 'Partner', 'partner'], ['who-both', 'Both', 'both'], ['who-you', 'You', 'you']].filter(([, , w]) => count(w)).map(([cls, text, w]) => [cls, `${text} ${count(w)}`])) : null));
   }
 
   // ---------- Overview for a demon user ----------
@@ -2420,9 +2430,10 @@
       h('span', { class: 'srow-label', text: e.label === 'Support' ? 'Supp' : e.label }),
       h('div', { class: 'strack' }, seg('base', e.base, e), seg('bonus', e.bonus, e), seg('demon', e.demon, e)),
       h('span', { class: 'srow-value', text: fmt(e.total) }));
-    // a row of its own above everything: the Player / Demon user switch on the left (over your picture), Export build
-    // on the right (over the demon's picture)
-    page.append(h('div', { class: 'over-top' }, viewSwitch(), h('div', { class: 'over-top-actions' },
+    // a row of its own above everything: Open in browser, Publish build and Export build, at the right. (The Player /
+    // Demon user switch used to be at its left; it is at the end of the "Key stats and affinities" row now, the part of
+    // the page it changes: the user's call, 2026-12-13.)
+    page.append(h('div', { class: 'over-top' }, h('div', { class: 'over-top-actions' },
       S.meta.character && !WEB ? h('button', { type: 'button', class: 'btn btn-sm', 'data-tip': 'See your character pages on the BABEL website, on any device. Only you get the link; the website can’t read what it keeps for you. Click again after a snapshot to bring it up to date.',
         onclick: (ev) => openInBrowser(ev.currentTarget) }, icon('globe'), 'Open in browser') : null,
       S.meta.character && !WEB ? h('button', { type: 'button', class: 'btn btn-sm', 'data-tip': 'Put your build, or one of your demons, in Community Builds on the BABEL website for everyone to see',
@@ -2434,6 +2445,7 @@
     // summoned demon's card on a row of its own, always (partnerCard; before, only a demon user's view had it, in the
     // head, and your stats shrank to HP, MP and VIT). The views differ further down: whose key stats and affinities.
     const worn = gearBand();
+    // (three columns side by side, each its own: your picture, your block, the gear; the last two centred on the picture's middle)
     page.append(h('div', { class: 'page-head with-portrait' }, portrait, h('div', { class: 'page-head-text' },
       h('div', { class: 'who-line' },
         h('p', { class: 'page-who' }, h('b', { class: 'who-big', text: S.meta.character || '' }), [`Level ${fmt(L.level)}`, align].filter(Boolean).map((t) => ` · ${t}`).join('')),
@@ -2513,7 +2525,7 @@
     if (demonUser()) {
       const d = S.demons ? S.demons.find((x) => x.summoned) : S.data.summoned;
       const mt = d && d.loaded !== false ? partnerMitama(d) : null;
-      page.append(sect('Key stats and affinities', digi() ? 'Your partner’s. Nobody is out while digitalized: this is what a summoned partner gets' : d ? `${d.name}’s, from you${mt ? ', its Mitamas' : ''} and its own skills` : 'Your partner’s. No demon was summoned when the game was last read', null,
+      page.append(sect('Key stats and affinities', digi() ? 'Your partner’s. Nobody is out while digitalized: this is what a summoned partner gets' : d ? `${d.name}’s, from you${mt ? ', its Mitamas' : ''} and its own skills` : 'Your partner’s. No demon was summoned when the game was last read', viewSwitch(),
         h('div', { class: 'over-grid' }, h('div', { class: 'over-left' }, partnerSheet()), affinityCard(partnerAffinity()))));
       if (mt) page.append(mt);
       page.append(h('p', { class: 'note', text: 'Its own skills, features, demon equipment and Demon Force are included' + (mt ? ', and its Mitamas' : '') + '. Not included: switch skills, buffs, and bonuses that only count in some fights (those are on the Bonuses page). Your own key stats and affinities are in the Player view.' }));
@@ -2523,8 +2535,9 @@
     // One row under one heading: on the left the stat sheet with What changed (its own heading and snapshot picker)
     // under it, on the right affinity, whose radar and table are about as tall as those two together. Affinity carries
     // no heading of its own (one used to push its box below the sheet's: the user's "misalignment"). The sheet and
-    // affinity follow the shown mode, so the heading says which.
-    page.append(sect('Key stats and affinities', digi() && DG ? `While digitalized with ${DG.demon}` : 'Not digitalized', null,
+    // affinity follow the shown mode, so the heading says which. At the end of the heading's row, the Player / Demon
+    // user switch: whose key stats and affinities these are.
+    page.append(sect('Key stats and affinities', digi() && DG ? `While digitalized with ${DG.demon}` : 'Not digitalized', viewSwitch(),
       h('div', { class: 'over-grid' }, h('div', { class: 'over-left' }, sheet, changesCard()), affinityCard())));
     const fx = liveEffectsSect();
     if (fx) page.append(fx);

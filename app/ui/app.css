@@ -336,23 +336,44 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 .gear-pc { position: relative; }
 .who-dot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
 .who-partner { background: var(--demon); } .who-you { background: var(--base); } .who-both { background: linear-gradient(90deg, var(--demon) 50%, var(--base) 50%); }
-/* Overview: the gear card sits in the head, at the right of your stats (the user's layout: where the summoned demon's
-   small card was). It is as wide as the slot grid and no wider: the 15 slots as the game's equipment window has them,
-   three rows of five; on the line above them the title, which is the link to the Gear page (no View more button: it
-   took a column of its own), and at its right the complete sets (no column of their own either: the user's call);
-   under the grid, in a demon user's view only, the counts that explain the dots. Tiles are a little smaller here
-   (36 px around the game's 32 px icon). When the window has no room for it beside your stats, the card drops to a row
-   of its own under the head, at its own width. */
-.page-head.with-portrait > .page-head-text { flex: 1 1 320px; }
-@media (min-width: 901px) { .page-head.with-portrait > .page-head-text { flex-basis: 420px; } }   /* (four stat columns want this much before the card may sit beside them) */
-.page-head > .gear-band { flex: 0 0 auto; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title sets" "slots slots" "who who"; align-items: center; align-content: start; gap: 8px 12px; }
-.gear-band > .band-title { grid-area: title; }
+/* Overview: the gear block sits in the head, at the right of your stats (the user's layout: where the summoned demon's
+   small card was), with no card around it. It is as wide as the slot grid and no wider: the 15 slots as the game's
+   equipment window has them, three rows of five; on the line above them the title, which is the link to the Gear page
+   (no View more button: it took a column of its own), and at its right the complete sets (no column of their own
+   either: the user's call); under the grid, in a demon user's view only, the counts that explain the dots. Tiles are
+   32 px here, the game's icon itself with no border (they were 36, then 34: the user asked for the grid 5% smaller,
+   twice). When the window has no room for it beside your stats, the block drops under the head, at its
+   own width.
+   The head is three columns side by side, each a container of its own (the user's layout, 2026-12-13): your picture
+   (180 x 135: 10% and then 2% bigger than the 160 x 120 it is elsewhere); your block (the name's line and, right
+   under it, your stat bars: the name belongs with the stats); the gear (its title line, "Gear, View more" and the
+   Sets chip, and right under it the slots). Your block and the gear are each centred on the picture's middle, so the
+   taller gear's title sits a little above your name's line and its slots end a little below your stats: the user's
+   call, after trying the gear's title level with the name (tops lined up, then the gear pushed down beside a centred
+   block) and not wanting it off the middle. (Another try made one row of the two title lines and another of what is
+   under them: the user did not want the name taken out of its container.) */
+.page-head.with-portrait { align-items: center; --pic-w: 180px; --pic-h: 135px; }
+.page-head.with-portrait > .portrait { width: var(--pic-w); height: var(--pic-h); }
+/* (your block keeps 28 px clear at its right, so the gear stands 44 px from your stat bars, apart from them: the
+   user's call. It is your block's own padding, not a margin on the gear: under your block, in a narrow window, the gear
+   still starts at the left edge.) */
+.page-head.with-portrait > .page-head-text { flex: 1 1 320px; padding-right: 28px; }
+@media (min-width: 901px) { .page-head.with-portrait > .page-head-text { flex-basis: 420px; } }   /* (four stat columns want this much before the gear may sit beside them) */
+.page-head > .gear-band { flex: 0 0 auto; min-width: 0; display: grid; gap: 8px; align-content: start; }
+.gear-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 24px; }
+.gear-body { display: grid; gap: 8px; }
 /* the complete sets: one chip with their count, as big for one set as for six (its tooltip lists them, one block per set) */
-.gear-band > .gear-sets-chip { grid-area: sets; justify-self: end; height: 22px; padding: 0 9px; }
+.gear-band .gear-sets-chip { height: 22px; padding: 0 9px; }
 .tt-set + .tt-set { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
-.gear-band > .gear-grid { grid-area: slots; display: grid; grid-template-columns: repeat(5, 36px); gap: 4px; }
-.gear-band > .legend { grid-area: who; display: flex; flex-wrap: wrap; gap: 2px 12px; }
-.gear-band .gear-pc { width: 36px; height: 36px; border-radius: 6px; }
+.gear-band .gear-grid { display: grid; grid-template-columns: repeat(5, 32px); gap: 4px; }
+.gear-band .legend { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.gear-band .gear-pc { width: 32px; height: 32px; border: 0; border-radius: 5px; }   /* the game's 32 px icon, edge to edge: no border of its own (there is no room for one), a ring on hover instead */
+.gear-band .gear-pc:hover { box-shadow: 0 0 0 1px var(--border-strong); }
+.gear-band .gear-pc.no-piece { border: 1px dashed var(--border-strong); }
+.gear-band .who-dot { box-shadow: 0 0 0 2px var(--bg); top: -3px; left: -3px; right: auto; }   /* (no card under it any more: the dot's ring is the window's colour; on the top left here, the top right is the soul infusion mark's) */
+/* a soul infused piece: the game's own mark (27 px in its file) on the tile's top right corner, at half its size, a
+   little over the edge so it covers less of the icon */
+.gear-pc .si-mark { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; pointer-events: none; }
 .gear-pc.no-piece { border-style: dashed; background: none; cursor: default; }   /* a slot with nothing worn: its place is kept */
 /* a card's title that is the way to its page: the title's own look, then a small "View more" and a chevron, all one
    link with the hover of a row */

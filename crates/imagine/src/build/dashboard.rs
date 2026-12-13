@@ -411,6 +411,12 @@ impl Dashboard {
             if let Some(d) = &rec.detail {
                 let fuse: Vec<Row> = fuse_fx.fuse_bonus(d)?.into_iter().map(|(stat, boost, max)| obj(json!({ "stat": fuse_stat_label(stat), "bonus": boost, "max": max }))).collect();
                 o.insert("fuse".into(), rows_value(fuse));
+                // Soul infused: the piece's basic features (Slot 2) or its characteristics (Slot 3) come from another
+                // item (the record's basic-effect / special-effect item; none, or the piece's own id, is its own: as
+                // simulator.rs basic_of / special_of). The game marks such a piece's icon and the page does too
+                // (icons.json "si"). Only with a record: without one the page says nothing either way.
+                let other = |id: i32| id > 0 && id != rec.id;
+                o.insert("si".into(), json!(other(d.basic) || other(d.special)));
             }
             for (k, v) in contrib(&fx) {
                 o.insert(k.into(), json!(v));
@@ -762,6 +768,7 @@ impl Dashboard {
         self.build_digitalize(dsave.as_ref(), dres.as_ref(), (gear_digi("Max HP"), gear_digi("Max MP")))?;
         let mut icons: IndexMap<String, Option<String>> = IndexMap::new(); // icons.json: "quest" / "clan" / "compendium" / "mitama" -> data: URI
         icons.insert("mitama".into(), item_icons::mitama_mark_data_uri(store, 0)); // the mark on a Mitama demon's picture (every page that shows one)
+        icons.insert("si".into(), item_icons::soul_infused_mark_data_uri(store, 0)); // the mark on a soul infused piece's icon (the Overview's gear)
         // the Rebirth Planner's pictures: the twelve rune glyphs and the four Mitama kinds, from the game's Rebirth window
         for i in 0..12 {
             icons.insert(format!("rune{i}"), item_icons::rune_data_uri(store, i, 0));
