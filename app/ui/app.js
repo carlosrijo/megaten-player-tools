@@ -1883,10 +1883,16 @@
     // what the partner's numbers are, and what they leave out
     if (title) card.append(h('div', { class: 'cb-card-head' }, h('h3', { class: 'band-title', text: title })));
     const about = !P ? null : P.given ? h('p', { class: 'note', text: (P.ownKnown ? `Resistance is ${P.own} as a demon of its kind has it${P.mitama ? ', plus its Mitamas' : ''}. ` : `${P.own} resistances aren’t loaded yet. `)
-      + (P.mitama ? 'Boost and cap are what its Mitamas give. ' : '') + 'Its Demon Force and skills are not included.' }) : h('p', { class: 'note', text: (P.ownKnown ? `Resistance is ${P.own} as a demon of its kind has it, plus what you give it. ` : P.demon ? `${P.own} resistances aren’t loaded yet, so only what you give it is shown. ` : 'No demon is summoned, so this is only what you give a partner. ')
-      + (P.mitama ? 'Boost and cap are what you give it, plus its Mitamas. Its Demon Force and skills are not included.' : 'Boost and cap are what you give it. Its Demon Force, Mitama slots and skills are not included.') });
+      + (P.mitama ? 'Boost and cap are what its Mitamas give. ' : '') + 'Its Demon Force and skills are not included.' })
+      // Your own partner: the "Partner" rows hold what you give it and what its own passives, features, worn equipment and
+      // Demon Force give it (calc\summoner.rs, target "partner"), so those are in boost, cap and resistance alike, as the
+      // sheet beside this card and the page's footnote say. (A published demon, above, has no such rows: only its Mitamas.)
+      : h('p', { class: 'note', text: !P.demon ? 'No demon is summoned, so this is only what you give a partner.'
+        : `Boost and cap are what you give it, plus its own skills, features, demon equipment and Demon Force${P.mitama ? ', and its Mitamas' : ''}. `
+          + (P.ownKnown ? `Resistance is those on top of what ${P.demon.name} has as a demon of its kind.` : `${P.own} resistances aren’t loaded yet, so resistance is only those for now.`) });
     if (n < 3) {   // a radar needs three spokes: the table alone (or a line when there is nothing)
-      card.append(n || (!P && weaponBoost()) ? affinityTable(aff, P) : h('p', { class: 'note', text: 'No affinity boosts or resistances yet.' }), about);
+      card.append(n || (!P && weaponBoost()) ? affinityTable(aff, P) : h('p', { class: 'note', text: 'No affinity boosts or resistances yet.' }));
+      if (about) card.append(about);   // (yours has none: append(null) would print the word "null")
       return card;
     }
     const focus = AFF_SERIES.some(([k]) => k === S.over.aff) ? S.over.aff : null;
@@ -1964,53 +1970,69 @@
     if (focus) card.append(h('p', { class: 'note', text: focus === 'cap' ? 'Boosts stop at 100%' + (raised.length ? `, except where something of yours raises ${P ? 'your partner’s' : 'the'} cap: ${raised.map((c) => `${c.name} ${fmt(c.total)}%`).join(', ')}.` : '. Nothing of yours raises it for any element.')
       : focus === 'res' ? (P ? 'How much of each element your partner resists. Inside the 0 ring is a weakness.' : 'How much of each element you resist. Inside the 0 ring is a weakness.')
       : P ? 'What you add to the damage your partner deals with each element.' : 'What you add to the damage you deal with each element.' }));
-    card.append(affinityTable(aff, P), about);   // the same numbers as lines, under the radar
+    card.append(affinityTable(aff, P));   // the same numbers as lines, under the radar
+    if (about) card.append(about);
     return card;
   }
 
 
-  /**
-   * The demon summoned when the game was last read (a snapshot, or "Load demons from the game"), to the right of your
-   * stats: the picker's card without its bonus list. It comes with the page data, so it is drawn with the rest;
-   * nothing is drawn when no demon was summoned.
-   */
-  function summonedCard() {
-    // with the page data (dash\summoned.json), so it is there at once; the demon list, once loaded, is newer
-    const d = S.demons ? S.demons.find((x) => x.summoned) : S.data.summoned;
-    if (!d) return h('div', { class: 'summoned none' });
-    const tag = h('span', { class: 'tag tag-demon', tabindex: 0, text: 'Summoned',
-      'data-tip': 'Your summoned demon' + (d.seenAt ? ` when the game was last read (${when(d.seenAt)})` : '') + '. A snapshot, or "Load demons from the game" in the demon list, reads it again.' });
-    return h('div', { class: 'summoned' }, demonTile(d, false, null, true, tag));
-  }
-  /** After the list of demons changed (loaded, or read from the game): only that card, so an open demon list stays put. */
+  /** After the list of demons changed (loaded, or read from the game): only the summoned demon's card (partnerCard, the
+   *  row under the head, in both views), so an open demon list stays put. */
   function refreshSummoned() {
-    const el = $('.page-head .summoned'); if (el) el.replaceWith(summonedCard());
-    const pc = $('.page-head .partner-card'); if (pc) pc.replaceWith(partnerCard());   // a demon user's view: the partner card instead
+    const pc = $('.page > .partner-card'); if (pc) pc.replaceWith(partnerCard());
   }
 
   /**
-   * What you wear, in one line under the demon's: every worn piece as its icon from the game in a slot-like tile, then
-   * the complete sets. No names or numbers here (those are the Gear page's): hovering a tile shows the game's tooltip,
-   * a click opens that piece on the Gear page. Null before any gear was read.
+   * What you wear, as a card at the right of your stats (in the head; a row of its own under it when the window has no
+   * room beside them). The user's layout (2026-12-13): the 15 slots as the game's equipment window has them, three rows
+   * of five (Weapon, Bullets, Ring, Earring, Talisman / Head, Face, Top, Neck, Back / Arms, COMP, Bottom, Feet, Extra:
+   * CB_SLOTS), each worn piece as its icon from the game in a slot-like tile and an empty slot as an empty tile, so a
+   * slot is always in the same place. The card is as wide as that grid, whatever the character wears: the title is the
+   * link to the Gear page, and the complete sets are one chip with their count on the title's line (as big for one set
+   * as for six). No names or numbers of pieces here (those are the Gear page's): hovering a tile shows the game's
+   * tooltip, a click opens that piece on the Gear page. Null before any gear was read.
    */
   function gearBand() {
     const items = S.v.gear.filter((g) => g.kind !== 'set'), sets = S.v.gear.filter((g) => g.kind === 'set');
     if (!items.length) return null;
+    const slotKey = (s) => String(s || '').toLowerCase();   // (the page data says "Comp", the slot list "COMP")
+    const bySlot = new Map(items.map((g) => [slotKey(g.slot), g]));
+    const others = items.filter((g) => !CB_SLOTS.some((s) => slotKey(s) === slotKey(g.slot)));   // a slot the grid doesn't know: after it, never dropped
     const open = (g) => { S.gear.view = 'pieces'; if (g) S.gear.sel = g.row; go('gear'); };
     // a demon user's view marks each piece with who it boosts (a dot on its corner), counted beside the title
     const du = demonUser(), WHO = { partner: 'boosts your partner', you: 'boosts you', both: 'boosts you and your partner' };
-    const count = (w) => S.v.gear.filter((g) => gearFor(g) === w).length;
+    const count = (w) => items.filter((g) => gearFor(g) === w).length;   // (the pieces: the tiles that carry a dot)
+    // (a piece of a complete set says so to a screen reader; its tooltip has the set's own section)
+    const inSet = (g) => sets.some((s) => (s.piece_ids || []).includes(g.item_id));
     const tile = (g) => withTip(h('button', { type: 'button', class: 'gear-pc', onclick: () => open(g),
-      'aria-label': (g.kind === 'set' ? `${setTitle(g)}, complete set` : `${g.slot}: ${g.item}`) + (du && WHO[gearFor(g)] ? ', ' + WHO[gearFor(g)] : '') },
+      'aria-label': `${g.slot}: ${g.item}` + (inSet(g) ? ', part of a complete set' : '') + (du && WHO[gearFor(g)] ? ', ' + WHO[gearFor(g)] : '') },
       gearIcon(g), du && WHO[gearFor(g)] ? h('i', { class: 'who-dot who-' + gearFor(g) }) : null), gearTip(g));
+    // The complete sets: one chip, "Sets" and how many, the same size whatever the number (the user's call: set tiles
+    // on the title's line grew with every set). Its tooltip lists them, each with its picture, how much of it is worn
+    // and what it adds (a set's own tooltip without its list of pieces: each piece's tooltip names its set); a click
+    // opens the first one on the Gear page.
+    const setsTip = () => h('div', { class: 'tt' }, sets.map((s) => {
+      const worn = /\((\d+)\/(\d+),/.exec(String(s.item || ''));
+      return h('div', { class: 'tt-set' }, tipHead(gearIcon(s), setTitle(s), [s.slot, worn ? `${worn[1]} of ${worn[2]} worn` : '', setIds(s).length > 1 ? `${setIds(s).length} sets` : ''].filter(Boolean).join(' · ')),
+        s.parts.map(({ row, part }) => h('div', { class: 'tt-line', text: `${row.bonus} ${part.value === null || part.value === undefined ? '' : fmt(part.value, row.unit, true)}${isTrue(part.digi) ? ' (digitalized)' : ''}` })));
+    }));
+    const setsChip = !sets.length ? null : withTip(h('button', { type: 'button', class: 'chip-btn gear-sets-chip', onclick: () => open(sets[0]),
+      'aria-label': `${sets.length} complete set${sets.length === 1 ? '' : 's'}: ${sets.map(setTitle).join('; ')}. Open on the Gear page` },
+      'Sets', h('span', { class: 'count', text: String(sets.length) })), setsTip);
+    // (the class is not "empty": that one is the page-wide empty state, 8vh down)
+    const empty = (slot) => h('span', { class: 'gear-pc no-piece', tabindex: 0, 'aria-label': `${slot}: nothing worn`, 'data-tip': `${slot}: nothing worn` });
+    // The card is as wide as the slot grid and no wider (the user's call: neither "View more" nor the sets get a column
+    // of their own). So the title is the way to the Gear page (a link with a chevron, in place of a View more button),
+    // and the sets chip sits on the title's line, at its right. A demon user's counts (who the pieces boost: the key
+    // to the dots) go under the grid, the one place left.
     return h('section', { class: 'card band gear-band', 'aria-label': 'Gear' },
-      du ? h('div', { class: 'band-head' }, h('h3', { class: 'band-title', text: 'Gear' }),
-        legend(...[['who-partner', 'Partner', 'partner'], ['who-both', 'Both', 'both'], ['who-you', 'You', 'you']].filter(([, , w]) => count(w)).map(([cls, text, w]) => [cls, `${text} ${count(w)}`])))
-        : h('h3', { class: 'band-title', text: 'Gear' }),
-      // one run of tiles that wraps in a narrow window; the sets stay together (their label never ends a line alone)
-      h('div', { class: 'band-items' }, items.map(tile),
-        sets.length ? h('span', { class: 'gear-sets' }, h('span', { class: 'stat-label', text: sets.length === 1 ? 'Set' : 'Sets' }), sets.map(tile)) : null),
-      h('button', { type: 'button', class: 'btn btn-sm', 'data-tip': 'Every piece and what it adds, on the Gear page', onclick: () => open(null) }, 'View more'));
+      h('h3', { class: 'band-title' }, h('button', { type: 'button', class: 'band-link', 'data-tip': 'Every piece and what it adds, on the Gear page', onclick: () => open(null) },
+        // ("View more" before the arrow: the user's call, once the sets chip left room for it. The arrow is inside the
+        // words' own box, so it is centred on them and not on the taller title beside them.)
+        'Gear', h('span', { class: 'band-more' }, 'View more', h('span', { class: 'chev' }, icon('chevron'))))),
+      setsChip,
+      h('div', { class: 'gear-grid' }, CB_SLOTS.map((s) => (bySlot.has(slotKey(s)) ? tile(bySlot.get(slotKey(s))) : empty(s))), others.map(tile)),
+      du ? legend(...[['who-partner', 'Partner', 'partner'], ['who-both', 'Both', 'both'], ['who-you', 'You', 'you']].filter(([, , w]) => count(w)).map(([cls, text, w]) => [cls, `${text} ${count(w)}`])) : null);
   }
 
   // ---------- Overview for a demon user ----------
@@ -2020,23 +2042,18 @@
   const demonUser = () => store.get(duKey()) === '1';
   const viewSwitch = () => {
     const pick = (on, label, tip) => h('button', { type: 'button', 'aria-pressed': String(demonUser() === on), 'data-tip': tip,
+      // The switch is instant. (It ran a view transition while the demon's card had to travel between the views; now
+      // the top of the page is the same in both, and the transition only cross-faded the whole page and stretched the
+      // key stats box, which the user saw as an animation with no reason: removed, 2026-12-13.)
       onclick: () => {
         if (demonUser() === on) return;
-        const flip = () => { store.set(duKey(), on ? '1' : '0'); S.over.open = null; render(); };
-        // The browser's view transition: the picture, your stats and the demon's card each glide and resize to
-        // their place in the other view, the rest cross-fades (app.css, "vt-view"). Skipped where it isn't
-        // supported, or when the system asks for less motion.
-        const root = document.documentElement;
-        if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || root.classList.contains('vt-view')) { flip(); return; }
-        root.classList.add('vt-view');   // the parts carry their transition names only while this is on
-        const done = () => root.classList.remove('vt-view');
-        try { document.startViewTransition(flip).finished.then(done, done); } catch (e) { done(); flip(); }
+        store.set(duKey(), on ? '1' : '0'); S.over.open = null; render();
       } }, label);
     return h('div', { class: 'seg', role: 'group', 'aria-label': 'Overview for' },
       pick(false, 'Player', 'Your own key stats and affinities'), pick(true, 'Demon user', 'What your partner demon gets from you, and what you keep for yourself'));
   };
-  /** Your own stats a demon user's head still shows (the rest are in the Player view). */
-  const DU_STATS = ['HP', 'MP', 'VIT'];
+  // Your stats under the name (both views), and the demon's on its card (partnerCard), column by column, each read top to bottom (the user's arrangement, 2026-12-13)
+  const WHO_COLS = [['HP', 'MP', 'P.Def', 'M.Def'], ['CLS-R', 'Spell', 'LNG-R', 'Support'], ['STR', 'MAG', 'SPD', 'LUCK'], ['INT', 'VIT']];
   /** Bonus parts that come from what you wear. */
   const GEAR_KINDS = new Set(['item', 'mod', 'tarot', 'soul', 'appearance', 'set', 'fusion set']);
   /** Who a worn piece boosts: 'partner', 'you', 'both', or 'none' (nothing counted, or only in some fights). */
@@ -2261,10 +2278,13 @@
       const rows = [['HP', 'hpmp'], ['MP', 'hpmp'], ...STATS.map(([, label], i) => [label, i < 6 ? 'base' : i < 10 ? 'atk' : 'def'])].map(([label, group], i) => ({ label, group, v: Math.max(0, n0(d.stats[i])) }));
       const gmax = {};
       rows.forEach((e) => { gmax[e.group] = Math.max(gmax[e.group] || 1, e.v); });
-      bars = h('div', { class: 'dg-bars who-stats' }, rows.map((e) => h('div', { class: 'srow dg-row', tabindex: 0, 'data-tip': `${d.name}’s ${e.group === 'hpmp' ? 'Max ' : ''}${e.label} ${fmt(e.v)}, as its status window showed it` },
+      const row = (e) => h('div', { class: 'srow dg-row', tabindex: 0, 'data-tip': `${d.name}’s ${e.group === 'hpmp' ? 'Max ' : ''}${e.label} ${fmt(e.v)}, as its status window showed it` },
         h('span', { class: 'srow-label', text: e.label === 'Support' ? 'Supp' : e.label }),
         h('div', { class: 'strack' }, e.v > 0 ? h('i', { class: 'demon', style: `width:${(e.v / gmax[e.group]) * 100}%` }) : null),
-        h('span', { class: 'srow-value', text: fmt(e.v) }))));
+        h('span', { class: 'srow-value', text: fmt(e.v) }));
+      // in the same four columns as your own stats above it, each read top to bottom (WHO_COLS: the user's arrangement);
+      // only where a line sits, the bars keep their scales
+      bars = h('div', { class: 'dg-bars who-stats by-col' }, WHO_COLS.map((col) => h('div', { class: 'scol' }, col.map((label) => rows.find((e) => e.label === label)).filter(Boolean).map(row))));
     }
     // Its skill bar, Demon Force, demon equipment and rebirth ranks, as a Demon Planner build card draws them
     // (rbpMiniBars on the demon as last read, with an empty plan: nothing planned, so the bars are what it has).
@@ -2334,19 +2354,23 @@
         onclick: () => openPublish(demonUser() ? 'demon' : 'player') }, icon('podium'), 'Publish build') : null,
       S.meta.character ? h('button', { type: 'button', class: 'btn btn-primary btn-sm', 'data-tip': 'A code of what you wear and your expertise ranks, for another player to import into their Build Planner',
         onclick: (ev) => exportCurrentBuild(ev.currentTarget) }, icon('share'), 'Export build') : null)));
-    // A demon user's head: the partner card sits beside you and takes most of the row; of your own stats only the
-    // ones that matter then are kept (HP, MP and VIT: the user's list).
-    const du = demonUser();
-    page.append(h('div', { class: 'page-head with-portrait' + (du ? ' du' : '') }, portrait, h('div', { class: 'page-head-text' },
+    // The top of the page is the same in both views (the user's layout, 2026-12-13): the head, with your picture, who you
+    // are and all your stats, and the gear card at their right (where the summoned demon's small card was); then the
+    // summoned demon's card on a row of its own, always (partnerCard; before, only a demon user's view had it, in the
+    // head, and your stats shrank to HP, MP and VIT). The views differ further down: whose key stats and affinities.
+    const worn = gearBand();
+    page.append(h('div', { class: 'page-head with-portrait' }, portrait, h('div', { class: 'page-head-text' },
       h('div', { class: 'who-line' },
         h('p', { class: 'page-who' }, h('b', { class: 'who-big', text: S.meta.character || '' }), [`Level ${fmt(L.level)}`, align].filter(Boolean).map((t) => ` · ${t}`).join('')),
         h('div', { class: 'who-right' },
           legend(['sw-base', 'Base'], ['sw-bonus', 'Bonus'], ...(digi() && DG ? [['sw-demon', DG.demon]] : [])))),
-      h('div', { class: 'dg-bars who-stats' }, mine.filter((e) => !du || DU_STATS.includes(e.label)).map(statRow))), du ? partnerCard() : summonedCard()));
-    // three one-line bands under your stats: your expertise, your demon (always there: a demon, or "No demon"), your gear
+      // four columns, read down each (WHO_COLS, the user's arrangement). Only where a line sits: the bars keep their
+      // scales (within HP and MP, the six stats, the four attack ones, the two defences).
+      h('div', { class: 'dg-bars who-stats by-col' }, WHO_COLS.map((col) => h('div', { class: 'scol' }, col.map((label) => mine.find((e) => e.label === label)).filter(Boolean).map(statRow))))),
+      worn));
+    page.append(partnerCard());
+    // two one-line bands under them: your expertise, your digitalize demon (always there: a demon, or "No demon")
     page.append(expertiseBand(), demonCard());
-    const worn = gearBand();
-    if (worn) page.append(worn);
 
     const missing = String(L.gear_missing || '').trim();
     if (missing) page.append(h('div', { class: 'notice notice-warn' }, icon('alert'), h('div', null,
@@ -2579,11 +2603,13 @@
 
     const list = h('div', { class: 'chg-list' });
     // every change, with how big it is next to the number it changed from (so 50 on 365 and 51 on 524 can be compared)
-    const changed = groups.map(([title, keys]) => [title, keys.map(([k, label, unit]) => {
+    // (a gear bonus line says "from gear" after its name: it is the gear's part alone, so it can read "→ 0%" under a
+    // sheet whose total, with expertise and the demon, is far from 0)
+    const changed = groups.map(([title, keys], gi) => [title, keys.map(([k, label, unit]) => {
       const a = num(base[k]), b = num(L[k]);
       if (a === null || b === null || a === b) return null;
       const d = round2(b - a), good = lowIsGood(label) ? d < 0 : d > 0;
-      return { size: Math.abs(d) / Math.max(Math.abs(a), Math.abs(b), 1), el: h('div', { class: 'chg' }, h('span', { text: label }),
+      return { size: Math.abs(d) / Math.max(Math.abs(a), Math.abs(b), 1), el: h('div', { class: 'chg' }, h('span', null, label, gi === 2 ? h('small', { class: 'chg-from', text: 'from gear' }) : null),
         h('span', { class: 'chg-vals' }, fmt(a, unit) + ' → ', h('b', { text: fmt(b, unit) })),
         h('span', { class: 'delta ' + (good ? 'good' : 'bad'), text: (d > 0 ? '▲ ' : '▼ ') + fmt(d, unit, true) })) };
     }).filter(Boolean)]);
@@ -2591,11 +2617,12 @@
     if (!count) { card.append(h('p', { class: 'note', text: `Nothing changed since ${when(base.taken_at)}: same stats, same gear bonuses.` })); return wrap; }
     // the biggest few first; the whole list, grouped, on request
     const all = S.over.allChanges || count <= TOP_CHANGES;
+    if (all) list.classList.add('by-group');   // under their own heading the gear lines need no "from gear"
     if (all) changed.forEach(([title, rows]) => { if (rows.length) list.append(h('div', { class: 'chg-group', text: title }), ...rows.map((r) => r.el)); });
     else list.append(...changed.flatMap(([, rows]) => rows).sort((x, y) => y.size - x.size).slice(0, TOP_CHANGES).map((r) => r.el));
     card.append(list);
     // the bonus lines are the snapshots' gear columns, so they can differ from the sheet's totals
-    if (changed[2][1].length) card.append(h('p', { class: 'note', text: 'Bonus lines compare gear only; expertise and the digitalize demon are not in them.' }));
+    if (changed[2][1].length) card.append(h('p', { class: 'note', text: (all ? 'The gear bonuses' : 'Lines marked “from gear”') + ' are your gear’s part alone, not the totals above: expertise and the digitalize demon are not in them.' }));
     if (count > TOP_CHANGES) card.append(h('button', { type: 'button', class: 'btn btn-sm chg-more', 'aria-expanded': String(all),
       onclick: () => { S.over.allChanges = !S.over.allChanges; render(); } }, all ? `Show the ${TOP_CHANGES} biggest` : `Show all ${count} changes`));
     return wrap;
@@ -12819,7 +12846,13 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
   // where it is installed). On or off is a preference of this window; ?assistant=0 leaves it out for one run and
   // ?assistant=1 puts it in (the app's --capture runs leave it out unless asked).
   const A = { el: $('#assistant'), view: null, state: 'off', note: null, swap: 0 };   // state: off | loading | on | missing | failed
-  const assistantWanted = () => !WEB && Q.get('assistant') !== '0' && (Q.get('assistant') === '1' || store.get('assistant') !== 'off');
+  // Not on a phone held upright, and only there (the user's rule, 2026-12-13: "hidden for portrait view on smartphones
+  // only, should show on tablets"): a view under 600 px wide and taller than wide. A phone on its side, a tablet either
+  // way and every wider window keep it. It is switched off there, not only hidden: its 3D context is given back, and it
+  // comes back when the view is turned or widened. `?assistant=1` (a picture is about to be taken of it) shows it anywhere.
+  // (600 px: phones are up to about 480 px wide upright, the smallest tablets 600.)
+  const assistantRoom = window.matchMedia('(min-width: 600px), (orientation: landscape)');
+  const assistantWanted = () => !WEB && Q.get('assistant') !== '0' && (Q.get('assistant') === '1' || (store.get('assistant') !== 'off' && assistantRoom.matches));
   // The picker (feature "assistant-picker"): another demon stands there instead, its model read from the game's files
   // when it is picked and kept in memory only. Without the feature it is always Black Frost.
   const PICKER = feature('assistant-picker');
@@ -12850,6 +12883,7 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
     $('#assistant-switch-label').textContent = `Show ${name} in the corner`;
     $('#assistant-view').setAttribute('aria-label', `${name}, the assistant. Click for a trick.`);
     $('#assistant-help').textContent = !on ? 'Off. Its model and animations come from your game’s own files.'
+      : !WEB && Q.get('assistant') !== '1' && !assistantRoom.matches ? `Hidden while the view is phone-sized and upright: ${name} would cover the page. Turn it sideways or make it wider and it comes back.`
       : A.state === 'loading' ? `Getting ${name}’s model from the game’s files…`
       : A.state === 'missing' ? 'Its model comes from the game’s own files, and the app doesn’t know yet where the game is installed. Start IMAGINE and it will show up.'
       : A.state === 'failed' ? 'It couldn’t be drawn here: this window has no 3D graphics (WebGL).'
@@ -13071,7 +13105,14 @@ In place of ${T.name}` : ''}` }, rbpEqPic(it.id, 24) || letter());
 
   $('#set-assistant').addEventListener('change', (ev) => {
     store.set('assistant', ev.target.checked ? 'on' : 'off');
-    if (ev.target.checked) startAssistant(); else stopAssistant();
+    if (!ev.target.checked) stopAssistant(); else if (assistantWanted()) startAssistant(); else fillAssistant();   // (on, but on a phone held upright: the help line says so)
+  });
+  // The view became a phone held upright, or stopped being one (turned, widened). (While its model is still loading nothing is
+  // stopped or started here: startAssistant looks at assistantWanted() itself when the model arrives.)
+  assistantRoom.addEventListener('change', () => {
+    if (assistantWanted()) { if (!A.view && A.state !== 'loading') startAssistant().then(() => { if (PICKER) followSummoned(true); }); }
+    else if (A.view) stopAssistant();
+    else fillAssistant();
   });
 
   async function takeSnapshot() {

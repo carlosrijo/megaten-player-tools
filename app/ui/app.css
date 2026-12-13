@@ -16,6 +16,7 @@
   --gear: #6250d6;          /* series: gear (violet) */
   --s1: #6250d6; --s2: #e0218a; --s3: #d96f0b; --s4: #0891b2; --s5: #118c74; --s6: #6172b0;   /* the History graph's lines, in the order they are ticked: Tokyo Night violet, pink, orange, cyan, teal, slate (no blue, green or amber), then the same dashed, then dotted */
   --exp: #d96f0b;           /* series: expertise: Tokyo Night (Day) orange (swapped with the demon at the user's request) */
+  --exp-ink: #a85400;       /* the same orange for small text (class-rank numbers): a deeper step, 4.5:1 or better on the light surface, also on a hovered row (--exp is 3.3:1 there, fine for bars only) */
   --bonus: #0891b2;         /* series: stat bonus: Tokyo Night's cyan, a deeper step so it holds up on the light surface */
   --demon: #e0218a;         /* series: digitalize demon: pink, as the logo; apart from the stat-bonus cyan, gear violet and expertise orange */
   --aff: #7847bd;           /* affinity radar, boost: Tokyo Night (Day) purple; on its own chart, never beside the gear violet */
@@ -70,6 +71,7 @@
   --gear: #9085e9;
   --s1: #9085e9; --s2: #d55181; --s3: #ff9e64; --s4: #2ac3de; --s5: #73daca; --s6: #a9b1d6;
   --exp: #ff9e64;           /* Tokyo Night orange */
+  --exp-ink: #ff9e64;       /* (8:1 on the dark surface as it is) */
   --bonus: #2ac3de;         /* Tokyo Night cyan ("blue1") */
   --demon: #d55181;
   --aff: #9d7cd8;           /* Tokyo Night (Storm) purple */
@@ -212,6 +214,13 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 .dg-bars.who-stats { grid-template-rows: none; grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 2px 18px; }
 .who-stats .dg-row { grid-template-columns: 38px minmax(20px, 1fr) 40px; }
 .dg-bars.who-stats .dg-row .strack i { border-radius: 0; }   /* the player's bars have square ends (asked for); the demon's are square too */
+/* Overview: your stats under your name, and the demon's on its card, in four columns, each read top to bottom (the
+   user's arrangement, WHO_COLS in app.js): HP, MP, P.Def, M.Def | CLS-R, Spell, LNG-R, Supp | STR, MAG, SPD, LUCK |
+   INT, VIT. Only where a line sits: the bars keep their scales (within HP and MP, the six stats, the four attack ones,
+   the two defences). No lines between the columns (the user's call). */
+.dg-bars.who-stats.by-col { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 18px; align-items: start; }
+.who-stats.by-col .scol { display: grid; gap: 2px; align-content: start; }
+@media (max-width: 700px) { .dg-bars.who-stats.by-col { grid-template-columns: repeat(2, minmax(0, 1fr)); } }   /* too narrow for four: two and two */
 
 /* ---------- controls ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); cursor: pointer; white-space: nowrap; }
@@ -312,7 +321,7 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 .exp-rank { all: unset; box-sizing: border-box; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; height: 22px; padding: 0 6px; border-radius: 5px; font-size: 12px; white-space: nowrap; cursor: pointer; }
 .exp-rank:hover { background: var(--hover); }
 .exp-rank:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
-.exp-rank b { color: var(--exp); font-weight: 600; font-variant-numeric: tabular-nums; }
+.exp-rank b { color: var(--exp-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 /* the rest of the band: the skills' icons in one run */
 .exp-icons-run { gap: 3px; align-content: start; }
 .exp-icons-run .skill-ico.off { opacity: .35; }
@@ -322,26 +331,42 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 @media (max-width: 1100px) { .exp-ranks { grid-template-rows: none; grid-auto-flow: row; } }   /* one column of chains, more room for icons */
 /* gear: each worn piece is its game icon in a slot-like tile, then the complete sets. Names and numbers are the Gear
    page's: a tile's tooltip is the game's, a click opens the piece there. */
-.gear-sets { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; }
-.gear-sets .stat-label { margin-right: 4px; }
 .gear-pc { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; }
 /* a demon user's Overview: who each worn piece boosts, as a dot on its corner (partner: the demon pink) */
 .gear-pc { position: relative; }
 .who-dot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
 .who-partner { background: var(--demon); } .who-you { background: var(--base); } .who-both { background: linear-gradient(90deg, var(--demon) 50%, var(--base) 50%); }
-.gear-band .legend { display: grid; gap: 2px; }
+/* Overview: the gear card sits in the head, at the right of your stats (the user's layout: where the summoned demon's
+   small card was). It is as wide as the slot grid and no wider: the 15 slots as the game's equipment window has them,
+   three rows of five; on the line above them the title, which is the link to the Gear page (no View more button: it
+   took a column of its own), and at its right the complete sets (no column of their own either: the user's call);
+   under the grid, in a demon user's view only, the counts that explain the dots. Tiles are a little smaller here
+   (36 px around the game's 32 px icon). When the window has no room for it beside your stats, the card drops to a row
+   of its own under the head, at its own width. */
+.page-head.with-portrait > .page-head-text { flex: 1 1 320px; }
+@media (min-width: 901px) { .page-head.with-portrait > .page-head-text { flex-basis: 420px; } }   /* (four stat columns want this much before the card may sit beside them) */
+.page-head > .gear-band { flex: 0 0 auto; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "title sets" "slots slots" "who who"; align-items: center; align-content: start; gap: 8px 12px; }
+.gear-band > .band-title { grid-area: title; }
+/* the complete sets: one chip with their count, as big for one set as for six (its tooltip lists them, one block per set) */
+.gear-band > .gear-sets-chip { grid-area: sets; justify-self: end; height: 22px; padding: 0 9px; }
+.tt-set + .tt-set { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.gear-band > .gear-grid { grid-area: slots; display: grid; grid-template-columns: repeat(5, 36px); gap: 4px; }
+.gear-band > .legend { grid-area: who; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.gear-band .gear-pc { width: 36px; height: 36px; border-radius: 6px; }
+.gear-pc.no-piece { border-style: dashed; background: none; cursor: default; }   /* a slot with nothing worn: its place is kept */
+/* a card's title that is the way to its page: the title's own look, then a small "View more" and a chevron, all one
+   link with the hover of a row */
+.band-link { all: unset; display: inline-flex; align-items: baseline; gap: 2px; padding: 2px 6px; margin: -2px -6px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.band-link:hover { background: var(--hover); }
+.band-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.band-link .band-more { display: inline-flex; align-items: center; gap: 1px; margin-left: 7px; font: 400 12px/1.2 var(--font); letter-spacing: 0; color: var(--text-2); }
+.band-link:hover .band-more { color: var(--text); }
+.band-link .chev { margin: 2px 0 0; }   /* centred on the small words' lowercase letters (2 px under their box's middle: measured) */
 /* the partner card: who it is beside its stat bars, then what it gives you; framed in the demon pink (it is the view's subject) */
 .partner-card { display: grid; gap: 10px; padding: 12px 14px; border-color: color-mix(in srgb, var(--demon) 55%, transparent); }
-/* in the head beside you: it takes most of the row, your own part shrinks to the name and three stats in one column */
-.page-head.du { align-items: stretch; }
-.page-head.du .portrait { align-self: center; width: 112px; height: 84px; }   /* smaller here (still 4:3): the row is the partner's */
-.page-head.du.with-portrait { gap: 12px; }
-.partner-card .dg-bars.who-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* the partner's stats always in three columns */
-.page-head.du .page-head-text { flex: 0 0 auto; max-width: 240px; }   /* as wide as what it holds, like the summoned card of the Player view */
-.page-head.du .page-head-text > .dg-bars.who-stats { grid-template-columns: 118px; }
-.page-head.du .page-head-text > .dg-bars.who-stats .dg-row { grid-template-columns: 26px minmax(20px, 1fr) 40px; gap: 6px; }
-.page-head.du .who-line { display: grid; justify-content: start; }
-.page-head.du .partner-card { flex: 1 1 420px; min-width: 0; align-content: center; }
+/* Demon user view: the card is a row of its own under the head (the head is the Player view's, with all your stats:
+   the user's call; it used to sit in the head and take most of it). Its stats are in the same four columns as yours
+   (.who-stats.by-col, above; they were three columns dealt out row by row). */
 .partner-top { display: grid; grid-template-columns: minmax(150px, max-content) minmax(0, 1fr); gap: 10px 18px; align-items: center; }
 .partner-who { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-rows: 18px; gap: 2px 10px; align-items: center; }   /* five rows, as tall as the stats' five */
 .partner-who .demon-pic { grid-column: 1; grid-row: 1 / span 5; align-self: start; }   /* at the top of the card, level with its title */
@@ -354,7 +379,6 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
    and the digits carry a halo in the card's colour, which keeps them legible over the bar */
 .partner-card .dg-row { grid-template-columns: 40px minmax(0, 1fr); }
 .page-head-text > .dg-bars.who-stats .dg-row { grid-template-columns: 38px minmax(0, 1fr); }   /* your own stats under your name: the same */
-.page-head.du .page-head-text > .dg-bars.who-stats .dg-row { grid-template-columns: 26px minmax(0, 1fr); }
 .partner-card .dg-row .strack, .partner-card .dg-row .srow-value, .page-head-text > .dg-bars.who-stats .dg-row .strack, .page-head-text > .dg-bars.who-stats .dg-row .srow-value { grid-column: 2; grid-row: 1; }
 .partner-card .dg-row .srow-value, .page-head-text > .dg-bars.who-stats .dg-row .srow-value { justify-self: end; position: relative; text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface), 1px 0 var(--surface), -1px 0 var(--surface), 0 1px var(--surface), 0 -1px var(--surface); }
 .partner-who .dg-tile > .dgt-line { display: none; }   /* what digitalizing with it would give: not a partner's business */
@@ -375,29 +399,8 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 .partner-build .rbp-minibar { align-items: center; gap: 0; }
 .partner-build .rbp-minibar + .rbp-minibar::before { content: ''; flex: none; width: 4px; height: 4px; border-radius: 50%; background: var(--text-3); margin: 0 14px; }   /* a dot between the groups (the user's call), not a rule */
 .partner-build .rbp-minislots { flex-wrap: nowrap; }@media (max-width: 760px) { .partner-top { grid-template-columns: minmax(0, 1fr); } }
-/* Switching Player <-> Demon user: a view transition. The parts that exist in both views are named (only while the
-   switch runs: html.vt-view), so each glides and resizes to its new place; everything else cross-fades. */
-html.vt-view .over-top { view-transition-name: ov-top; }
-html.vt-view .page-head .portrait { view-transition-name: ov-portrait; }
-html.vt-view .page-head .page-head-text { view-transition-name: ov-me; }
-html.vt-view .page-head .summoned:not(.none), html.vt-view .page-head .partner-card { view-transition-name: ov-partner; }
-html.vt-view .page > .exp-band { view-transition-name: ov-exp; }
-html.vt-view .page > .gear-band { view-transition-name: ov-gear; }
-html.vt-view .page > .sect { view-transition-name: ov-sheet; }
-/* a name may be on one element only, or the browser drops the whole transition: the cards under the first section (the partner's Mitama card) are named apart and fade in */
-html.vt-view .page > .sect ~ .sect { view-transition-name: ov-more; }
-html.vt-view .page > .sect ~ .sect ~ .sect { view-transition-name: none; }
-/* the assistant in the corner stands over the page: a layer of its own, or the moving parts would cover it while the switch runs */
-html.vt-view .assistant { view-transition-name: ov-assistant; }
-html.vt-view::view-transition-old(ov-assistant), html.vt-view::view-transition-new(ov-assistant) { animation: none; }
-html.vt-view::view-transition-old(ov-assistant) { display: none; }
-html.vt-view::view-transition-group(*) { animation-duration: .32s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-html.vt-view::view-transition-old(*), html.vt-view::view-transition-new(*) { animation-duration: .24s; }
-/* the two that change size: their content is not stretched while the box grows or shrinks, it is uncovered from the top left */
-html.vt-view::view-transition-old(ov-me), html.vt-view::view-transition-new(ov-me),
-html.vt-view::view-transition-old(ov-partner), html.vt-view::view-transition-new(ov-partner),
-html.vt-view::view-transition-old(ov-sheet), html.vt-view::view-transition-new(ov-sheet) { width: 100%; height: 100%; object-fit: none; object-position: left top; overflow: clip; }
-html.vt-view::view-transition-group(ov-partner) { border-radius: 12px; overflow: clip; }
+/* (Switching Player <-> Demon user is instant: the view transition that glided the demon's card between the views
+   went when the top of the page became the same in both.) */
 .over-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .over-top-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .du-card { display: grid; gap: 10px; align-content: start; padding-top: 14px; }
@@ -424,7 +427,7 @@ html.vt-view::view-transition-group(ov-partner) { border-radius: 12px; overflow:
 .exp-sum-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .exp-sum-row .band-bar { grid-column: auto; }
 .exp-sum-max { color: var(--text-3); font-size: 12px; white-space: nowrap; }
-.exp-sum-max.done { color: var(--exp); font-weight: 600; }
+.exp-sum-max.done { color: var(--exp-ink); font-weight: 600; }
 .exp-sum-pt { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 /* Expertise page: the cap, one line per place that raises it, a chip per raise */
 .cap-list { display: grid; margin-top: 6px; }
@@ -439,7 +442,7 @@ html.vt-view::view-transition-group(ov-partner) { border-radius: 12px; overflow:
 .cap-open { color: var(--text-3); }
 .cap-ready { border-color: var(--exp); color: var(--text); }
 .cap-unknown { border-style: dashed; color: var(--text-3); }
-.exp-cap .exp-sum-pt.done { color: var(--exp); font-weight: 600; }
+.exp-cap .exp-sum-pt.done { color: var(--exp-ink); font-weight: 600; }
 .exp-cap .note { margin: 8px 0 0; }
 @media (max-width: 1100px) { .cap-row { grid-template-columns: 170px minmax(0, 1fr); } .cap-row .exp-sum-pt { grid-column: 2; text-align: left; } }
 @media (max-width: 1100px) { .exp-sum-row { grid-template-columns: 220px 48px 44px 76px; } .exp-sum-row .exp-icons-run { grid-column: 1 / -1; padding: 2px 0 4px; } }
@@ -459,7 +462,8 @@ html.vt-view::view-transition-group(ov-partner) { border-radius: 12px; overflow:
 .sheet-row.static .sheet-label, .sheet-row.static .sheet-value { color: var(--text-3); font-weight: 400; }   /* and greyed out (the user's call) */
 .sheet-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 4px; }
 .sheet-row .chev { margin: 0; }
-.sheet-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* the name, then its "Over cap" tag: beside it when both fit, else under it (the name is never cut short for the tag) */
+.sheet-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; padding: 4px 0; }
 .sheet-name .tag { flex: none; }
 .sheet-label { color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-row[aria-expanded="true"] .sheet-label { color: var(--text); font-weight: 600; }
@@ -538,6 +542,8 @@ html.vt-view::view-transition-group(ov-partner) { border-radius: 12px; overflow:
 .chg:last-child { border-bottom: 0; }
 .chg-vals { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chg-vals b { color: var(--text); font-weight: 600; }
+.chg-from { margin-left: 6px; color: var(--text-3); font-size: 11px; white-space: nowrap; }   /* "from gear": the line is the gear's part, not the sheet's total */
+.chg-list.by-group .chg-from { display: none; }   /* the whole list is under headings: "Gear bonuses" says it */
 .delta { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; min-width: 4.5em; text-align: right; }
 .delta.good { color: var(--good); } .delta.bad { color: var(--bad); }
 .chg-group { color: var(--text-3); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding: 10px 0 2px; }
@@ -755,9 +761,6 @@ html.vt-view::view-transition-group(ov-partner) { border-radius: 12px; overflow:
 .snap-menu .char-list::-webkit-scrollbar { width: 8px; }
 .snap-menu .char-list::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 4px; background: var(--border-strong); background-clip: content-box; }
 .snap-del { display: inline-flex; align-items: center; gap: 6px; }
-/* Overview: the summoned demon, to the right of the character's stats (the picker's card without its bonus list) */
-.summoned { flex: 0 1 auto; min-width: 0; max-width: 340px; }
-.summoned.none { display: none; }
 .dgt-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .dgt-head .demon-pic { align-self: center; }
 .dgt-id { display: grid; gap: 1px; min-width: 0; }
@@ -900,7 +903,7 @@ body.has-assistant .toast:last-child::after { content: ""; position: absolute; r
 .cb-exp-list { columns: 300px; column-gap: 32px; }
 .cb-exp-item { display: grid; gap: 6px; min-width: 0; break-inside: avoid; margin-bottom: 14px; }
 .cb-exp-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 45%) 40px; align-items: center; gap: 12px; font-size: 13px; }
-.cb-exp-row b { text-align: right; color: var(--exp, var(--text)); }
+.cb-exp-row b { text-align: right; color: var(--exp-ink, var(--text)); }
 .cb-exp-row .band-bar { grid-column: auto; height: 8px; border-radius: 4px; }   /* (a band's bar spans the whole row elsewhere) */
 .cb-exp-row .band-bar i { border-radius: 4px; }
 .cb-exp-skills { display: flex; flex-wrap: wrap; gap: 3px; }
