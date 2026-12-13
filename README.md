@@ -227,7 +227,10 @@ the picture). The menu paths show the game's own menu pictures, cut from the cli
   skill. What that kind gets that isn't a line (a skill modifier, skill stacks) is listed under the chips. The live
   window follows the pick. Gear bonuses that need a friendly partner ("When Partner's Friendship is at Bonded") count
   while the summoned demon is that friendly (its friendship is read from the game; Bonded is the most, 10000), never
-  while digitalized: the game only counts a partner that is out. On the right, one radar chart per element with
+  while digitalized: the game only counts a partner that is out. The **Bonded** and **Wishes Death** friendship
+  chips beside the skill chips (the most and the least friendly; Wishes Death is friendship 500 or less, as on the
+  Devil Prison set) show which of these count and let you pick one yourself (click back to what the game says to follow
+  it again); the Character Planner has the same chips above its Key stats, off until you pick one. On the right, one radar chart per element with
   your affinity boost, the cap it stops at (100%, or more for an element a passive raises: Ice Limit Mastery Lv1 makes
   Ice 150%) and your resistance; the buttons under it show all three or just one (its numbers then appear on the
   spokes, and the scale fits what is shown). With all three, the outer ring fits your boosts and resistances, and a

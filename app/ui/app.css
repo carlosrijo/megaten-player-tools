@@ -454,6 +454,15 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 .sheet-kinds .chips { align-items: center; }
 .sheet-kinds-label { font-size: 12px; color: var(--text-2); margin-right: 4px; }
 .sheet-kinds .note { margin: 0; }
+/* the Bonded partner switch (Key stats, Character Planner): a chip with a heart, pink (the partner's colour) when on */
+.sheet-kinds-partner { display: inline-flex; align-items: center; gap: 6px; }
+.sheet-kinds-sep { width: 1px; height: 18px; background: var(--border-strong); margin: 0 4px; }
+.chip-bonded svg.icon { width: 14px; height: 14px; }
+.chip-bonded[aria-pressed="true"] svg.icon { fill: var(--demon); stroke: var(--demon); }
+.chip-bonded[aria-pressed="true"] svg.icon path + path { fill: none; stroke: var(--text); stroke-width: 2.25; }
+.chip-bonded[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.chip-bonded[aria-disabled="true"]:hover { background: none; color: var(--text-2); }
+.sim-conds { margin: 0 0 12px; }
 .sheet-group { display: grid; }
 .sheet-group .list-head { margin: 0; padding: 0 0 5px; }
 .sheet-row { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto minmax(58px, auto); gap: 8px; align-items: center; min-height: 30px; padding: 0 6px; margin: 0 -6px; border-top: 1px solid var(--border); cursor: pointer; }
@@ -563,6 +572,7 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 .tbl td.good { color: var(--good); }
 .tbl tr.group-row th { background: var(--surface); color: var(--text-3); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; padding-top: 14px; padding-bottom: 6px; }
 .tbl tr.group-row:first-child th { padding-top: 10px; }
+.tbl tr.group-row th .group-note { white-space: normal; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .tbl tr.row-click { cursor: pointer; }
 .tbl tr.row-click:hover td { background: var(--hover); }
 .tbl tr.row-click.open td { border-bottom-color: transparent; }

@@ -57,6 +57,9 @@
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
     'eye-off': '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>',
     bot: '<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.5M12 4.5h.01M9.5 13h.01M14.5 13h.01M9.5 16.2h5M2.5 12.5v2.5M21.5 12.5v2.5"/>',
+    // the friendship switches (Key stats, Character Planner): Bonded, and a broken heart for Wishes Death
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+    'heart-off': '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/><path d="M12 7.4l-1.6 4 3 2.2-1.4 3.4"/>',
   };
   function icon(name) {
     const s = document.createElementNS(SVG, 'svg');
@@ -1008,13 +1011,39 @@
   const SKILL_KINDS = ['Attack', 'Spin', 'Rush', 'Shot', 'Rapid', 'Guard', 'Counter', 'Dodge'];
   const BONDED = 10000;
   const ONLY_GROUP = 'Only in some fights';
-  /** What one condition of a part's note asks: { kind: [skill kinds] } or { fam: [min, exact] }, or null (another condition). */
+  /**
+   * The game's 8 friendship levels, lowest first (CHelpData 916: down from "Contracted" through "Used like a Slave" and
+   * "Looking to Betray" to "Wishes Death"; up through "Good Friends", "Trusting", "Open Hearts" to "Linked by Fate",
+   * which the tooltips call "Bonded"), each with its familiarity range: the NewMoon tokusei's PARTNER_FAMILIARITY
+   * thresholds (LTE 500, GTE 501 / 1001 / 2001 / 4001 / 6001 / 8001, 10000) matched to the tooltips' level names by how
+   * many items use each (57 "Wishes Death" lines, 57 LTE 500; 15 "Trusting or higher", 15 GTE 6001 ...).
+   */
+  const FRIEND_LEVELS = [['Wishes Death', 0, 500], ['Looking to Betray', 501, 1000], ['Used Like a Slave', 1001, 2000], ['Contracted', 2001, 4000],
+    ['Good Friends', 4001, 6000], ['Trusting', 6001, 8000], ['Open Hearts', 8001, 9999], ['Bonded', 10000, 10000]];
+  const friendLevel = (name) => FRIEND_LEVELS.find(([n]) => n.toLowerCase() === (/^linked by fate$/i.test(name) ? 'bonded' : String(name).toLowerCase()));
+  /** The level's name for a familiarity (null: none). */
+  const levelOf = (f) => (f === null || f === undefined ? null : (FRIEND_LEVELS.find(([, lo, hi]) => f >= lo && f <= hi) || [null])[0]);
+  /**
+   * What one condition of a part's note asks: { kind: [skill kinds] }, { fam: test(familiarity) } or null (another
+   * condition). Friendship conditions come from the tokusei ("with partner familiarity 10000", "8001+", "up to 500",
+   * "unless partner familiarity is N"; older page data wrote "Partner Familiarity 10000") or from a tooltip ("When
+   * Partner's Friendship is at "Wishes Death"", "... "Open Hearts" or higher", "... less than "Bonded"").
+   */
   const condOf = (c) => {
     let m = /^([A-Za-z]+(?:\/[A-Za-z]+)*) skills only$/.exec(c);
     if (m && m[1].split('/').every((x) => SKILL_KINDS.includes(x))) return { kind: m[1].split('/') };
-    if (/^when partner's friendship is at "bonded"$/i.test(c)) return { fam: [BONDED, false] };
-    m = /^with partner familiarity (\d+)(\+)?$/.exec(c);
-    return m ? { fam: [+m[1], !m[2]] } : null;
+    m = /^when partner's friendship is (at |less than )"?([A-Za-z' ]+?)"?( or higher)?$/i.exec(c);
+    const lv = m && friendLevel(m[2]);
+    if (lv) {
+      const [, lo, hi] = lv;
+      return { fam: /^less/i.test(m[1]) ? (f) => f < lo : m[3] ? (f) => f >= lo : (f) => f >= lo && f <= hi };
+    }
+    m = /^(?:with )?partner familiarity (\d+)(\+)?$/i.exec(c);
+    if (m) return { fam: m[2] ? (f) => f >= +m[1] : (f) => f === +m[1] };
+    m = /^with partner familiarity up to (\d+)$/i.exec(c);
+    if (m) return { fam: (f) => f <= +m[1] };
+    m = /^unless partner familiarity is (\d+)$/i.exec(c);
+    return m ? { fam: (f) => f !== +m[1] } : null;
   };
   /** The summoned partner and its friendship (null when nobody is out, while digitalized, or it wasn't read yet). */
   const partnerNow = () => {
@@ -1023,22 +1052,55 @@
     return d && d.summoned !== false && Number.isFinite(d.familiarity) ? d : null;
   };
   /**
+   * The friendship switches beside the skill chips, one per level a player asks for: "Bonded" (the most, 10000) and
+   * "Wishes Death" (the least, 500 or less; counted as 0). On, the partner bonuses count as with a partner of that level
+   * out; only one can be on. The Overview follows the game until the user picks ('partner-fam': '' follows, 'off', or
+   * the familiarity; a pick that lands on the game's level follows it again). The Character Planner has its own, off
+   * until picked ('partner-fam-sim': '' or the familiarity). Never while digitalized: no partner is out then.
+   */
+  const FRIEND_CHIPS = [['Bonded', BONDED, 'heart'], ['Wishes Death', 0, 'heart-off']];
+  const famGame = () => { const p = partnerNow(); return p ? n0(p.familiarity) : null; };
+  const famSet = () => { const v = store.get('partner-fam'); return v === 'off' ? 'off' : v !== null && v !== '' && Number.isFinite(+v) ? +v : null; };
+  /** The familiarity the Overview counts partner bonuses with (null: none). */
+  const famNow = () => {
+    if (digi()) return null;
+    const set = famSet();
+    return set === 'off' ? null : set ?? famGame();
+  };
+  /** The parts of `list` a partner at familiarity `f` gets ("Only in some fights" parts with a friendship condition, all met). */
+  const friendParts = (list, f) => (list || []).filter((r) => r.group === ONLY_GROUP).flatMap((r) => (r.parts || []).filter((p) => {
+    const ws = String(p.note || '').split(/;\s*/).map(condOf).filter((w) => w && w.fam);
+    return ws.length && ws.every((w) => w.fam(f));
+  }));
+  /** A friendship switch: a chip pressed while its bonuses count; greyed out while digitalized. */
+  function friendChip([name, , ic], on, isDigi, n, tip, flip) {
+    return h('button', { type: 'button', class: 'chip-btn chip-bonded', 'aria-pressed': String(!isDigi && on), 'aria-disabled': isDigi ? 'true' : null,
+      'data-tip': isDigi ? 'No partner is out while you are digitalized, so friendship bonuses never count then' : tip,
+      onclick: isDigi ? null : flip }, icon(ic), name, h('span', { class: 'count', text: String(n) }));
+  }
+  /** "the 7 bonuses for a partner at “Bonded” (friendship 10000)" */
+  const friendWhat = ([name], n) => { const [, lo, hi] = friendLevel(name); return `the ${n} bonus${n === 1 ? '' : 'es'} for a partner at “${name}” (friendship ${lo === hi ? fmt(lo) : lo ? `${fmt(lo)}–${fmt(hi)}` : `${fmt(hi)} or less`})`; };
+  /**
    * The "Only in some fights" parts that count now for the line whose Bonuses row is `base` (`unit` its unit), each as
    * { p, why: 'kind' | 'partner' }. With `noLine`, parts of rows that are no Key stats line (Skill modifier) are listed
    * too, and their "not counted" note is let through: what else the picked kind of skill gets.
    */
   function condParts(base, unit, opts) {
-    const kind = S.over.skill || null, partner = partnerNow(), fam = partner ? n0(partner.familiarity) : null, out = [];
-    for (const r of (S.data.bonuses || [])) {
+    return condPartsOf(S.data.bonuses, base, unit, { kind: S.over.skill || null, fam: famNow(), digi: digi(), noLine: !!(opts && opts.noLine) });
+  }
+  /** condParts over any list of bonus rows (the Character Planner's results too), for a kind of skill and a familiarity. */
+  function condPartsOf(list, base, unit, { kind = null, fam = null, digi: dg = false, noLine = false } = {}) {
+    const out = [];
+    for (const r of (list || [])) {
       if (r.group !== ONLY_GROUP || (base !== null && (!String(r.bonus).startsWith(base + ' (') || (r.unit || '') !== (unit || '')))) continue;
       for (const p of (r.parts || [])) {
-        if (isTrue(p.digi) && !digi()) continue;
+        if (isTrue(p.digi) && !dg) continue;
         let why = null, ok = true;
         for (const c of String(p.note || '').split(/;\s*/).filter(Boolean)) {
-          if (opts && opts.noLine && /^not counted\b/.test(c)) continue;
+          if (noLine && /^not counted\b/.test(c)) continue;
           const w = condOf(c);
           if (w && w.kind && kind && w.kind.includes(kind)) why = why || 'kind';
-          else if (w && w.fam && fam !== null && (w.fam[1] ? fam === w.fam[0] : fam >= w.fam[0])) why = why || 'partner';
+          else if (w && w.fam && fam !== null && w.fam(fam)) why = why || 'partner';
           else { ok = false; break; }
         }
         if (ok && why) out.push({ p, row: r, why });
@@ -1063,11 +1125,12 @@
   const SERIES_NAME = { gear: 'Gear', exp: 'Expertise', demon: 'Demon' };
   /** A Key stats line's sources from `condParts`: [swatch, name, value] per series and reason ("Gear, Rapid skills only"). */
   function condSources(cond) {
-    const out = new Map(), partner = partnerNow();
+    const out = new Map(), partner = partnerNow(), set = famSet(), lv = levelOf(famNow());
     for (const c of cond || []) {
       const s = seriesOf(c.p);
       const name = `${SERIES_NAME[s]}, ` + (c.why === 'kind' ? `${S.over.skill} skills only`
-        : partner && n0(partner.familiarity) >= BONDED ? `${partner.name} is Bonded` : `${partner ? partner.name : 'partner'}’s friendship`);
+        : typeof set === 'number' ? `${lv} partner (switched on)`
+        : partner ? `${partner.name}’s friendship: ${lv}` : 'partner’s friendship');
       const key = s + '|' + name;
       out.set(key, ['sw-' + s, name, round2((out.has(key) ? out.get(key)[2] : 0) + n0(c.p.value))]);
     }
@@ -1081,18 +1144,30 @@
    * Modifier +100", which raises the skill's own modifier).
    */
   function skillPicker() {
-    const kinds = skillKinds();
-    if (!kinds.length) return null;
+    const kinds = skillKinds(), friends = FRIEND_CHIPS.map((fc) => [fc, friendParts(S.data.bonuses, fc[1]).length]).filter(([, n]) => n);
+    if (!kinds.length && !friends.length) return null;
     const pick = (k) => { S.over.skill = k; store.set('skill', k || ''); render(); if (S.live && S.live.running) sendLiveSheet(); };
     const chip = (k, label, n, tip) => h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String((S.over.skill || null) === k), 'data-tip': tip, onclick: () => pick(k) },
       label, n ? h('span', { class: 'count', text: String(n) }) : null);
     const lines = new Set(SHEET.flat().flatMap(([, stats]) => stats.map(([k]) => { const r = S.v.by[k]; const b = r && bonusRowOf(k, r.label, r.unit); return b ? b.bonus : null; })).filter(Boolean));
     const also = S.over.skill ? condParts(null, null, { noLine: true }).filter((c) => c.why === 'kind' && ![...lines].some((b) => String(c.row.bonus).startsWith(b + ' ('))) : [];
+    // the friendship switches: they follow the game until one is picked; a pick that lands on the game's level follows it again
+    const gameF = famGame(), gameLv = levelOf(gameF), nowLv = levelOf(famNow()), set = famSet(), p = partnerNow();
+    const game = p ? `${p.name}’s friendship reads ${fmt(gameF)} (${gameLv})` : 'No summoned partner was read';
+    const friendChips = friends.map(([fc, n]) => {
+      const [name, f] = fc, on = nowLv === name;
+      // pressed: back to the game when it says another level, else off; not pressed: this level (the game's own: follow it)
+      const next = on ? (gameLv === name ? 'off' : '') : gameLv === name ? '' : String(f);
+      const tip = `${on ? 'Counting' : 'Not counting'} ${friendWhat(fc, n)}${set === null ? ', as the game says' : ': set by you'}. ${game}. `
+        + (next === '' ? 'Click to follow the game again.' : on ? `Click to leave ${n === 1 ? 'it' : 'them'} out.` : `Click to count ${n === 1 ? 'it' : 'them'} as with a “${name}” partner out.`);
+      return friendChip(fc, on, digi(), n, tip, () => { store.set('partner-fam', next); render(); if (S.live && S.live.running) sendLiveSheet(); });
+    });
     return h('div', { class: 'sheet-kinds' },
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Count the bonuses for one kind of skill' },
         h('span', { class: 'sheet-kinds-label', text: 'Count bonuses for' }),
-        chip(null, 'Any skill', 0, 'Only the bonuses that count for every skill'),
-        kinds.map(([k, n]) => chip(k, `${k} skills`, n, `Also count the ${n} bonus${n === 1 ? '' : 'es'} that only work with ${k} skills (they are on the Bonuses page, under “Only in some fights”)`))),
+        kinds.length ? chip(null, 'Any skill', 0, 'Only the bonuses that count for every skill') : null,
+        kinds.map(([k, n]) => chip(k, `${k} skills`, n, `Also count the ${n} bonus${n === 1 ? '' : 'es'} that only work with ${k} skills (they are on the Bonuses page, under “Only in some fights”)`)),
+        friendChips.length ? h('span', { class: 'sheet-kinds-partner' }, kinds.length ? h('span', { class: 'sheet-kinds-sep', 'aria-hidden': 'true' }) : null, friendChips) : null),
       also.length ? h('p', { class: 'note', text: `${S.over.skill} skills also get: ` + also.map((c) => `${String(c.row.bonus).replace(/ \(.*$/, '')} ${fmt(c.p.value, c.row.unit, true)} (${c.p.source})`).join(', ')
         + '. These are not Key stats lines.' }) : null);
   }
@@ -2747,7 +2822,9 @@
           return hit ? { r, viaSource: true } : null;
         }).filter(Boolean);
         if (!rows.length) return;
-        body.append(h('tr', { class: 'group-row' }, h('th', { colspan: ncol, scope: 'colgroup', text: heading })));
+        // "Only in some fights": Key stats can add the ones for a kind of skill and for a Bonded partner (see condParts)
+        body.append(h('tr', { class: 'group-row' }, h('th', { colspan: ncol, scope: 'colgroup' }, heading,
+          gid === ONLY_GROUP ? h('span', { class: 'group-note', text: ' · Key stats can add the skill and Bonded partner ones (the switches above it)' }) : null)));
         rows.forEach(({ r, viaSource }) => {
           shown++;
           const counted = isTrue(r.counted);
@@ -8264,9 +8341,12 @@
       const keyRow = ([k, label]) => {
         const cdef = COMBAT.find((x) => x[0] === k) || OTHER_STATS.find((x) => x[0] === k), unit = cdef[2];   // a combat stat, or one of the Other group (EXP, costs...)
 
-        const to = simRowVal(bonusRowOf(k, cdef[1], unit, cur.bonuses), D), from = simRowVal(bonusRowOf(k, cdef[1], unit, base.bonuses), Db), d = round2(to - from);
+        // with a friendship switch on, the partner bonuses of the line (never while digitalized: no partner is out)
+        const addTo = simFriendAdd(cur, k, cdef[1], unit, D), addFrom = simFriendAdd(base, k, cdef[1], unit, Db);
+        const to = round2(simRowVal(bonusRowOf(k, cdef[1], unit, cur.bonuses), D) + addTo), from = round2(simRowVal(bonusRowOf(k, cdef[1], unit, base.bonuses), Db) + addFrom), d = round2(to - from);
         const x = { d, unit, good: lowIsGood(cdef[1]) ? d < 0 : d > 0 };
-        return h('div', { class: 'sim-key' + (d ? ' changed' : ''), 'data-tip': d ? `${cdef[1]}: ${fmt(from, unit)} → ${fmt(to, unit)}` : null },
+        const withPartner = addTo ? ` (${fmt(addTo, unit, true)} from a “${levelOf(simFam())}” partner)` : '';
+        return h('div', { class: 'sim-key' + (d ? ' changed' : ''), 'data-tip': d ? `${cdef[1]}: ${fmt(from, unit)} → ${fmt(to, unit)}${withPartner}` : withPartner ? `${cdef[1]} ${fmt(to, unit)}${withPartner}` : null },
           h('span', { class: 'sheet-label', text: label }), capTag(to, CAPS[k] === undefined ? null : CAPS[k], unit),
           h('b', { class: 'sheet-value' + (to < 0 && !lowIsGood(cdef[1]) ? ' bad' : ''), text: fmt(to, unit) }), d ? simDelta(x) : h('span', { class: 'delta same' }));
       };
@@ -8315,13 +8395,38 @@
           h('div', { class: 'card-head' }, h('h2', { class: 'section-title', text: blank ? 'A partner' : 'Your partner' }), h('span', { class: 'card-sub', text: 'what this build gives it while it is out' })), sheet) : null,
         h('section', { class: 'card sim-card' + (du ? ' sim-du-you' : '') }, du ? h('h3', { class: 'list-head', text: blank ? 'The build’s own' : mine ? 'Yours' : `${M.char}’s` }) : null,
           h('div', { class: 'sim-stats' + (st.max_hp === undefined ? ' no-hp' : '') + (du ? ' sim-stats-du' : '') }, tiles.map(tile))),
-        du ? null : h('section', { class: 'card sim-card sheet' }, sheet),
+        du ? null : h('section', { class: 'card sim-card sheet' }, simConds(base, cur, D), sheet),
         blind.length ? h('div', { class: 'notice notice-warn' }, icon('alert'), h('div', null, h('b', { text: 'Not everything is counted. ' }), `The game data has no numbers the reader can use for some effects of ${blind.join(', ')}. They are listed on the piece, and left out of the totals.`)) : null,
         h('p', { class: 'note', text: blank
           ? `No base: these are the bonuses of the pieces and expertise ranks alone, for level ${meta.level} and ${alignName(meta.alignment)}. There is no character behind them, so no base stats, no Max HP or MP, no learned skills and no demon.`
-          : `Stats start from the game’s own numbers for ${M.char} (read ${when(meta.stats_at)}, level ${meta.level}) and move by what the change adds. As everywhere in the app: no buffs and nothing from the partner demon.` }),
+          : `Stats start from the game’s own numbers for ${M.char} (read ${when(meta.stats_at)}, level ${meta.level}) and move by what the change adds. As everywhere in the app: no buffs and nothing from the partner demon${simFam() !== null ? `, except the bonuses for a “${levelOf(simFam())}” partner you switched on` : ''}.` }),
         du ? h('p', { class: 'note', text: 'Your partner’s lines are what you give it while it is summoned (gear, expertise, digitalize levels, compendium'
           + (mine ? ', and its own Mitamas' : '') + '). Its own stats, skills and Demon Force are not included, and nothing counts for it while you are digitalized.' }) : null);
+    }
+
+    // ---- the friendship switches (the Overview's, but off until one is picked, and the same for every build) ----
+    const simFam = () => { const v = store.get('partner-fam-sim'); return v !== null && v !== '' && Number.isFinite(+v) ? +v : null; };
+    /** What the picked friendship adds to Key stats line `k` of result `res` (0 with none picked or `d`: digitalized). */
+    function simFriendAdd(res, k, label, unit, d) {
+      const f = simFam();
+      if (f === null || d || !res) return 0;
+      const row = bonusRowOf(k, label, unit, res.bonuses);
+      return round2(condPartsOf(res.bonuses, row ? row.bonus : BONUS_NAME[k] || label, unit, { fam: f, digi: d })
+        .reduce((a, c) => a + n0(c.p.value), 0));
+    }
+    /** Above Key stats: the switches, for the levels the build or its base has bonuses for. */
+    function simConds(base, cur, D) {
+      const f = simFam();
+      const chips = FRIEND_CHIPS.map((fc) => {
+        const n = Math.max(friendParts(cur.bonuses, fc[1]).length, friendParts(base.bonuses, fc[1]).length);
+        if (!n) return null;
+        const on = f !== null && levelOf(f) === fc[0];
+        const tip = `${on ? 'Counting' : 'Not counting'} ${friendWhat(fc, n)}, listed under “Only in some fights”. Click to ${on ? `leave ${n === 1 ? 'it' : 'them'} out` : `count ${n === 1 ? 'it' : 'them'} as with a “${fc[0]}” partner out`}.`;
+        return friendChip(fc, on, D, n, tip, () => { store.set('partner-fam-sim', on ? '' : String(fc[1])); drawResults(); });
+      }).filter(Boolean);
+      if (!chips.length) return null;
+      return h('div', { class: 'sheet-kinds sim-conds' }, h('div', { class: 'chips' },
+        h('span', { class: 'sheet-kinds-label', text: 'Count bonuses for' }), h('span', { class: 'sheet-kinds-partner' }, chips)));
     }
 
     // ---- a demon user's view (the Overview's Player / Demon user switch, remembered per base character with it) ----
