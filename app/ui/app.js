@@ -670,10 +670,10 @@
   /**
    * Partner EXP earned: the Demonology "<Race> Sympathy" skills each give +N% XP to your summoned demon when it is of that
    * race (their tooltips say so). The Bonuses page keeps them under "Only in some fights"; here the ones that match the demon
-   * summoned now (the summoned card's) are added up. Nobody is out while digitalized.
+   * summoned now (the summoned card's) are added up, digitalized or not (see partnerOut).
    */
   function partnerXp(row) {
-    const d = S.demons ? S.demons.find((x) => x.summoned) : S.data.summoned;
+    const d = partnerOut();
     const sym = (row && Array.isArray(row.parts) ? row.parts : []).map((p) => ({ p, race: (/^(.+?) Sympathy\b/.exec(String(p.source || '')) || [])[1] })).filter((x) => x.race);
     const mine = d && d.race ? sym.filter((x) => x.race.toLowerCase() === String(d.race).toLowerCase()) : [];
     return { demon: d || null, races: sym.map((x) => x.race), parts: mine.map((x) => x.p), value: round2(mine.reduce((a, x) => a + n0(x.p.value), 0)) };
@@ -890,13 +890,14 @@
       // what the digitalize demon adds (only while digitalized): the saved demon, else the snapshot's own record
       const dgc = d.digitalize && d.digitalize.combat;
       const demon = dgc && dgc[k] !== undefined ? n0(dgc[k]) : n0(latest[k + '_demon']);
-      // what the demon summoned beside you gives you (only a normal total: nobody is out while digitalized)
-      const summoned = n0((bonusRowOf(k, label, unit) || {}).summoned);
+      // what the demon summoned beside you gives you, in both modes (a demon stays out while you are digitalized with
+      // another; summoned_digi leaves it out when it is the digitalize demon itself)
+      const sRow = bonusRowOf(k, label, unit) || {}, summoned = n0(sRow.summoned), summonedDigi = n0(sRow.summoned_digi ?? sRow.summoned);
       // what VIT and SPD take off cooldown, each mode with its own stats
       const statsRow = bonusRowOf(k, label, unit) || {}, stats = n0(statsRow.stats), statsDigi = n0(statsRow.stats_digi);
       // what the effects on you now give (incense, food, buff items: Capture live), in both modes
       const live = n0(statsRow.live), liveDigi = n0(statsRow.live_digi);
-      by[k] = { stat: k, label, unit, gear, gearDigi, exp, demon, summoned, stats, statsDigi, live, liveDigi };
+      by[k] = { stat: k, label, unit, gear, gearDigi, exp, demon, summoned, summonedDigi, stats, statsDigi, live, liveDigi };
     });
     // XP lines: no snapshot column, they come from the Bonuses rows (gear, expertise / clan, demon as that page works them out)
     OTHER_STATS.forEach(([k, label, unit]) => {
@@ -906,7 +907,7 @@
       if (k === 'xp_partner') { by[k] = { stat: k, label, unit, gear: 0, gearDigi: 0, exp: 0, demon: 0, summoned: 0, stats: 0, statsDigi: 0, live: 0, liveDigi: 0 }; return; }   // worked out in stat(): it follows the summoned demon
       const gear = n0(row.gear);
       by[k] = { stat: k, label, unit, gear, gearDigi: row.gear_digi === null || row.gear_digi === undefined ? gear : n0(row.gear_digi),
-        exp: n0(row.expertise), demon: n0(row.demon), summoned: n0(row.summoned), stats: n0(row.stats), statsDigi: n0(row.stats_digi), live: n0(row.live), liveDigi: n0(row.live_digi) };
+        exp: n0(row.expertise), demon: n0(row.demon), summoned: n0(row.summoned), summonedDigi: n0(row.summoned_digi ?? row.summoned), stats: n0(row.stats), statsDigi: n0(row.stats_digi), live: n0(row.live), liveDigi: n0(row.live_digi) };
     });
     // Which bonuses each item / set contributes to: from the per-source parts of the all-bonuses list.
     const setKey = (text) => { const m = /\((?:\d+\/\d+, )?(fusion set|set) (\d+)\)\s*$/.exec(String(text || '')); return m ? `${m[1]}:${m[2]}` : null; };
@@ -1005,7 +1006,8 @@
    * the Bonuses page's "Only in some fights" rows. Key stats adds them to the line of the same name when they apply:
    * the kind of skill picked above the sheet (`S.over.skill`, none by default), and a summoned partner as friendly as
    * the bonus asks (its familiarity, read from the game: 10000 is "Bonded"). The server checks the summoned partner
-   * (TokuseiManager: no partner out, no bonus), so partner bonuses never count while digitalized. A part counts only
+   * (TokuseiManager: no partner out, no bonus), digitalized or not: a demon stays out while you are digitalized with
+   * another (you can't digitalize with the demon that is out). A part counts only
    * when every condition in its note is met; any other condition (an enemy, a named skill, a toggle) keeps it out.
    */
   const SKILL_KINDS = ['Attack', 'Spin', 'Rush', 'Shot', 'Rapid', 'Guard', 'Counter', 'Dodge'];
@@ -1045,25 +1047,32 @@
     m = /^unless partner familiarity is (\d+)$/i.exec(c);
     return m ? { fam: (f) => f !== +m[1] } : null;
   };
-  /** The summoned partner and its friendship (null when nobody is out, while digitalized, or it wasn't read yet). */
-  const partnerNow = () => {
-    if (digi()) return null;
+  /**
+   * The demon out beside you in the shown mode (null: none). A demon stays out while you are digitalized, but never the
+   * one you are digitalized with: the game won't digitalize with the demon that is out, so in the digitalized view with
+   * the summoned demon as the digitalize demon, nobody is out.
+   */
+  function partnerOut() {
     const d = S.demons ? S.demons.find((x) => x.summoned) : S.data.summoned;
-    return d && d.summoned !== false && Number.isFinite(d.familiarity) ? d : null;
+    return d && d.summoned !== false && !(digi() && d.current) ? d : null;
+  }
+  /** The summoned partner and its friendship (null when nobody is out or it wasn't read yet). */
+  const partnerNow = () => {
+    const d = partnerOut();
+    return d && Number.isFinite(d.familiarity) ? d : null;
   };
   /**
    * The friendship switches beside the skill chips, one per level a player asks for: "Bonded" (the most, 10000) and
    * "Wishes Death" (the least, 500 or less; counted as 0). On, the partner bonuses count as with a partner of that level
    * out; only one can be on. The Overview follows the game until the user picks ('partner-fam': '' follows, 'off', or
    * the familiarity; a pick that lands on the game's level follows it again). The Character Planner has its own, off
-   * until picked ('partner-fam-sim': '' or the familiarity). Never while digitalized: no partner is out then.
+   * until picked ('partner-fam-sim': '' or the familiarity). Digitalized too: a partner stays out then.
    */
   const FRIEND_CHIPS = [['Bonded', BONDED, 'heart'], ['Wishes Death', 0, 'heart-off']];
   const famGame = () => { const p = partnerNow(); return p ? n0(p.familiarity) : null; };
   const famSet = () => { const v = store.get('partner-fam'); return v === 'off' ? 'off' : v !== null && v !== '' && Number.isFinite(+v) ? +v : null; };
   /** The familiarity the Overview counts partner bonuses with (null: none). */
   const famNow = () => {
-    if (digi()) return null;
     const set = famSet();
     return set === 'off' ? null : set ?? famGame();
   };
@@ -1072,11 +1081,10 @@
     const ws = String(p.note || '').split(/;\s*/).map(condOf).filter((w) => w && w.fam);
     return ws.length && ws.every((w) => w.fam(f));
   }));
-  /** A friendship switch: a chip pressed while its bonuses count; greyed out while digitalized. */
-  function friendChip([name, , ic], on, isDigi, n, tip, flip) {
-    return h('button', { type: 'button', class: 'chip-btn chip-bonded', 'aria-pressed': String(!isDigi && on), 'aria-disabled': isDigi ? 'true' : null,
-      'data-tip': isDigi ? 'No partner is out while you are digitalized, so friendship bonuses never count then' : tip,
-      onclick: isDigi ? null : flip }, icon(ic), name, h('span', { class: 'count', text: String(n) }));
+  /** A friendship switch: a chip pressed while its bonuses count. */
+  function friendChip([name, , ic], on, n, tip, flip) {
+    return h('button', { type: 'button', class: 'chip-btn chip-bonded', 'aria-pressed': String(on), 'data-tip': tip, onclick: flip },
+      icon(ic), name, h('span', { class: 'count', text: String(n) }));
   }
   /** "the 7 bonuses for a partner at “Bonded” (friendship 10000)" */
   const friendWhat = ([name], n) => { const [, lo, hi] = friendLevel(name); return `the ${n} bonus${n === 1 ? '' : 'es'} for a partner at “${name}” (friendship ${lo === hi ? fmt(lo) : lo ? `${fmt(lo)}–${fmt(hi)}` : `${fmt(hi)} or less`})`; };
@@ -1153,14 +1161,14 @@
     const also = S.over.skill ? condParts(null, null, { noLine: true }).filter((c) => c.why === 'kind' && ![...lines].some((b) => String(c.row.bonus).startsWith(b + ' ('))) : [];
     // the friendship switches: they follow the game until one is picked; a pick that lands on the game's level follows it again
     const gameF = famGame(), gameLv = levelOf(gameF), nowLv = levelOf(famNow()), set = famSet(), p = partnerNow();
-    const game = p ? `${p.name}’s friendship reads ${fmt(gameF)} (${gameLv})` : 'No summoned partner was read';
+    const game = p ? `${p.name}’s friendship reads ${fmt(gameF)} (${gameLv})` : digi() && (S.demons ? S.demons.find((x) => x.summoned) : S.data.summoned || {})?.current ? 'Your summoned demon is the one you are digitalized with here, so no partner is out' : 'No summoned partner was read';
     const friendChips = friends.map(([fc, n]) => {
       const [name, f] = fc, on = nowLv === name;
       // pressed: back to the game when it says another level, else off; not pressed: this level (the game's own: follow it)
       const next = on ? (gameLv === name ? 'off' : '') : gameLv === name ? '' : String(f);
       const tip = `${on ? 'Counting' : 'Not counting'} ${friendWhat(fc, n)}${set === null ? ', as the game says' : ': set by you'}. ${game}. `
         + (next === '' ? 'Click to follow the game again.' : on ? `Click to leave ${n === 1 ? 'it' : 'them'} out.` : `Click to count ${n === 1 ? 'it' : 'them'} as with a “${name}” partner out.`);
-      return friendChip(fc, on, digi(), n, tip, () => { store.set('partner-fam', next); render(); if (S.live && S.live.running) sendLiveSheet(); });
+      return friendChip(fc, on, n, tip, () => { store.set('partner-fam', next); render(); if (S.live && S.live.running) sendLiveSheet(); });
     });
     return h('div', { class: 'sheet-kinds' },
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Count the bonuses for one kind of skill' },
@@ -1176,9 +1184,9 @@
   function stat(k) {
     let r = S.v.by[k];
     if (!r) return null;
-    if (k === 'xp_partner') r = { ...r, exp: digi() ? 0 : partnerXp(bonusRowOf(k, r.label, r.unit)).value };
+    if (k === 'xp_partner') r = { ...r, exp: partnerXp(bonusRowOf(k, r.label, r.unit)).value };
     const gear = digi() ? r.gearDigi : r.gear;
-    const demonNow = digi() ? r.demon : 0, summonedNow = digi() ? 0 : r.summoned, statsNow = digi() ? r.statsDigi : r.stats, liveNow = n0(digi() ? r.liveDigi : r.live);
+    const demonNow = digi() ? r.demon : 0, summonedNow = n0(digi() ? r.summonedDigi : r.summoned), statsNow = digi() ? r.statsDigi : r.stats, liveNow = n0(digi() ? r.liveDigi : r.live);
     // the bonuses for the picked kind of skill, and for a Bonded partner (see condParts)
     const row = bonusRowOf(k, r.label, r.unit);
     const cond = condParts(row ? row.bonus : BONUS_NAME[k] || r.label, r.unit);
@@ -1910,7 +1918,8 @@
       if (!m) return;
       const k = m[2].toLowerCase(), e = at(by[k === 'affinity cap' ? 'cap' : k === 'resist' ? 'resistance' : 'boost'], m[1].charAt(0).toUpperCase() + m[1].slice(1));
       const mt = mitamaPart(r);
-      e.gear = round2(e.gear + n0(r.gear)); e.exp = round2(e.exp + n0(r.total) - n0(r.gear) - mt); e.demon = round2(e.demon + mt);
+      const dg = !g && digi(), gear = n0(dg ? r.gear_digi ?? r.gear : r.gear), tot = n0(dg ? r.total_digi ?? r.total : r.total);   // the digitalized view: what the partner gets then
+      e.gear = round2(e.gear + gear); e.exp = round2(e.exp + tot - gear - mt); e.demon = round2(e.demon + mt);
     });
     const r0 = d && S.ddb.data ? rbpResolve(d) : null, v = r0 ? ((r0.fused || n0(d.mitamaType) > 0) && r0.x.mt ? r0.x.mt : r0.x) : null;
     if (v && Array.isArray(v.res)) S.ddb.data.elements.forEach((name, i) => { if (n0(v.res[i])) { const e = at(by.resistance, name); e.demon = round2(e.demon + n0(v.res[i])); } });
@@ -2167,17 +2176,18 @@
     const line = ([r, label, unit, k]) => {
       if (!r) return none(label, unit);
       const id = 'p:' + r.row, open = S.over.open === id, f = (v) => fmt(v, r.unit, true);
-      const src = new Map();   // per kind of source, without what only counts while digitalized (no partner is out then)
-      (Array.isArray(r.parts) ? r.parts : []).filter((p) => !isTrue(p.digi) && n0(p.value)).forEach((p) => {
+      const dg = !g && digi(), tot = dg ? r.total_digi ?? r.total : r.total;   // the digitalized view: what the partner beside you gets then
+      const src = new Map();   // per kind of source, with what only counts while digitalized in that view only
+      (Array.isArray(r.parts) ? r.parts : []).filter((p) => (dg || !isTrue(p.digi)) && !(dg && p.kind === 'summoned' && p.cond === 'normal') && n0(p.value)).forEach((p) => {
         const gear = GEAR_KINDS.has(p.kind), name = gear ? 'Gear' : p.kind === 'mitama' ? 'Mitama' : KIND[p.kind] || 'Other';
         const e = src.get(name) || { cls: gear ? 'sw-gear' : p.kind === 'expertise' || p.kind === 'clan' ? 'sw-exp' : p.kind === 'demon' || p.kind === 'summoned' || OWN_KINDS.has(p.kind) || p.kind === 'mitama' ? 'sw-demon' : 'sw-base', v: 0, from: [] };
         e.v = round2(e.v + n0(p.value)); e.from.push(p.source); src.set(name, e);
       });
-      if (!src.size) return plain(label, f(r.total), n0(r.total) < 0 && !lowIsGood(r.bonus));
+      if (!src.size) return plain(label, f(tot), n0(tot) < 0 && !lowIsGood(r.bonus));
       const row = h('button', { type: 'button', class: 'sheet-row', 'aria-expanded': String(open), 'data-tip': [...src].map(([name, e]) => `${name} ${f(e.v)}`).join(' · '),
         onclick: () => { S.over.open = open ? null : id; render(); } },
         h('span', { class: 'chev' }, icon('chevron')), h('span', { class: 'sheet-name' }, h('span', { class: 'sheet-label', text: label })), h('span'),
-        h('span', { class: 'sheet-value' + (n0(r.total) < 0 && !lowIsGood(r.bonus) ? ' bad' : ''), text: f(r.total) }));
+        h('span', { class: 'sheet-value' + (n0(tot) < 0 && !lowIsGood(r.bonus) ? ' bad' : ''), text: f(tot) }));
       if (!open) return row;
       return [row, h('div', { class: 'sheet-detail' },
         [...src].map(([name, e]) => h('div', { class: 'sheet-src' }, h('i', { class: 'swatch ' + e.cls }), h('span', null, name, h('small', { text: [...new Set(e.from)].join(', ') })), h('b', { text: f(e.v) }))),
@@ -2260,8 +2270,8 @@
     mt.forEach(({ name, unit, value, source }) => {
       let r = byName.get(name.toLowerCase());
       if (!r) { r = { row: 'mitama:' + name, group: 'Partner', bonus: name, unit, counted: true, gear: 0, gear_digi: 0, expertise: 0, demon: 0, total: 0, total_digi: 0, parts: [], mitamaOnly: true }; out.push(r); byName.set(name.toLowerCase(), r); }
-      // (the Bonuses page has a column of its own for them, and they are in both totals: nobody is out while digitalized, but
-      // the Partner rows are what a summoned partner gets, as on the Overview)
+      // (the Bonuses page has a column of its own for them, and they are in both totals: the partner stays out while
+      // you are digitalized)
       r.total = round2(n0(r.total) + value);
       if (r.total_digi !== undefined && r.total_digi !== null) r.total_digi = round2(n0(r.total_digi) + value);
       r.mitama = round2(n0(r.mitama) + value);
@@ -2467,12 +2477,12 @@
       const bonusRow0 = bonusRowOf(k, r.label, r.unit);
       const px = k === 'xp_partner' ? partnerXp(bonusRow0) : null;
       // the partner line: which demon it follows and why it may be nothing (the Sympathy skills each cover one race)
-      const pxNote = !px ? null : digi() ? 'Nobody is out while digitalized, so this is 0 here.'
+      const pxNote = !px ? null : !px.demon && digi() && (S.demons ? S.demons.find((x) => x.summoned) : S.data.summoned || {})?.current ? 'Your summoned demon is the one you are digitalized with here, and the game won’t digitalize with the demon that is out, so this is 0.'
         : !px.demon ? 'No demon is summoned (or none was read yet), so this is 0. Summon one and take a snapshot, or load your demons from the game.'
         : px.value ? `${px.demon.name} is ${px.demon.race}: the Sympathy skill for that race adds this to its XP.`
         : `${px.demon.name} is ${px.demon.race}, and no Sympathy skill you have covers that race (${px.races.length ? 'they cover ' + px.races.join(', ') : 'you have no Sympathy skill yet'}).`;
       const srcs = [['sw-gear', 'Gear', r.gearNow], ['sw-exp', px ? 'Demonology Sympathy' : expShareName(bonusRow0), r.exp], ...(digi() && DG ? [['sw-demon', DG.demon, r.demonNow]] : []),
-        ...(!digi() ? [['sw-demon', summonedName(), r.summonedNow]] : []), ['sw-base', 'Your stats', r.statsNow], ['sw-live', 'Active effects', r.liveNow],
+        ['sw-demon', summonedName(), r.summonedNow], ['sw-base', 'Your stats', r.statsNow], ['sw-live', 'Active effects', r.liveNow],
         // the picked kind of skill's own bonuses, and the partner-friendship ones, one line per series
         ...condSources(r.cond)].filter(([, , v]) => v);
       const open = S.over.open === k;
@@ -2513,7 +2523,9 @@
     if (demonUser()) {
       const d = S.demons ? S.demons.find((x) => x.summoned) : S.data.summoned;
       const mt = d && d.loaded !== false ? partnerMitama(d) : null;
-      page.append(sect('Key stats and affinities', digi() ? 'Your partner’s. Nobody is out while digitalized: this is what a summoned partner gets' : d ? `${d.name}’s, from you${mt ? ', its Mitamas' : ''} and its own skills` : 'Your partner’s. No demon was summoned when the game was last read', null,
+      const sub = digi() && d && d.current ? `Your partner’s. You are digitalized with ${d.name} here, and the game won’t digitalize with the demon that is out: this is what another summoned partner would get`
+        : d ? `${d.name}’s, from you${mt ? ', its Mitamas' : ''} and its own skills${digi() && DG ? `, while you are digitalized with ${DG.demon}` : ''}` : 'Your partner’s. No demon was summoned when the game was last read';
+      page.append(sect('Key stats and affinities', sub, null,
         h('div', { class: 'over-grid' }, h('div', { class: 'over-left' }, partnerSheet()), affinityCard(partnerAffinity()))));
       if (mt) page.append(mt);
       page.append(h('p', { class: 'note', text: 'Its own skills, features, demon equipment and Demon Force are included' + (mt ? ', and its Mitamas' : '') + '. Not included: switch skills, buffs, and bonuses that only count in some fights (those are on the Bonuses page). Your own key stats and affinities are in the Player view.' }));
@@ -2769,7 +2781,7 @@
         h('span', { class: 'kind', text: KIND[p.kind] || p.kind || '' }),
         h('span', null, String(p.source).replace(/\s*\((?:fusion )?set \d+\)\s*$/, ''), crystal ? h('span', { class: 'part-from', text: crystal }) : null, isTrue(p.digi) && p.kind !== 'stats' ? h('span', { class: 'tag ' + (digi() ? 'tag-digi' : 'tag-off'), style: 'margin-left:8px', text: 'Digi only' }) : null, isTrue(p.toggle) ? toggleTag('margin-left:8px') : null,
           p.kind === 'live' ? h('span', { class: 'tag tag-live', style: 'margin-left:8px', 'data-tip': 'On your character at the last Capture live. It counts until it runs out' + (p.ends ? ` (${timeLeft(p.ends)})` : '') + '.', text: timeLeft(p.ends) }) : null,
-          p.kind === 'summoned' ? h('span', { class: 'tag ' + (digi() ? 'tag-off' : 'tag-demon'), style: 'margin-left:8px', 'data-tip': String(p.source).replace(/ \(summoned\)$/, '') + ' gives you this only while it is summoned beside you, not while you are digitalized', text: 'While summoned' }) : null,
+          p.kind === 'summoned' ? h('span', { class: 'tag ' + (digi() && !partnerOut() ? 'tag-off' : 'tag-demon'), style: 'margin-left:8px', 'data-tip': String(p.source).replace(/ \(summoned\)$/, '') + ' gives you this while it is summoned beside you, digitalized or not (but you can’t digitalize with it while it is out)', text: 'While summoned' }) : null,
           notes.length ? h('small', { text: notes.join(' · ') }) : null),
         h('span', { class: 'pv', text: p.value === null || p.value === undefined ? '' : fmt(p.value, row.unit, true) }));
     }));
@@ -2778,7 +2790,7 @@
   function pageBonuses() {
     // Rows that only the digitalize demon gives appear in the Digitalized view only.
     const demonOnly = (r) => (r.parts || []).length > 0 && r.parts.every((p) => p.kind === 'demon');
-    const summonedOnly = (r) => (r.parts || []).length > 0 && r.parts.every((p) => p.kind === 'summoned' || OWN_KINDS.has(p.kind));   // nobody is out while digitalized
+    const summonedOnly = (r) => (r.parts || []).length > 0 && r.parts.every((p) => p.kind === 'summoned' || OWN_KINDS.has(p.kind));   // nobody is out: digitalized with the summoned demon
     // The partner's rows with what its own Mitamas add (as on the Overview): they need the planner's tables, which load on first use
     const partner = S.demons ? S.demons.find((x) => x.summoned) : S.data.summoned;
     if (partner && partner.mitama && partner.loaded !== false && !(S.rbp.state === 'ready' && S.ddb.state === 'ready') && !pageBonuses.waiting) {
@@ -2795,8 +2807,8 @@
     const rowsOf = [...S.data.bonuses.filter((r) => r.group !== 'Partner'), ...partnerRows(null)];
     const hasMt = rowsOf.some((r) => r.mitama !== undefined);   // the partner's Mitama set bonuses are in its Passives column
     const passives = (r) => round2(n0(r.expertise) + (r.group === 'Partner' ? n0(r.mitama) : 0));
-    const all = rowsOf.filter((r) => (digi() ? !summonedOnly(r) : !demonOnly(r)));
-    const SM = digi() ? '' : summonedName();   // "Alilat (summoned)": a column of its own while a partner is out
+    const all = rowsOf.filter((r) => (digi() ? partnerOut() || !summonedOnly(r) : !demonOnly(r)));
+    const SM = digi() && !partnerOut() ? '' : summonedName();   // "Alilat (summoned)": a column of its own while a partner is out, digitalized or not
     const LV = all.some((r) => (r.parts || []).some((p) => p.kind === 'live'));   // an "Effects" column while effects are on
     const DG = S.data.digitalize, ncol = 4 + (digi() ? 1 : 0) + (SM ? 1 : 0) + (LV ? 1 : 0);
     const page = h('div', { class: 'page' });
@@ -2842,7 +2854,7 @@
                 counted && fromStats ? h('span', { class: 'tag tag-off', style: 'margin-left:8px', 'data-tip': statsNote(r), text: `incl. ${fmt(fromStats, r.unit, true)} from your stats` }) : null,
                 counted ? capTag(n0(total), capOfBonus(r), r.unit, 'margin-left:8px') : null,
                 counted && toggleShare(r) ? h('span', { class: 'tag tag-off', style: 'margin-left:8px', 'data-tip': toggleShareText(r, 'this total'), text: `${fmt(toggleShare(r), r.unit, true)} from toggles` }) : null))),
-            cell(gear), cell(passives(r)), digi() ? cell(r.demon) : null, SM ? cell(r.summoned === undefined ? 0 : r.summoned) : null,
+            cell(gear), cell(passives(r)), digi() ? cell(r.demon) : null, SM ? cell(n0(digi() ? r.summoned_digi ?? r.summoned : r.summoned)) : null,
             LV ? cell(n0(digi() ? r.live_digi : r.live)) : null,
             counted ? cell(total, 'emph')
               : h('td', { class: 'num zero', 'data-tip': 'Depends on the fight, so it is not added up', text: '—' }));
@@ -2863,12 +2875,12 @@
     page.append(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
       h('thead', null, h('tr', null, h('th', { scope: 'col', text: 'Bonus' }), h('th', { scope: 'col', class: 'num', text: 'Gear' }),
         h('th', { scope: 'col', class: 'num', text: 'Passives', 'data-tip': 'What your passives give: expertise skills, digitalize levels, quest bonus, compendium, clan and other learned passives. On the Your partner rows it also has the partner’s Mitama bonuses.' }), digi() ? h('th', { scope: 'col', class: 'num', text: DG ? DG.demon : 'Demon' }) : null,
-        SM ? h('th', { scope: 'col', class: 'num', text: SM, 'data-tip': 'Counts only while this demon is summoned beside you. It is left out of the digitalized totals.' }) : null,
+        SM ? h('th', { scope: 'col', class: 'num', text: SM, 'data-tip': 'Counts while this demon is summoned beside you, digitalized or not.' }) : null,
         LV ? h('th', { scope: 'col', class: 'num', text: 'Effects', 'data-tip': 'What the effects on you give (incense, food, buff items), read with Capture live. Each counts until it runs out.' }) : null,
         h('th', { scope: 'col', class: 'num', text: digi() ? 'Total, digitalized' : 'Total' }))), body)));
     page.append(h('p', { class: 'note', text: 'Gear includes tarot, soul fusions, mods, complete sets and appearance bonuses. For bonuses that only apply in some fights, the largest single value is shown.'
       + ' Cooldown and incantation totals also count what your stats take off: 2.5% per 10 VIT (cooldown) or INT (incantation), and 1.5% per 10 SPD for both. Cooldown stops at 95% off.'
-      + (SM ? ` ${SM.replace(/ \(summoned\)$/, '')}'s column counts only while ${SM.replace(/ \(summoned\)$/, '')} is summoned beside you; it is not in the digitalized totals.` : '')
+      + (SM ? ` ${SM.replace(/ \(summoned\)$/, '')}'s column counts while ${SM.replace(/ \(summoned\)$/, '')} is summoned beside you, digitalized or not.` : '')
       + (hasMt ? ' The Your partner rows’ Passives column includes what the Mitamas on your summoned partner add to it' + (S.rbp.state === 'ready' && partner && partner.mitama && mitamaBoost(partner, S.rbp.P) ? ', with Iron Man’s stronger set bonuses.' : '.') : '') }));
     page.append(h('p', { class: 'note', text: togglesNote() }));
     drawChips(); draw();
@@ -8341,7 +8353,7 @@
       const keyRow = ([k, label]) => {
         const cdef = COMBAT.find((x) => x[0] === k) || OTHER_STATS.find((x) => x[0] === k), unit = cdef[2];   // a combat stat, or one of the Other group (EXP, costs...)
 
-        // with a friendship switch on, the partner bonuses of the line (never while digitalized: no partner is out)
+        // with a friendship switch on, the partner bonuses of the line (digitalized too: a partner stays out)
         const addTo = simFriendAdd(cur, k, cdef[1], unit, D), addFrom = simFriendAdd(base, k, cdef[1], unit, Db);
         const to = round2(simRowVal(bonusRowOf(k, cdef[1], unit, cur.bonuses), D) + addTo), from = round2(simRowVal(bonusRowOf(k, cdef[1], unit, base.bonuses), Db) + addFrom), d = round2(to - from);
         const x = { d, unit, good: lowIsGood(cdef[1]) ? d < 0 : d > 0 };
@@ -8406,10 +8418,10 @@
 
     // ---- the friendship switches (the Overview's, but off until one is picked, and the same for every build) ----
     const simFam = () => { const v = store.get('partner-fam-sim'); return v !== null && v !== '' && Number.isFinite(+v) ? +v : null; };
-    /** What the picked friendship adds to Key stats line `k` of result `res` (0 with none picked or `d`: digitalized). */
+    /** What the picked friendship adds to Key stats line `k` of result `res` (0 with none picked; `d`: digitalized). */
     function simFriendAdd(res, k, label, unit, d) {
       const f = simFam();
-      if (f === null || d || !res) return 0;
+      if (f === null || !res) return 0;
       const row = bonusRowOf(k, label, unit, res.bonuses);
       return round2(condPartsOf(res.bonuses, row ? row.bonus : BONUS_NAME[k] || label, unit, { fam: f, digi: d })
         .reduce((a, c) => a + n0(c.p.value), 0));
@@ -8422,7 +8434,7 @@
         if (!n) return null;
         const on = f !== null && levelOf(f) === fc[0];
         const tip = `${on ? 'Counting' : 'Not counting'} ${friendWhat(fc, n)}, listed under “Only in some fights”. Click to ${on ? `leave ${n === 1 ? 'it' : 'them'} out` : `count ${n === 1 ? 'it' : 'them'} as with a “${fc[0]}” partner out`}.`;
-        return friendChip(fc, on, D, n, tip, () => { store.set('partner-fam-sim', on ? '' : String(fc[1])); drawResults(); });
+        return friendChip(fc, on, n, tip, () => { store.set('partner-fam-sim', on ? '' : String(fc[1])); drawResults(); });
       }).filter(Boolean);
       if (!chips.length) return null;
       return h('div', { class: 'sheet-kinds sim-conds' }, h('div', { class: 'chips' },

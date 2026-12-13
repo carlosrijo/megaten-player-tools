@@ -737,6 +737,7 @@ impl Simulator {
                 b.seen.get(want).or_else(|| b.seen.iter().find(|(k, _)| k.starts_with(&format!("{want}:"))).map(|(_, v)| v))
             }
         };
+        let digi_id = record.filter(|_| !b.blank).map(|r| r.object_id);
         if let Some(record) = record.filter(|_| !b.blank) {
             let (assists, boost) = if saved {
                 let d = b.demon.as_ref().ok_or_else(|| anyhow::anyhow!("Object reference not set to an instance of an object."))?;
@@ -746,9 +747,16 @@ impl Simulator {
             };
             demon = Some(calc().compute(record, assists, boost)?);
         }
-        // The partner summoned beside the character gives it what its tokusei aim at the summoner (as in bonuses.json)
+        // The partner summoned beside the character gives it what its tokusei aim at the summoner (as in bonuses.json),
+        // digitalized or not; the build's digitalize demon itself can't be out, so then only in the normal totals
         let partner = match Dashboard::summoned_demon(b.seen.values()).filter(|_| !b.blank) {
-            Some(partner) => calc().summoner_effects(partner, b.boost)?,
+            Some(partner) => {
+                let mut fx = calc().summoner_effects(partner, b.boost)?;
+                if Dashboard::is_digi_demon(partner, digi_id) {
+                    Dashboard::normal_only(&mut fx);
+                }
+                fx
+            }
             None => Vec::new(),
         };
         Ok(Stage { gear, demon, ranks, entries, short_name, names, partner })
@@ -1543,8 +1551,8 @@ fn sum_stats(parts: &[Part], digi: bool) -> Sums {
         if p.target != "self" || p.group != "Stats" || p.demon_stat {
             continue;
         }
-        // the summoned partner is away while digitalized
-        let on = if p.kind == "summoned" { !digi && p.cond == "always" } else if p.kind == "demon" { digi && p.cond == "digitalized" } else { p.cond == "always" || (digi && p.kind == "gear" && p.cond == "digitalized") };
+        // the summoned partner stays out while digitalized ("normal": it is the digitalize demon, so only when not)
+        let on = if p.kind == "summoned" { p.cond == "always" || (!digi && p.cond == "normal") } else if p.kind == "demon" { digi && p.cond == "digitalized" } else { p.cond == "always" || (digi && p.kind == "gear" && p.cond == "digitalized") };
         if !on {
             continue;
         }

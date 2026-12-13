@@ -253,7 +253,14 @@ fn summoned_partner_effects_reach_the_summoner() {
     let rows = dash.bonus_rows(&mut parts, None).unwrap();
     let row = rows.iter().find(|r| r.get("bonus").and_then(Value::as_str) == Some("LNG-R") && r.get("group").and_then(Value::as_str) == Some("Stats")).unwrap_or_else(|| panic!("a Long-Range row: {:?}", rows.iter().map(|r| format!("{}/{}", r["group"], r["bonus"])).collect::<Vec<_>>()));
     let num = |k: &str| row.get(k).and_then(Value::as_f64);
-    assert_eq!((num("gear"), num("expertise"), num("demon"), num("summoned"), num("total"), num("total_digi")), (Some(0.0), Some(0.0), Some(0.0), Some(60.0), Some(60.0), Some(0.0)));
+    assert_eq!((num("gear"), num("expertise"), num("demon"), num("summoned"), num("total"), num("total_digi")), (Some(0.0), Some(0.0), Some(0.0), Some(60.0), Some(60.0), Some(60.0)));
+    // a partner stays out while digitalized (with another demon): in both totals; as the digitalize demon itself, normal only
+    assert_eq!(num("summoned_digi"), Some(60.0));
+    let mut fx2 = fx.clone();
+    imagine::build::dashboard::Dashboard::normal_only(&mut fx2);
+    let rows2 = dash.bonus_rows(&mut imagine::build::dashboard::Dashboard::summoner_parts_of(&fx2), None).unwrap();
+    let row2 = rows2.iter().find(|r| r.get("bonus").and_then(Value::as_str) == Some("LNG-R") && r.get("group").and_then(Value::as_str) == Some("Stats")).unwrap();
+    assert_eq!((row2["total"].as_f64(), row2["total_digi"].as_f64(), row2["summoned_digi"].as_f64()), (Some(60.0), Some(0.0), Some(0.0)));
     assert_eq!(row["parts"][0]["kind"], "summoned");
     assert_eq!(row["parts"][0]["source"], "Alilat (summoned)");
     let _ = std::fs::remove_dir_all(&dir);

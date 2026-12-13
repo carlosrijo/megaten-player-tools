@@ -13,9 +13,11 @@
 //! the passives (correctTbl: Limit Break chance and power, long-range damage, critical) as the partner's own too, since
 //! the demon's own stats hold them, not the summoner's. Not counted:
 //! PARTY-targeted ones (they need the character to be in a party, which the reader can't see), switch skills (which
-//! switches are on isn't read), and status effects. While the character is digitalized there is no partner, so none of
-//! this applies then (the page leaves it out of the digitalized totals); `Digitalize::compute` keeps its own rule for
-//! the digitalize demon's force stack.
+//! switches are on isn't read), and status effects. All of it applies while the character is digitalized too: the
+//! server counts whatever demon is out (the partner's `DemonState`, no digitalize check), and a demon stays out while
+//! you digitalize with another one (you can't digitalize with the demon that is out). So it is in the digitalized totals
+//! as well, unless the partner is the digitalize demon itself (`Dashboard::normal_only`); `Digitalize::compute` keeps
+//! its own rule for the digitalize demon's force stack.
 //!
 //! Checked: Rubito + Alilat Lv 93 summoned, LNG-R 544 = 137 + 45 + 177 + 125 + 60 (the 60 from force stack 10283,
 //! tokusei 130199); with nothing summoned 525 against 585 with her out.
