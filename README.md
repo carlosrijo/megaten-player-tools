@@ -183,29 +183,30 @@ the picture). The menu paths show the game's own menu pictures, cut from the cli
 
 - **Overview:** beside your picture, Max HP, Max MP and the 12 stats as compact bars (base, bonus and, in the
   Digitalized view, what the digitalize demon adds), in four columns read top to bottom: HP, MP, P.Def, M.Def;
-  CLS-R, Spell, LNG-R, Supp; STR, MAG, SPD, LUCK; INT, VIT. At their right (under them in a narrow window), the
-  **Gear** card: your 15 slots as the game's equipment window has them, three rows of five, each worn piece as its
+  CLS-R, Spell, LNG-R, Supp; STR, MAG, SPD, LUCK; INT, VIT. At their right (under them in a narrow window),
+  **Gear**: your 15 slots as the game's equipment window has them, three rows of five, each worn piece as its
   icon from the game (an empty slot stays as an empty tile); hover an icon for the game's tooltip, click it to open
-  that piece on the Gear page. "Gear · View more" at its top opens the Gear page, and the **Sets** chip beside it
+  that piece on the Gear page. A soul infused piece (its basic features or its characteristics come from another
+  piece) carries the game's own mark for it on its top right corner, the sword with a plus. "Gear · View more" at its top opens the Gear page, and the **Sets** chip beside it
   counts your complete sets (hover it for each set and what it adds, click it to open the first one). Under your
   stats, **Your partner**: the demon that was summoned when the game was last read (described below, under Demon
-  user view). Then two one-line bands:
+  user view). The **Player / Demon user** switch is at the end of the "Key stats and affinities" heading. Then two one-line bands:
   - **Expertise:** your expertise points against the cap, as the game's Expertise window shows them (e.g.
     52000.00pt / 60000.00pt, both read from the game), then each chain expertise you have unlocked with its
     class-rank as a short list (two columns when there is room). Beside it, the icons of every skill those ranks gave you, in one run (hover one for its name and chain; a switched-off toggle is dimmed);
     click a chain to open it on the Expertise page, or "View more" for the whole page.
   - **The digitalize demon:** its name opens the demon dialog (the Character Planner's): your COMP demons as last read, with a search, each one's stats, skills, Demon Force, equipment and rebirth ranks, "Load demons from the game" at its foot, and a remove button on demons no longer in your COMP; or no demon.
 
-  **Demon user view.** The **Player / Demon user** switch in the row above your picture (remembered per character)
+  **Demon user view.** The **Player / Demon user** switch at the end of the "Key stats and affinities" heading (remembered per character)
   turns the lower part of the page around for a character whose gear mostly boosts the partner demon. The top is
-  the same in both views: your picture, name and stats, the Gear card, and under them, on a row of its own, **Your
+  the same in both views: your picture, name and stats, the gear, and under them, on a row of its own, **Your
   partner**, framed in its alignment colour: the demon that was summoned when the game was last read (a short
   "no demon was summoned" card when there was none), its level,
   race, alignment and Mitama (with its Mitama rank), its own Max HP, Max MP and 12 stats as its status window
   showed them, in the same four columns as yours (saved with the next snapshot), one line of its skills, Demon Force and features (a slot's demon
   equipment is shown in place of its feature), and the rebirth ranks radar of the Demon Planner's build cards
   (no labels: for a fused demon the game keeps only a total of the ranks before the fusion, so only the ranks since
-  are drawn; under it, a Mitama-fused demon's Mitamas per kind as coloured chips, two by two). In the Demon user view the Gear card marks each piece with who it boosts (a dot: partner, you, or
+  are drawn; under it, a Mitama-fused demon's Mitamas per kind as coloured chips, two by two). In the Demon user view the gear marks each piece with who it boosts (a dot on its top left corner: partner, you, or
   both), with the counts under the slots. **Key stats and affinities** then shows only the partner's numbers, in
   the Player view's layout: every key stat as what you give the partner (the "Partner" rows of the Bonuses page;
   no cap bars, the partner's caps aren't known), then what you add to its stats and the rest; and the affinity

@@ -70,3 +70,41 @@ fn the_gear_page_lists_every_worn_piece_whatever_was_read_of_it() {
     assert!(ring["tip"].is_null());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A soul infused piece (its basic features or its characteristics come from another item) is marked "si" on its gear
+/// row, as the game marks its icon; a piece that is all its own is not; a piece whose record wasn't read says nothing.
+#[test]
+fn a_soul_infused_piece_is_marked_on_its_gear_row() {
+    let dir = temp("soul-infused");
+    let store = Store::new(&dir);
+    let data = Arc::new(GameData::new().without_sealed_data());
+    let ctx = Arc::new(Context::new(Store::new(&dir), Arc::clone(&data)));
+    let dash = Dashboard::new(Arc::clone(&ctx));
+
+    let mut ids = vec![0; 15];
+    ids[0] = 1201; // Weapon: basic features from another item
+    ids[2] = 2625; // Ring: characteristics from another item
+    ids[6] = 1202; // Face: both its own (its own id, and "none")
+    ids[9] = 1203; // Back: no record read
+    let texts = vec![String::new(); 15];
+    let mut details: Vec<Option<WornItem>> = vec![None; 15];
+    details[0] = Some(WornItem { basic: 2625, ..record(1201) });
+    details[2] = Some(WornItem { special: 1201, ..record(2625) });
+    details[6] = Some(WornItem { basic: 1202, special: -1, ..record(1202) });
+    store.save_tooltips(&ids, &texts, None, None, Some(&details), 98).unwrap();
+
+    let mut row = IndexMap::new();
+    for (k, name) in SLOT_NAMES.iter().enumerate() {
+        let name = if *name == "COMP" { "Comp" } else { name };
+        row.insert(format!("Gear: {name}"), if ids[k] > 0 { format!("Item {}", ids[k]) } else { "(empty)".to_string() });
+    }
+    let table = CsvTable { columns: row.keys().cloned().collect(), rows: vec![row] };
+
+    let (gear, _) = dash.build_gear(&table).unwrap();
+    let si = |id: i64| gear.iter().find(|r| r["item_id"] == id).unwrap().get("si").cloned();
+    assert_eq!(si(1201), Some(serde_json::json!(true)), "basic features from another item: soul infused");
+    assert_eq!(si(2625), Some(serde_json::json!(true)), "characteristics from another item: soul infused");
+    assert_eq!(si(1202), Some(serde_json::json!(false)), "its own id and none: not soul infused");
+    assert_eq!(si(1203), None, "no record read: the row says nothing about soul infusion");
+    let _ = std::fs::remove_dir_all(&dir);
+}
