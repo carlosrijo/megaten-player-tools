@@ -332,15 +332,13 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 /* gear: each worn piece is its game icon in a slot-like tile, then the complete sets. Names and numbers are the Gear
    page's: a tile's tooltip is the game's, a click opens the piece there. */
 .gear-pc { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; }
-/* a demon user's Overview: who each worn piece boosts, as a dot on its corner (partner: the demon pink) */
-.gear-pc { position: relative; }
-.who-dot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
-.who-partner { background: var(--demon); } .who-you { background: var(--base); } .who-both { background: linear-gradient(90deg, var(--demon) 50%, var(--base) 50%); }
+.gear-pc { position: relative; }   /* (for the soul infusion mark on its corner) */
 /* Overview: the gear block sits in the head, at the right of your stats (the user's layout: where the summoned demon's
    small card was), with no card around it. It is as wide as the slot grid and no wider: the 15 slots as the game's
    equipment window has them, three rows of five; on the line above them the title, which is the link to the Gear page
    (no View more button: it took a column of its own), and at its right the complete sets (no column of their own
-   either: the user's call); under the grid, in a demon user's view only, the counts that explain the dots. Tiles are
+   either: the user's call). It is the same in both views (a demon user's dots for who each piece boosts, and their
+   counts under the grid, are gone: the user's call, 2026-12-13), so the head is as tall in one as in the other. Tiles are
    32 px here, the game's icon itself with no border (they were 36, then 34: the user asked for the grid 5% smaller,
    twice). When the window has no room for it beside your stats, the block drops under the head, at its
    own width.
@@ -361,16 +359,13 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 @media (min-width: 901px) { .page-head.with-portrait > .page-head-text { flex-basis: 420px; } }   /* (four stat columns want this much before the gear may sit beside them) */
 .page-head > .gear-band { flex: 0 0 auto; min-width: 0; display: grid; gap: 8px; align-content: start; }
 .gear-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 24px; }
-.gear-body { display: grid; gap: 8px; }
 /* the complete sets: one chip with their count, as big for one set as for six (its tooltip lists them, one block per set) */
 .gear-band .gear-sets-chip { height: 22px; padding: 0 9px; }
 .tt-set + .tt-set { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 .gear-band .gear-grid { display: grid; grid-template-columns: repeat(5, 32px); gap: 4px; }
-.gear-band .legend { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .gear-band .gear-pc { width: 32px; height: 32px; border: 0; border-radius: 5px; }   /* the game's 32 px icon, edge to edge: no border of its own (there is no room for one), a ring on hover instead */
 .gear-band .gear-pc:hover { box-shadow: 0 0 0 1px var(--border-strong); }
 .gear-band .gear-pc.no-piece { border: 1px dashed var(--border-strong); }
-.gear-band .who-dot { box-shadow: 0 0 0 2px var(--bg); top: -3px; left: -3px; right: auto; }   /* (no card under it any more: the dot's ring is the window's colour; on the top left here, the top right is the soul infusion mark's) */
 /* a soul infused piece: the game's own mark (27 px in its file) on the tile's top right corner, at half its size, a
    little over the edge so it covers less of the icon */
 .gear-pc .si-mark { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; pointer-events: none; }
@@ -383,15 +378,16 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 .band-link .band-more { display: inline-flex; align-items: center; gap: 1px; margin-left: 7px; font: 400 12px/1.2 var(--font); letter-spacing: 0; color: var(--text-2); }
 .band-link:hover .band-more { color: var(--text); }
 .band-link .chev { margin: 2px 0 0; }   /* centred on the small words' lowercase letters (2 px under their box's middle: measured) */
-/* the partner card: who it is beside its stat bars, then what it gives you; framed in the demon pink (it is the view's subject) */
-.partner-card { display: grid; gap: 10px; padding: 12px 14px; border-color: color-mix(in srgb, var(--demon) 55%, transparent); }
+/* the partner card: who it is beside its stat bars, then what it gives you. A card like any other: the alignment
+   colour is on the demon's picture, not around the card (the user's call, 2026-12-13; the card was framed in it, and
+   in the demon pink while the alignment wasn't known). */
+.partner-card { display: grid; gap: 10px; padding: 12px 14px; }
 /* Demon user view: the card is a row of its own under the head (the head is the Player view's, with all your stats:
    the user's call; it used to sit in the head and take most of it). Its stats are in the same four columns as yours
    (.who-stats.by-col, above; they were three columns dealt out row by row). */
 .partner-top { display: grid; grid-template-columns: minmax(150px, max-content) minmax(0, 1fr); gap: 10px 18px; align-items: center; }
 .partner-who { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-rows: 18px; gap: 2px 10px; align-items: center; }   /* five rows, as tall as the stats' five */
 .partner-who .demon-pic { grid-column: 1; grid-row: 1 / span 5; align-self: start; }   /* at the top of the card, level with its title */
-.partner-card .partner-who .demon-pic { border-color: transparent; box-shadow: none; }   /* no frame of its own here: the card carries the alignment colour */
 .partner-who > :not(.demon-pic) { grid-column: 2; min-width: 0; }
 .partner-who .list-head { padding: 0; margin: 0; }
 .partner-top { align-items: start; }
@@ -404,7 +400,6 @@ svg.icon { width: 18px; height: 18px; display: block; fill: none; stroke: curren
 .partner-card .dg-row .srow-value, .page-head-text > .dg-bars.who-stats .dg-row .srow-value { justify-self: end; position: relative; text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface), 1px 0 var(--surface), -1px 0 var(--surface), 0 1px var(--surface), 0 -1px var(--surface); }
 .partner-who .dg-tile > .dgt-line { display: none; }   /* what digitalizing with it would give: not a partner's business */
 .partner-who .dg-skill-icons { display: none; }   /* its skills are the Skills bar below */
-.partner-card[class*="align-"] { border-color: color-mix(in srgb, var(--align) 70%, transparent); }   /* framed in the demon's alignment colour, as its picture (pink only while the alignment isn't known) */
 /* two columns: who, stats and the line of bars on the left; the rebirths radar in a column of its own on the right, as tall as the card */
 .partner-card { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }   /* stats to the rebirth radar */
 .partner-card.none { grid-template-columns: minmax(0, 1fr); }

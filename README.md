@@ -200,14 +200,14 @@ the picture). The menu paths show the game's own menu pictures, cut from the cli
   **Demon user view.** The **Player / Demon user** switch at the end of the "Key stats and affinities" heading (remembered per character)
   turns the lower part of the page around for a character whose gear mostly boosts the partner demon. The top is
   the same in both views: your picture, name and stats, the gear, and under them, on a row of its own, **Your
-  partner**, framed in its alignment colour: the demon that was summoned when the game was last read (a short
+  partner** (its picture framed in its alignment colour): the demon that was summoned when the game was last read (a short
   "no demon was summoned" card when there was none), its level,
   race, alignment and Mitama (with its Mitama rank), its own Max HP, Max MP and 12 stats as its status window
   showed them, in the same four columns as yours (saved with the next snapshot), one line of its skills, Demon Force and features (a slot's demon
   equipment is shown in place of its feature), and the rebirth ranks radar of the Demon Planner's build cards
   (no labels: for a fused demon the game keeps only a total of the ranks before the fusion, so only the ranks since
-  are drawn; under it, a Mitama-fused demon's Mitamas per kind as coloured chips, two by two). In the Demon user view the gear marks each piece with who it boosts (a dot on its top left corner: partner, you, or
-  both), with the counts under the slots. **Key stats and affinities** then shows only the partner's numbers, in
+  are drawn; under it, a Mitama-fused demon's Mitamas per kind as coloured chips, two by two). In the Demon user view
+  **Key stats and affinities** shows only the partner's numbers, in
   the Player view's layout: every key stat as what you give the partner (the "Partner" rows of the Bonuses page;
   no cap bars, the partner's caps aren't known), then what you add to its stats and the rest; and the affinity
   card as the partner's (boost and cap: what you give it; resistance: its own from the Demon Database, as a demon

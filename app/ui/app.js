@@ -2083,20 +2083,17 @@
     const bySlot = new Map(items.map((g) => [slotKey(g.slot), g]));
     const others = items.filter((g) => !CB_SLOTS.some((s) => slotKey(s) === slotKey(g.slot)));   // a slot the grid doesn't know: after it, never dropped
     const open = (g) => { S.gear.view = 'pieces'; if (g) S.gear.sel = g.row; go('gear'); };
-    // a demon user's view marks each piece with who it boosts (a dot on its corner), counted beside the title
-    const du = demonUser(), WHO = { partner: 'boosts your partner', you: 'boosts you', both: 'boosts you and your partner' };
-    const count = (w) => items.filter((g) => gearFor(g) === w).length;   // (the pieces: the tiles that carry a dot)
+    // The gear is the same in both views. (A demon user's view used to mark each piece with who it boosts, a dot for
+    // partner, you or both, and count them under the slots: the user had both removed, 2026-12-13.)
     // (a piece of a complete set says so to a screen reader; its tooltip has the set's own section)
     const inSet = (g) => sets.some((s) => (s.piece_ids || []).includes(g.item_id));
     // A soul infused piece (its basic features or its characteristics come from another piece: gear.json "si", from
     // the item's record) carries the game's own mark for it on its top right corner, as in the game's item windows
-    // (icons.json "si": the sword and plus of Interface\tga\inv_icon_01.tga). A demon user's dot moves to the top
-    // left for it, on every tile, so the two never share a corner.
+    // (icons.json "si": the sword and plus of Interface\tga\inv_icon_01.tga).
     const siMark = S.data.icons && S.data.icons.si;
     const tile = (g) => withTip(h('button', { type: 'button', class: 'gear-pc', onclick: () => open(g),
-      'aria-label': `${g.slot}: ${g.item}` + (isTrue(g.si) ? ', soul infused' : '') + (inSet(g) ? ', part of a complete set' : '') + (du && WHO[gearFor(g)] ? ', ' + WHO[gearFor(g)] : '') },
-      gearIcon(g), isTrue(g.si) && siMark ? h('img', { class: 'si-mark', src: siMark, alt: '' }) : null,
-      du && WHO[gearFor(g)] ? h('i', { class: 'who-dot who-' + gearFor(g) }) : null), gearTip(g));
+      'aria-label': `${g.slot}: ${g.item}` + (isTrue(g.si) ? ', soul infused' : '') + (inSet(g) ? ', part of a complete set' : '') },
+      gearIcon(g), isTrue(g.si) && siMark ? h('img', { class: 'si-mark', src: siMark, alt: '' }) : null), gearTip(g));
     // The complete sets: one chip, "Sets" and how many, the same size whatever the number (the user's call: set tiles
     // on the title's line grew with every set). Its tooltip lists them, each with its picture, how much of it is worn
     // and what it adds (a set's own tooltip without its list of pieces: each piece's tooltip names its set); a click
@@ -2113,10 +2110,8 @@
     const empty = (slot) => h('span', { class: 'gear-pc no-piece', tabindex: 0, 'aria-label': `${slot}: nothing worn`, 'data-tip': `${slot}: nothing worn` });
     // The card is as wide as the slot grid and no wider (the user's call: neither "View more" nor the sets get a column
     // of their own). So the title is the way to the Gear page (a link with a chevron, in place of a View more button),
-    // and the sets chip sits on the title's line, at its right. A demon user's counts (who the pieces boost: the key
-    // to the dots) go under the grid, the one place left.
-    // Two parts, as your own block beside it has: the title's line (.gear-head, level with your name's line: the head's
-    // containers line up at the top) and, right under it, .gear-body: the slots and, for a demon user, the counts.
+    // and the sets chip sits on the title's line, at its right.
+    // Two parts, as your own block beside it has: the title's line (.gear-head) and, right under it, the slots.
     return h('section', { class: 'gear-band', 'aria-label': 'Gear' },   // (no card around it: the user's call; it stands bare beside your stats, as they do)
       h('div', { class: 'gear-head' },
         h('h3', { class: 'band-title' }, h('button', { type: 'button', class: 'band-link', 'data-tip': 'Every piece and what it adds, on the Gear page', onclick: () => open(null) },
@@ -2124,9 +2119,7 @@
           // words' own box, so it is centred on them and not on the taller title beside them.)
           'Gear', h('span', { class: 'band-more' }, 'View more', h('span', { class: 'chev' }, icon('chevron'))))),
         setsChip),
-      h('div', { class: 'gear-body' },
-        h('div', { class: 'gear-grid' }, CB_SLOTS.map((s) => (bySlot.has(slotKey(s)) ? tile(bySlot.get(slotKey(s))) : empty(s))), others.map(tile)),
-        du ? legend(...[['who-partner', 'Partner', 'partner'], ['who-both', 'Both', 'both'], ['who-you', 'You', 'you']].filter(([, , w]) => count(w)).map(([cls, text, w]) => [cls, `${text} ${count(w)}`])) : null));
+      h('div', { class: 'gear-grid' }, CB_SLOTS.map((s) => (bySlot.has(slotKey(s)) ? tile(bySlot.get(slotKey(s))) : empty(s))), others.map(tile)));
   }
 
   // ---------- Overview for a demon user ----------
@@ -2150,12 +2143,6 @@
   const WHO_COLS = [['HP', 'MP', 'P.Def', 'M.Def'], ['CLS-R', 'Spell', 'LNG-R', 'Support'], ['STR', 'MAG', 'SPD', 'LUCK'], ['INT', 'VIT']];
   /** Bonus parts that come from what you wear. */
   const GEAR_KINDS = new Set(['item', 'mod', 'tarot', 'soul', 'appearance', 'set', 'fusion set']);
-  /** Who a worn piece boosts: 'partner', 'you', 'both', or 'none' (nothing counted, or only in some fights). */
-  const gearFor = (g) => {
-    let p = 0, y = 0;
-    (g.parts || []).forEach(({ row }) => { if (row.group === 'Partner') p++; else if (row.group !== 'Only in some fights') y++; });
-    return p && y ? 'both' : p ? 'partner' : y ? 'you' : 'none';
-  };
   /** The names a key stat's "Partner" row may have in the bonus list (the Overview's and the Character Planner's partner sheets). */
   const partnerNamesOf = (k) => { const c = COMBAT.find((x) => x[0] === k), o = OTHER_STATS.find((x) => x[0] === k); return [BONUS_NAME[k], c && c[1], o && o[1], k === 'dmg_support' ? 'Support Damage' : null]; };
   /** A key stat's unit ('%' or ''). */
@@ -2402,7 +2389,7 @@
         setTimeout(again, 200);
       }
     }
-    return h('section', { class: 'card partner-card ' + alignClass(A) + (given ? ' cb-partner' : ''), 'aria-label': title },
+    return h('section', { class: 'card partner-card' + (given ? ' cb-partner' : ''), 'aria-label': title },   // (no alignment class on the card: its colour frames the picture only)
       h('div', { class: 'partner-top' }, who, bars),
       build ? h('div', { class: 'partner-build' }, build) : null);
   }
