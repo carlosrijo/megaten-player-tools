@@ -2743,7 +2743,7 @@ button.tag.ft-refold:focus-visible { outline: 2px solid var(--focus); outline-of
    open at a time; the open chapter's places are lit on the map and the rest fades. Pictures carry the chapter (keys,
    fragments, faces), words stay short. The key colours are the game's (Gray Key ... Four Colored Key), so they are data,
    kept apart from the app's own palette: the same hue marks a pillar on the map, its key and the camp that drops it */
-.guide-detail.guide-story { max-width: 1180px; }
+.guide-detail.guide-story { max-width: 1180px; container: guide / inline-size; }
 .gs { --k-gray: #8f96b8; --k-black: #24283b; --k-blue: #2e7de9; --k-red: #f52a65; --k-yellow: #d9a400; --k-green: #4d8a1c; --k-orange: #d96f0b; --k-purple: #9854f1; --k-colorless: #ffffff; --k-none: var(--text-3);
   --gs-floor: color-mix(in srgb, var(--text) 8%, var(--surface)); --gs-wall: color-mix(in srgb, var(--text) 34%, var(--surface));
   display: grid; grid-template-columns: minmax(0, var(--gs-w, 440px)) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -2858,7 +2858,11 @@ button.tag.ft-refold:focus-visible { outline: 2px solid var(--focus); outline-of
 .guide-out.open > .gs { margin: 6px 0 4px 22px; }
 .gs-more { margin: 0; padding: 8px 0 0 16px; border-top: 1px solid var(--border); display: grid; gap: 3px; font-size: 12px; color: var(--text-2); max-width: 78ch; }
 .gs-nav { display: flex; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 1020px) { .gs { grid-template-columns: minmax(0, 1fr); } .gs-mapbox { position: static; max-width: var(--gs-w, 440px); } }
+/* the chapters go under the map when less than about 300 px is left for them beside it. The guide's own box is asked,
+   not the window: the left pane and the paddings take 340 px of it, so in a 1024 px window the chapters had 84 px
+   beside a wide map. */
+@container guide (max-width: 780px) { .gs { grid-template-columns: minmax(0, 1fr); } .gs-mapbox { position: static; max-width: var(--gs-w, 440px); } }
+@container guide (max-width: 920px) { .gs.gs-wide { grid-template-columns: minmax(0, 1fr); } .gs.gs-wide .gs-mapbox { position: static; max-width: var(--gs-w, 440px); } }
 /* the Demon Planner's builds: the gallery's cards (the Build Planner's, with the demon's picture where the pieces are) */
 .rbp-build-pic { width: 45px; height: 45px; border-radius: 10px; background: var(--surface-2); display: grid; place-items: center; overflow: hidden; align-self: start; }
 .rbp-build-pic.none { opacity: .5; }

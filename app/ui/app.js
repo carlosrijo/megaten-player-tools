@@ -5234,7 +5234,7 @@
     list.addEventListener('keydown', (ev) => {
       if (ev.target.closest('.gs-head') && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) { ev.preventDefault(); walk(cur + (ev.key === 'ArrowDown' ? 1 : -1), true); }
     });
-    const root = h('div', { class: 'gs', style: `--gs-w: ${fit[0]}px` },
+    const root = h('div', { class: 'gs' + (fit === GS_BOX.wide ? ' gs-wide' : ''), style: `--gs-w: ${fit[0]}px` },
       h('div', { class: 'gs-mapbox' }, floors, h('div', { class: 'gs-mapwrap' }, mapHost, zoomBtn), legend),
       h('div', { class: 'gs-side' }, list, st.fails ? h('div', { class: 'q-line guide-fails' }, h('span', { class: 'q-key', text: 'Breaks if' }), h('span', { text: st.fails })) : null));
     setMap(firstMap());
@@ -5243,7 +5243,7 @@
     Promise.all(g.maps.map((mp) => guideWalls(mp.file).ready)).then(() => {
       const f = guideWide(g) ? GS_BOX.wide : GS_BOX.tall;
       if (f === fit) return;
-      fit = f; root.style.setProperty('--gs-w', fit[0] + 'px');
+      fit = f; root.style.setProperty('--gs-w', fit[0] + 'px'); root.classList.toggle('gs-wide', fit === GS_BOX.wide);
       setMap(shown, true); paint(st.chapters[cur]);
     });
     return root;
