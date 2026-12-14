@@ -135,6 +135,13 @@ pub fn mitama_mark_data_uri(store: &Store, pid: u32) -> Option<String> {
     menu_icon(store, "mitama", 0, 0, pid, "union_mark_mitama.tga", 14)
 }
 
+/// The mark the game puts on a soul infused piece's icon (its basic features or its characteristics come from another
+/// piece): the sword with a plus in a purple frame, the only picture of Interface\tga\inv_icon_01.tga (128x128, all
+/// transparent but the 27x27 at its top right corner, x 101-127, y 0-26). Kept in cache\ui-icons\si.png.
+pub fn soul_infused_mark_data_uri(store: &Store, pid: u32) -> Option<String> {
+    menu_icon(store, "si", 101, 0, pid, "inv_icon_01.tga", 27)
+}
+
 /// The glyph of a rebirth rune (Interface\tga\reunion_icon00.tga: twelve 32x32 cells, six per row, in the server's
 /// rune order Tiwaz, Peorth, Eoh, Eihwaz, Uruz, Hagalaz, Laguz, Ansuz, Nauthiz, Ingwaz, Sigel, Wyrd; white on
 /// transparent, the game tints it). `rune` 0-11. Kept in cache\ui-icons\rune<n>.png.
