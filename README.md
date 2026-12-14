@@ -693,6 +693,17 @@ you only get by doing something on purpose), **Summon a demon** (a specific demo
 **Minigame** (an event run scored by points, waves, a race or a hunt). Hover a tag for what it means. A dungeon with several outcomes lists them as rows; click one for its steps. Each dungeon's button opens its enemies in the Dungeon Database. The 53 linear dungeons are listed at the
 bottom.
 
+**Most dungeons are told as a story on their map** (85 of the 122: every one that is not a seasonal event; the 37
+seasonal ones still read as text). The map is the dungeon's real layout, north at the top as on the in-game map, one
+map per floor. Each way the run can go is a story: a numbered list of short chapters beside the map. Open a chapter
+and the places it is about light up on its floor: doors, switches and terminals, where a boss or a pack appears, the
+camps to farm (coloured by what they drop where the game has colours), the way to the next floor, chests. Pictures of
+the items, demons and NPCs stand in for long text, and the fine print is a few small lines under each chapter.
+**Next** moves on (or the up and down arrows), hovering a chapter previews its places, hovering a place says what it
+is, and the chips above the map switch floors by hand. When a chapter happens in a small corner of a big floor, the
+map shows that corner, with a small picture of the whole floor that marks where it is; **Whole map** shows all of it
+again. **All steps as text** shows the same steps as a plain list.
+
 Read from the public server's event scripts, so IMAGINE may have changed some; nothing was checked in game. Steps
 marked **inferred** were worked out from how the script fits together rather than stated by it.
 
