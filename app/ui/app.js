@@ -827,7 +827,7 @@
       client: null, run: null, lines: [], next: 0, polling: false, debug: false, fromPlan: null, busy: false, build: store.get('bots-build') || null },
     keys: { q: '', cat: 'all', held: 'all', open: new Set(), pg: 0, data: null, state: 'idle', busy: false },
     dplug: { q: '', kind: 'all', pg: 0, open: new Set() },   // Demon Plugins (fusion-data.json's plugins and special fusions)
-    guides: { q: '', tag: 'all', open: new Set(), outOpen: new Set(), data: null, state: 'idle' },   // Dungeon Guides: filters, opened dungeons, opened outcomes
+    guides: { q: '', tag: 'all', open: new Set(), outOpen: new Set(), data: null, state: 'idle', chapter: {}, asText: new Set(), storySeen: new Set(), walls: {} },   // Dungeon Guides: filters, opened dungeons, opened outcomes
     tsd: { q: '', kind: 'all', slot: 'all', known: false, sort: 'name', dir: 1, open: new Set(), pg: 0 },
     gdb: { q: '', kind: 'all', cls: 'all', part: '', known: true, gender: '', align: '', src: [], range: '', aff: [], maxLv: '', sort: 'name', dir: 1, fopen: false, open: new Set(), pg: 0, data: null, state: 'idle' },
     // Fusion Planner: the engine once loaded, which view, the picked demons (forward), the demon wanted and the ones planned before it (reverse)
@@ -1411,7 +1411,7 @@
     dcmtrack: { dcmt: ['q', 'held', 'align', 'open'] },
     rebirth: { rbp: ['openSteps'] },   // (which build is open is `rebirth` in here() and step())
     dungeons: { dun: ['q', 'kind', 'open', 'mob', 'shown'] },
-    guides: { guides: ['q', 'tag', 'open', 'outOpen'] },
+    guides: { guides: ['q', 'tag', 'open', 'outOpen', 'chapter', 'asText', 'storySeen'] },
     quests: { quest: ['q', 'type', 'open'] },
     dplug: { dplug: ['q', 'kind', 'pg', 'sort', 'dir', 'open'] },
   };
@@ -4785,18 +4785,384 @@
       S.guides.data = d; S.guides.state = d ? 'ready' : 'failed';
       if (d) d.guides.forEach((g) => {
         g.key = guideKey(g);
-        g.hay = [g.name, g.from, ...g.tags.map(guideTagName), ...g.outcomes.flatMap((o) => [o.result, o.fails, ...o.steps.flatMap((s) => [s.do, s.where, s.needs])])].join(' ').toLowerCase();
+        // a story guide carries no outcome rows: they are its stories (the text view, the search and the counts read them)
+        if (g.stories && !g.outcomes) g.outcomes = g.stories.map((st) => ({ result: st.result, inferred: !!st.inferred, fails: st.fails || '',
+          steps: st.chapters.map((ch) => ({ do: ch.title, where: '', needs: '', text: ch.text, more: ch.more, optional: !!ch.optional })) }));
+        g.hay = [g.name, g.from, ...g.tags.map(guideTagName), ...g.outcomes.flatMap((o) => [o.result, o.fails, ...o.steps.flatMap((s) => [s.do, s.where, s.needs, s.text, ...(s.more || [])])])].join(' ').toLowerCase();
       });
       if (S.page === 'guides') render();
     });
   }
+  // A guide told as a story (a guide with `stories`, `maps` and `places`, made in the knowledge base from
+  // research\stories\<i>.json): the dungeon's map with the places of the chapter in front lit, and the chapters as a
+  // numbered list beside it, one open at a time. A dungeon has one map per floor or area (`maps`: id, label, wall file)
+  // and one story per way the run can go. guide-maps\<wall file>.json holds a map's walls as an SVG path in map units
+  // (the game client's collision outline; north is up and nothing is mirrored, as on the in-game map); a place names
+  // its map and its points on it (`at`).
+  /** A map's walls: { data (null until loaded), failed, ready (a promise of the data) }. A story fills its own map in
+   *  when they arrive, so nothing waits on the page being drawn again. */
+  function guideWalls(file) {
+    const D = S.guides;
+    let c = D.walls[file];
+    if (!c) {
+      c = D.walls[file] = { data: null, failed: false, ready: null };
+      c.ready = fetch(`guide-maps/${file}.json`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
+        c.data = d && d.box ? d : null; c.failed = !c.data;
+        return c.data;
+      });
+    }
+    return c;
+  }
+  // The box a map is fitted in, in px (marker sizes are set against it, k = map units per px): upright maps beside the
+  // chapters in a narrow tall box, a guide with a wide map in a wider, lower one
+  const GS_BOX = { tall: [440, 640], wide: [580, 470] };
+  const GS_EDGE = 14;   // the map box's own padding and border, both sides (.gs-mapbox in app.css): the map has the rest
+  const guideWide = (g) => g.maps.some((mp) => { const w = S.guides.walls[mp.file], b = w && w.data && w.data.box; return b && (b[2] - b[0]) > 1.2 * (b[3] - b[1]); });
+  const GS_FOUR = ['blue', 'red', 'yellow', 'green'];   // the "four colours" marker: four quarters
+  const GS_FACE = { enemy: 1, boss: 1, npc: 1 }, GS_MARK = { object: 1, exit: 1, chest: 1 };
+  let gsSeq = 0;
+  /** One map of a story guide with the places that are on it: `el`, `light(place ids)` to put a chapter's places in
+   *  front, `legend(place ids)` for the dots that need words, `frame` (the whole map's box) and `k` (map units per px).
+   *  `view` ({ box, k }) shows only that part of the map at its own scale, marks and names as large as ever, with a
+   *  small picture of the whole map that says where it is. Null until its walls are loaded. */
+  function guideMap(g, mp, fit, view) {
+    const m = guideWalls(mp.file).data;
+    if (!m) return null;
+    // the frame is the walls, widened to hold a place that stands just outside them (an NPC on a ledge the wall
+    // file does not outline)
+    let [x0, y0, x1, y1] = m.box;
+    for (const p of Object.values(g.places)) if (p.map === mp.id) for (const [x, y] of p.at) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const bw = x1 - x0, bh = y1 - y0;
+    const inner = fit[0] - GS_EDGE, kAll = Math.max(bw / (inner - 56), bh / (fit[1] - 56)), padAll = 28 * kAll, frame = [x0 - padAll, y0 - padAll, x1 + padAll, y1 + padAll];
+    // the picture is as wide as the map box, whatever the floor's shape: a thin floor sits in its middle, and a face
+    // that steps aside has room beside it (in a picture only as wide as the floor it was cut off at the edge)
+    const side = Math.max(0, (inner * kAll - (frame[2] - frame[0])) / 2), whole = [frame[0] - side, frame[1], frame[2] + side, frame[3]];
+    const vb = view ? view.box : whole, w = vb[2] - vb[0], hgt = vb[3] - vb[1], k = view ? view.k : kAll;
+    const svg = s('svg', { class: 'gs-map', viewBox: `${vb[0]} ${vb[1]} ${w} ${hgt}`, role: 'img', 'aria-label': `Map of ${mp.label || g.name}, north at the top` });
+    svg.style.width = Math.round(w / k) + 'px';
+    const defs = s('defs');
+    svg.append(defs, s('path', { class: 'gs-floor', d: m.d, 'fill-rule': 'evenodd' }), m.gates ? s('path', { class: 'gs-gates', d: m.gates }) : null);
+    const disc = (x, y, r, color, cls) => {
+      if (color !== 'four') return s('circle', { class: `${cls} gs-k-${color || 'none'}`, cx: x, cy: y, r });
+      const q = GS_FOUR.map((c, i) => {
+        const a = (i - 1) * Math.PI / 2, b = a + Math.PI / 2;
+        return s('path', { class: 'gs-k-' + c, d: `M${x} ${y}L${x + r * Math.cos(a)} ${y + r * Math.sin(a)}A${r} ${r} 0 0 1 ${x + r * Math.cos(b)} ${y + r * Math.sin(b)}Z` });
+      });
+      return s('g', { class: cls }, ...q, s('circle', { class: 'gs-rim', cx: x, cy: y, r }));
+    };
+    // a name under its mark, `off` below the mark's middle (the mark is `r` wide each way); when names would collide it
+    // can sit above, right or left of the mark instead (see light)
+    const words = (x, y, size, text, r) => { const off = r + 12 * k, t = s('text', { class: 'gs-name', x, y: y + off, 'font-size': size * k, 'data-off': off, 'data-r': r }); t.textContent = text; return t; };
+    const nodes = {};
+    const here = Object.entries(g.places).filter(([, p]) => p.map === mp.id);
+    // A face never covers a pillar or what is lit with it (Odin stands beside pillar E, a boss on the spot of the NPC
+    // that calls it): it steps aside and keeps a line back to its real spot. That is worked out when a chapter is lit
+    // (see light), from that chapter's places only: in a room that eleven stories share, eleven bosses stand on the
+    // same spot and only one of them is ever on screen.
+    // It goes to the nearest free place around its spot (ring by ring, first straight away from what it stands on) and
+    // stays inside the picture, halo and all.
+    const stepAside = (taken, ax, ay, r) => {
+      const edge = r + 6 * k, fits = (x, y) => x >= vb[0] + edge && x <= vb[2] - edge && y >= vb[1] + edge && y <= vb[3] - edge;
+      const hit = (x, y) => taken.find((o) => Math.hypot(x - o.x, y - o.y) < r + o.r + 5 * k - 1e-6);
+      let x = Math.max(vb[0] + edge, Math.min(vb[2] - edge, ax)), y = Math.max(vb[1] + edge, Math.min(vb[3] - edge, ay));
+      const o = hit(x, y);
+      if (o) {
+        const dx = x - o.x, dy = y - o.y, a0 = Math.hypot(dx, dy) > 1 ? Math.atan2(dy, dx) : Math.atan2(-0.6, 0.8), step = 3 * k;
+        search: for (let d = step; d <= 150 * k; d += step) for (let i = 0; i < 16; i++) {
+          const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8, cx = x + d * Math.cos(a), cy = y + d * Math.sin(a);
+          if (fits(cx, cy) && !hit(cx, cy)) { x = cx; y = cy; break search; }
+        }
+      }
+      taken.push({ x, y, r });
+      return [x, y];
+    };
+    const isMark = (p) => GS_MARK[p.kind] || (p.kind === 'npc' && !p.icon);
+    const faces = {};   // per place: its faces ({ ax, ay: the real spot, x, y: where it is drawn, r, and its parts })
+    const put = (f, x, y) => {
+      if (f.x === x && f.y === y) return;
+      f.x = x; f.y = y;
+      for (const c of f.circles) { c.setAttribute('cx', x); c.setAttribute('cy', y); }
+      if (f.img) { f.img.setAttribute('x', x - f.r); f.img.setAttribute('y', y - f.r); }
+      if (f.name) { f.name.setAttribute('x', x); f.name.setAttribute('y', y + +f.name.dataset.off); }
+      f.lead.setAttribute('x2', x); f.lead.setAttribute('y2', y);
+      f.lead.style.display = f.anchor.style.display = x !== f.ax || y !== f.ay ? '' : 'none';
+    };
+    const ORDER = { camp: 0, start: 1, spot: 1, object: 2, exit: 2, chest: 2, pillar: 3, npc: 4, enemy: 4, boss: 5 };
+    here.sort((a, b) => (ORDER[a[1].kind] || 0) - (ORDER[b[1].kind] || 0)).forEach(([id, p]) => {
+      const node = s('g', { class: `gs-place gs-${p.kind}`, 'data-tip': p.tip || p.name || p.label || null });
+      if (p.kind === 'pillar') {
+        const [x, y] = p.at[0];
+        const letter = s('text', { class: 'gs-letter gs-ink-' + (p.color || 'none'), x, y, 'font-size': 11.5 * k, dy: '.36em' });
+        letter.textContent = p.label || '';
+        node.append(s('circle', { class: 'gs-halo gs-ks-' + (p.color === 'four' ? 'purple' : p.color || 'none'), cx: x, cy: y, r: 15 * k }), disc(x, y, 9.5 * k, p.color, 'gs-dot'), letter);
+      } else if (GS_FACE[p.kind] && (p.icon || p.kind !== 'npc')) {
+        // one face per point (the same enemy can stand in several places: then smaller and unnamed, the hover says who)
+        const many = p.at.length > 1, r = (p.kind === 'boss' ? 16 : many ? 10.5 : 13) * k;
+        p.at.forEach(([x, y]) => {
+          const clip = 'gs-clip-' + (++gsSeq), cut = s('circle', { cx: x, cy: y, r });
+          const lead = s('line', { class: 'gs-lead', x1: x, y1: y, x2: x, y2: y }), anchor = s('circle', { class: 'gs-anchor', cx: x, cy: y, r: 2.4 * k });
+          const halo = s('circle', { class: 'gs-halo', cx: x, cy: y, r: r + 5 * k }), back = s('circle', { class: 'gs-faceback', cx: x, cy: y, r }), ring = s('circle', { class: 'gs-facering', cx: x, cy: y, r });
+          const img = p.icon ? s('image', { href: p.icon, x: x - r, y: y - r, width: 2 * r, height: 2 * r, 'clip-path': `url(#${clip})`, preserveAspectRatio: p.kind === 'npc' ? 'xMidYMin slice' : 'xMidYMid slice' }) : null;
+          const name = many ? null : words(x, y, 11, p.name || p.label || '', r);
+          lead.style.display = anchor.style.display = 'none';
+          defs.append(s('clipPath', { id: clip }, cut));
+          node.append(...[lead, anchor, halo, back, img, ring, name].filter(Boolean));
+          (faces[id] = faces[id] || []).push({ ax: x, ay: y, x, y, r, lead, anchor, circles: [cut, halo, back, ring], img, name });
+        });
+      } else if (GS_MARK[p.kind] || p.kind === 'npc') {
+        // a thing to use (a door, a switch, a gate), a way out or a chest: a small mark, named while it is lit
+        p.at.forEach(([x, y], i) => {
+          const r = 5.5 * k;
+          node.append(s('circle', { class: 'gs-halo', cx: x, cy: y, r: 11 * k }),
+            p.kind === 'exit' ? s('path', { class: 'gs-mark', d: `M${x} ${y - r * 1.25}L${x + r * 1.15} ${y + r * 0.85}L${x - r * 1.15} ${y + r * 0.85}Z` })
+              : s('rect', { class: 'gs-mark', x: x - r, y: y - r, width: 2 * r, height: 2 * r, rx: (p.kind === 'npc' ? r : 1.6 * k) }),
+            i === 0 && (p.label || p.name) ? words(x, y, 11, p.label || p.name, r) : null);
+        });
+      } else if (p.kind === 'camp') {
+        p.at.forEach(([x, y]) => node.append(disc(x, y, 3.6 * k, p.color, 'gs-dot')));
+      } else {
+        p.at.forEach(([x, y]) => node.append(s('circle', { class: 'gs-startring', cx: x, cy: y, r: 6.5 * k }), s('circle', { class: 'gs-startdot', cx: x, cy: y, r: 2.6 * k })));
+      }
+      nodes[id] = node; svg.append(node);
+    });
+    const north = s('text', { class: 'gs-north', x: vb[0] + 10 * k, y: vb[1] + 18 * k, 'font-size': 10.5 * k });
+    north.textContent = 'N ↑';
+    svg.append(north);
+    // where this part is on the whole map: a small picture of it, which light() puts in a corner that is free
+    let mini = null, miniW = 0, miniH = 0;
+    if (view) {
+      const fw = frame[2] - frame[0], fh = frame[3] - frame[1];
+      miniW = (fw >= fh ? 104 : 104 * fw / fh) * k; miniH = miniW * fh / fw;
+      mini = s('svg', { class: 'gs-mini', x: vb[2] - miniW - 6 * k, y: vb[1] + 6 * k, width: miniW, height: miniH, viewBox: `${frame[0]} ${frame[1]} ${fw} ${fh}`, 'aria-hidden': 'true' },
+        s('rect', { class: 'gs-mini-back', x: frame[0], y: frame[1], width: fw, height: fh }),
+        s('path', { class: 'gs-floor', d: m.d, 'fill-rule': 'evenodd' }),
+        s('rect', { class: 'gs-mini-view', x: Math.max(vb[0], frame[0]), y: Math.max(vb[1], frame[1]), width: Math.min(vb[2], frame[2]) - Math.max(vb[0], frame[0]), height: Math.min(vb[3], frame[3]) - Math.max(vb[1], frame[1]) }));
+      svg.append(mini);
+    }
+    /** `button`: the "Whole map" / "Zoom in" button is up in the bottom right corner, so no name goes there. */
+    const light = (show, button) => {
+      const on = new Set(show || []);
+      let any = false;
+      for (const [id, node] of Object.entries(nodes)) { const lit = on.has(id); node.classList.toggle('on', lit); any = any || lit; }
+      svg.classList.toggle('lit', any);
+      // the names of what is lit must not cover each other: the same name shows once (five chests are "Chest" once),
+      // and a name that would land on another moves above its mark, beside it, or a line further out. Sizes are worked out, not measured, so this also
+      // holds before the map is on the page.
+      const placed = [], said = new Set();
+      // the lit faces take their places: on their own spot, or beside a pillar, a lit mark or a face lit before them
+      const taken = [];
+      for (const [id, p] of here) { if (p.kind === 'pillar') taken.push({ x: p.at[0][0], y: p.at[0][1], r: 10 * k }); else if (on.has(id) && isMark(p)) p.at.forEach(([x, y]) => taken.push({ x, y, r: 6 * k })); }
+      for (const [id] of here) for (const f of faces[id] || []) { if (on.has(id)) put(f, ...stepAside(taken, f.ax, f.ay, f.r)); else put(f, f.ax, f.ay); }
+      // a name keeps off the lit marks and faces too (a little inside their edge, so a name can still sit right under its own)
+      const keepOff = (x, y, r) => placed.push([x - r, y - r, x + r, y + r]);
+      for (const [id, p] of here) { if (!on.has(id) || p.kind === 'camp') continue; if (faces[id]) faces[id].forEach((f) => keepOff(f.x, f.y, f.r * 0.87)); else p.at.forEach(([x, y]) => keepOff(x, y, 5 * k)); }
+      const over = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+      const corner = button ? [vb[2] - 104 * k, vb[3] - 34 * k, vb[2], vb[3]] : null;   // the button's
+      // of the places a thing can go, the first that covers the fewest of `things`
+      const fewest = (spots, boxOf, things) => spots.map((c) => [c, things.filter((b) => over(boxOf(c), b)).length]).reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+      // the north mark keeps out from under what is lit: top left, else top right, else bottom left
+      const nBox = ([x, y]) => [x - 3 * k, y - 13 * k, x + 21 * k, y + 5 * k];
+      const nAt = fewest([[vb[0] + 10 * k, vb[1] + 18 * k], [vb[2] - 28 * k, vb[1] + 18 * k], [vb[0] + 10 * k, vb[3] - 10 * k]], nBox, placed);
+      north.setAttribute('x', nAt[0]); north.setAttribute('y', nAt[1]);
+      placed.push(nBox(nAt));
+      if (mini) {
+        // the small picture goes where it covers the fewest lit places: a corner (top right, bottom left, top left,
+        // bottom right above the button), else the middle of an edge
+        const pad = 6 * k, mx = (vb[0] + vb[2] - miniW) / 2, my = (vb[1] + vb[3] - miniH) / 2, x1 = vb[2] - miniW - pad, y1 = vb[3] - miniH - pad;
+        const at = fewest([[x1, vb[1] + pad], [vb[0] + pad, y1], [vb[0] + pad, vb[1] + pad], [x1, y1 - 36 * k], [mx, vb[1] + pad], [mx, y1], [vb[0] + pad, my], [x1, my]],
+          ([x, y]) => [x - pad, y - pad, x + miniW + pad, y + miniH + pad], corner ? placed.concat([corner]) : placed);
+        mini.setAttribute('x', at[0]); mini.setAttribute('y', at[1]);
+        placed.push([at[0], at[1], at[0] + miniW, at[1] + miniH]);
+      }
+      if (corner) placed.push(corner);
+      // where a name can sit: [dx, dy, anchor] from its place under the mark
+      const spots = (el) => { const fs = +el.getAttribute('font-size'), off = +el.dataset.off, r = +el.dataset.r, side = r + 5 * k, mid = -off + fs * 0.35;
+        const up = -(off + r + 5 * k), line = fs * 1.4;
+        return [[0, 0, 'middle'], [0, up, 'middle'], [side, mid, 'start'], [-side, mid, 'end'], [0, line, 'middle'], [0, up - line, 'middle'],
+          [side, mid + line, 'start'], [side, mid - line, 'start'], [-side, mid + line, 'end'], [-side, mid - line, 'end']]; };
+      const box = (el, [dx, dy, anchor]) => { const fs = +el.getAttribute('font-size'), x = +el.getAttribute('x') + dx, y = +el.getAttribute('y') + dy, w = el.textContent.length * fs * 0.6,
+        x0 = anchor === 'middle' ? x - w / 2 : anchor === 'start' ? x : x - w; return [x0, y - fs * 1.1, x0 + w, y + fs * 0.3]; };
+      const hits = (a) => placed.some((b) => over(a, b));
+      for (const [id, node] of Object.entries(nodes)) {
+        for (const el of node.querySelectorAll('.gs-name')) {
+          el.removeAttribute('dx'); el.removeAttribute('dy'); el.style.textAnchor = ''; el.style.display = '';
+          if (!on.has(id)) continue;
+          if (said.has(el.textContent)) { el.style.display = 'none'; continue; }
+          said.add(el.textContent);
+          const all = spots(el), inside = (b) => b[0] >= vb[0] && b[2] <= vb[2] && b[1] >= vb[1] && b[3] <= vb[3];
+          const at = all.find((sp) => { const b = box(el, sp); return inside(b) && !hits(b); });   // inside the picture: at its edge a name would be cut off
+          if (!at) { el.style.display = 'none'; continue; }   // no free place among its neighbours: the mark stays, its hover names it
+          if (at !== all[0]) { el.setAttribute('dx', at[0]); el.setAttribute('dy', at[1]); el.style.textAnchor = at[2]; }
+          placed.push(box(el, at));
+        }
+      }
+    };
+    /** What the lit dots are, for the kinds that carry no letter, face or name: one entry per colour and label. */
+    const legend = (show) => {
+      const seen = new Map();
+      for (const id of show || []) {
+        const p = g.places[id];
+        if (!p || p.map !== mp.id || p.kind === 'pillar' || GS_FACE[p.kind] || GS_MARK[p.kind] || !p.label) continue;
+        const key = p.kind + '|' + (p.color || '') + '|' + p.label;
+        if (!seen.has(key)) seen.set(key, h('span', { class: 'gs-leg' }, h('span', { class: `gs-swatch gs-kb-${p.kind === 'camp' ? p.color || 'none' : 'start'}`, 'aria-hidden': 'true' }), p.label));
+      }
+      return [...seen.values()];
+    };
+    return { el: svg, light, legend, frame, k: kAll };
+  }
+  /** One story (a way the run can go) of a guide: the map, with a chip per floor when there are several, and the
+   *  chapters. `key` remembers its open chapter. */
+  function guideStory(g, st, key) {
+    const D = S.guides, n = st.chapters.length;
+    let cur = Math.max(0, Math.min(n - 1, D.chapter[key] || 0));
+    const list = h('ol', { class: 'gs-chapters' }), legend = h('div', { class: 'gs-legend' }), mapHost = h('div', { class: 'gs-maphost' });
+    let shown = null, map = null, full = null;   // the floor on screen, the map drawn (all of it or a part) and that floor's whole map
+    let zoom = true;   // a chapter that happens in a small corner of a big map shows that corner; "Whole map" turns it off
+    const parts = new Map();   // the parts drawn so far, by floor and box
+    const zoomBtn = h('button', { type: 'button', class: 'btn btn-sm gs-zoom', hidden: true, onclick: () => { zoom = !zoom; show(cur); } });
+    let fit = guideWide(g) ? GS_BOX.wide : GS_BOX.tall;
+    const mapOf = (c) => c.map || ((c.show || []).map((id) => g.places[id]).find(Boolean) || {}).map || null;
+    // the floors this story walks (a dungeon with several floor sets has more than one story uses), in the guide's order
+    const mine = new Set(st.chapters.flatMap((c) => [c.map, ...(c.show || []).map((id) => g.places[id].map)]).filter(Boolean));
+    const myMaps = mine.size ? g.maps.filter((x) => mine.has(x.id)) : g.maps;
+    const floors = myMaps.length > 1 ? h('div', { class: 'chips gs-floors', role: 'group', 'aria-label': 'Floor shown' }) : null;
+    const firstMap = () => { for (let i = cur; i >= 0; i--) { const m = mapOf(st.chapters[i]); if (m) return m; } for (const c of st.chapters) { const m = mapOf(c); if (m) return m; } return myMaps[0].id; };
+    const lit = (c) => (c.show || []).filter((id) => g.places[id].map === shown);
+    const setMap = (id, again) => {
+      if (id === shown && !again) return;
+      shown = id; parts.clear();
+      const mp = g.maps.find((x) => x.id === id) || g.maps[0], w = guideWalls(mp.file);
+      map = full = guideMap(g, mp, fit);
+      mapHost.replaceChildren(map ? map.el : h('p', { class: 'note', text: w.failed ? 'This map could not be loaded.' : 'Loading the map…' }));
+      if (!map && !w.failed) w.ready.then(() => { if (shown === id) { setMap(id, true); paint(st.chapters[cur]); } });
+      if (floors) floors.replaceChildren(...myMaps.map((x) => h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(x.id === shown), onclick: () => { setMap(x.id); paint(st.chapters[cur]); } }, x.label)));
+    };
+    /** The part of the floor on screen that a chapter happens on ({ box in map units, k: map units per px }), when that
+     *  is a small corner of it (on a wide floor four switches side by side are a few px apart); null when the whole map
+     *  reads fine. The picture of a part is as wide as the map box, whatever the floor's shape (a tall thin floor would
+     *  otherwise stay a thin strip with its rooms cut at the sides), and as high as the whole map is on the page, so
+     *  the page does not jump between the two. */
+    const partOf = (c) => {
+      const pts = lit(c).flatMap((id) => g.places[id].at);
+      if (!full || !pts.length) return null;
+      const [fx0, fy0, fx1, fy1] = full.frame, fw = fx1 - fx0, fh = fy1 - fy0;
+      const kd = full.k, vw = (fit[0] - GS_EDGE) * kd, vh = fh;   // what the picture holds at the whole map's scale
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const part = Math.max(0.3, Math.max((x1 - x0) / vw, (y1 - y0) / vh) * 1.25 + 0.14);
+      if (part > 0.62) return null;
+      // around the chapter's places, kept on the map; a floor narrower than the picture sits in its middle
+      const w = vw * part, hh = vh * part, along = (a0, a1, f0, f1, size) => (size >= f1 - f0 ? (f0 + f1 - size) / 2 : Math.max(f0, Math.min(f1 - size, (a0 + a1 - size) / 2)));
+      const wx = along(x0, x1, fx0, fx1, w), wy = along(y0, y1, fy0, fy1, hh);
+      return { box: [wx, wy, wx + w, wy + hh], k: kd * part };
+    };
+    /** Light a chapter's places. The open chapter shows its own part of the map; a chapter only looked at (`preview`:
+     *  hover, focus) stays on the part that is up when it happens there too, and shows the whole map otherwise. */
+    const paint = (c, preview) => {
+      if (!full) return;
+      const ids = lit(c), own = zoom ? partOf(st.chapters[cur]) : null;
+      let box = own;
+      if (preview && own) { const b = own.box, pts = ids.flatMap((id) => g.places[id].at); if (!pts.length || pts.some(([x, y]) => x < b[0] || x > b[2] || y < b[1] || y > b[3])) box = null; }
+      if (box) {
+        const mp = g.maps.find((x) => x.id === shown) || g.maps[0], pk = shown + '|' + box.box.map(Math.round).join(',');
+        if (!parts.has(pk)) parts.set(pk, guideMap(g, mp, fit, box));
+        map = parts.get(pk);
+      } else map = full;
+      if (mapHost.firstChild !== map.el) mapHost.replaceChildren(map.el);
+      zoomBtn.hidden = !partOf(st.chapters[cur]); zoomBtn.textContent = zoom ? 'Whole map' : 'Zoom in';
+      map.light(ids, !zoomBtn.hidden); legend.replaceChildren(...map.legend(ids));
+    };
+    /** Put a chapter's places in front, on its own floor (a chapter without places keeps the floor that is up). */
+    const show = (i) => { const c = st.chapters[i], m = mapOf(c); if (m) setMap(m); paint(c, i !== cur); };
+    const numOf = (i) => (st.chapters[i].optional ? '+' : String(st.chapters.slice(0, i + 1).filter((c) => !c.optional).length));
+    const badge = (id) => { const p = g.places[id] || {}; return h('span', { class: `gs-badge gs-kb-${p.color || 'none'}` + (p.kind === 'pillar' ? '' : ' gs-badge-word'), 'data-tip': p.tip || null, text: p.label || p.name || id }); };
+    // a token's picture; none (and no empty box) when the game has no picture for it
+    const pic = (t, alt) => (t.icon ? h('span', { class: 'gs-pic gs-pic-' + t.kind }, h('img', { src: t.icon, alt: alt ? t.name : '', width: 32, height: 32, loading: 'lazy', onerror: (ev) => { const b = ev.target.parentNode; ev.target.remove(); if (b) b.classList.add('gs-pic-none'); } })) : (alt ? h('span', { class: 'gs-tname', text: t.name }) : null));
+    const arrow = () => h('span', { class: 'gs-op', 'aria-hidden': 'true', text: '→' });
+    /** One picture with its words; `bare` = the picture alone, its name on hover (the parts of a mix). A "place" token
+     *  is the place's own mark (a pillar's letter in its colour) with a word beside it; a "text" one has no picture. */
+    const tok = (t, bare) => t.kind === 'place' ? h('span', { class: 'gs-tok gs-tok-place' }, badge(t.place), t.note ? h('span', { class: 'gs-tname', text: t.note }) : null)
+      : h('span', { class: 'gs-tok' + (t.kind === 'text' ? ' gs-tok-text' : ''), 'data-tip': bare ? t.name : null, tabindex: bare ? 0 : null },
+      t.kind === 'text' ? null : pic(t, bare),
+      bare ? null : h('span', { class: 'gs-tname' }, t.name, t.n ? h('b', { class: 'gs-n', text: ` ×${t.n}` }) : null, t.note ? h('span', { class: 'gs-tnote', text: t.note }) : null),
+      t.gives ? [arrow(), h('span', { class: 'sr-only', text: 'drops' }), tok(t.gives)] : null,
+      t.to ? [arrow(), h('span', { class: 'sr-only', text: 'on' }), badge(t.to)] : null);
+    const mix = (x) => h('span', { class: 'gs-tok gs-mix' }, tok(x.parts[0], true), h('span', { class: 'gs-op', text: '+' }), tok(x.parts[1], true), h('span', { class: 'gs-op', text: '=' }), tok(x.parts[2]),
+      x.to ? [arrow(), h('span', { class: 'sr-only', text: 'for' }), badge(x.to)] : null);
+    const row = (r) => h('div', { class: 'gs-row' }, h('span', { class: 'q-key', text: r.label }), h('div', { class: 'gs-toks' }, (r.tokens || []).map((t) => tok(t)), (r.mixes || []).map(mix)));
+    const walk = (i, focus) => {
+      cur = Math.max(0, Math.min(n - 1, i)); D.chapter[key] = cur; draw();
+      if (focus) { const b = list.children[cur].querySelector('.gs-head'); b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); }
+    };
+    const chapter = (c, i) => {
+      const on = i === cur;
+      const li = h('li', { class: 'gs-ch' + (on ? ' on' : '') },
+        h('button', { type: 'button', class: 'gs-head', 'aria-expanded': String(on), onclick: () => walk(i, true), onmouseenter: () => show(i), onmouseleave: () => show(cur), onfocus: () => show(i), onblur: () => show(cur) },
+          h('span', { class: 'gs-num', text: numOf(i) }), h('span', { class: 'gs-title', text: c.title }), c.optional ? h('span', { class: 'tag', text: 'optional' }) : null));
+      if (!on) return li;
+      const nextC = st.chapters[i + 1];
+      li.append(h('div', { class: 'gs-body' },
+        h('p', { class: 'gs-text', text: c.text }),
+        (c.rows || []).map(row),
+        c.more && c.more.length ? h('ul', { class: 'gs-more' }, c.more.map((x) => h('li', { text: x }))) : null,
+        i > 0 || nextC ? h('div', { class: 'gs-nav' },
+          i > 0 ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => walk(i - 1, true) }, 'Back') : null,
+          nextC ? h('button', { type: 'button', class: 'btn btn-sm btn-primary', onclick: () => walk(i + 1, true) }, `Next: ${nextC.title}`) : null) : null));
+      return li;
+    };
+    const draw = () => { list.replaceChildren(...st.chapters.map(chapter)); show(cur); };
+    list.addEventListener('keydown', (ev) => {
+      if (ev.target.closest('.gs-head') && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) { ev.preventDefault(); walk(cur + (ev.key === 'ArrowDown' ? 1 : -1), true); }
+    });
+    const root = h('div', { class: 'gs', style: `--gs-w: ${fit[0]}px` },
+      h('div', { class: 'gs-mapbox' }, floors, h('div', { class: 'gs-mapwrap' }, mapHost, zoomBtn), legend),
+      h('div', { class: 'gs-side' }, list, st.fails ? h('div', { class: 'q-line guide-fails' }, h('span', { class: 'q-key', text: 'Breaks if' }), h('span', { text: st.fails })) : null));
+    setMap(firstMap());
+    draw();
+    // the box is picked for the guide as a whole (a wide floor anywhere widens it), once every floor's walls are in
+    Promise.all(g.maps.map((mp) => guideWalls(mp.file).ready)).then(() => {
+      const f = guideWide(g) ? GS_BOX.wide : GS_BOX.tall;
+      if (f === fit) return;
+      fit = f; root.style.setProperty('--gs-w', fit[0] + 'px');
+      setMap(shown, true); paint(st.chapters[cur]);
+    });
+    return root;
+  }
   /** One dungeon's guide: what to bring (Diaspora), then one row per outcome; a row opens its numbered steps. A guide
-   *  with a single outcome shows it open. */
+   *  with a single outcome shows it open. A guide with stories shows them on the map (one open at a time), with the
+   *  same steps as text one click away. */
   function guideDetail(g, redraw) {
     const D = S.guides, box = h('div', { class: 'q-detail guide-detail' });
+    const line = (k, v) => (v && v.length ? h('div', { class: 'q-line' }, h('span', { class: 'q-key', text: k }), h('span', null, Array.isArray(v) ? v.join(' · ') : v)) : null);
+    const enemies = () => h('div', null, h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { S.dun.q = g.name; S.dun.kind = 'all'; go('dungeons'); } }, icon('gate'), 'Its enemies in the Dungeon Database'));
+    const inferred = (o) => (o.inferred ? h('span', { class: 'tag tag-off', tabindex: 0, 'data-tip': 'Worked out from how the script fits together, not stated by it: check it in game first', text: 'inferred' }) : null);
+    const asStory = g.stories && !D.asText.has(g.key);
+    if (g.stories) {
+      const pick = (text) => () => { if (text) D.asText.add(g.key); else D.asText.delete(g.key); redraw(); };
+      box.append(h('div', { class: 'chips', role: 'group', 'aria-label': 'How to read this guide' },
+        h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(asStory), onclick: pick(false) }, 'Story on the map'),
+        h('button', { type: 'button', class: 'chip-btn', 'aria-pressed': String(!asStory), onclick: pick(true) }, 'All steps as text')));
+    }
+    if (asStory) {
+      box.classList.add('guide-story');   // the story carries what the prep lines say (its first chapter)
+      if (g.stories.length === 1) { box.append(guideStory(g, g.stories[0], g.key + '#0'), enemies()); return box; }
+      // several ways the run can go: a row each, one open at a time (the first to begin with)
+      if (!D.storySeen.has(g.key)) { D.storySeen.add(g.key); D.outOpen.add(g.key + '#0'); }
+      box.append(h('span', { class: 'q-key', text: `${g.stories.length} ways this dungeon can go · click one for its story` }));
+      const outs = h('div', { class: 'guide-outs' });
+      g.stories.forEach((st, i) => {
+        const k = g.key + '#' + i, open = D.outOpen.has(k);
+        const toggle = () => { const was = D.outOpen.has(k); g.stories.forEach((_, j) => D.outOpen.delete(g.key + '#' + j)); if (!was) D.outOpen.add(k); redraw(); };
+        const head = h('div', { class: 'guide-res' }, h('span', { class: 'guide-res-text', text: st.result }), inferred(st),
+          h('span', { class: 'src-count', text: st.chapters.length === 1 ? '1 chapter' : `${st.chapters.length} chapters` }));
+        outs.append(h('section', { class: 'guide-out' + (open ? ' open' : '') },
+          h('button', { type: 'button', class: 'row-btn guide-out-btn', 'aria-expanded': String(open), onclick: toggle }, h('span', { class: 'chev' }, icon('chevron')), head),
+          open ? guideStory(g, st, k) : null));
+      });
+      box.append(outs, enemies());
+      return box;
+    }
     if (g.prep) {
-      const line = (k, v) => (v && v.length ? h('div', { class: 'q-line' }, h('span', { class: 'q-key', text: k }), h('span', null, Array.isArray(v) ? v.join(' · ') : v)) : null);
-      box.append(h('div', { class: 'guide-prep' }, line('Before you go', g.prep.facts), line('You need', g.prep.needs), line('Recipes', g.prep.recipes), line('Expect', g.prep.expect)));
+      box.append(h('div', { class: 'guide-prep' }, line('Before you go', g.prep.facts), g.stories ? null : [line('You need', g.prep.needs), line('Recipes', g.prep.recipes), line('Expect', g.prep.expect)]));
     }
     const single = g.outcomes.length === 1;
     if (!single) box.append(h('span', { class: 'q-key', text: `${g.outcomes.length} ways this dungeon can go · click one for its steps` }));
@@ -4804,20 +5170,21 @@
     g.outcomes.forEach((o, i) => {
       const k = g.key + '#' + i, open = single || D.outOpen.has(k);
       const toggle = () => { if (D.outOpen.has(k)) D.outOpen.delete(k); else D.outOpen.add(k); redraw(); };
-      const head = h('div', { class: 'guide-res' }, h('span', { class: 'guide-res-text', text: o.result }),
-        o.inferred ? h('span', { class: 'tag tag-off', tabindex: 0, 'data-tip': 'Worked out from how the script fits together, not stated by it: check it in game first', text: 'inferred' }) : null,
+      const head = h('div', { class: 'guide-res' }, h('span', { class: 'guide-res-text', text: o.result }), inferred(o),
         h('span', { class: 'src-count', text: o.steps.length === 1 ? '1 step' : `${o.steps.length} steps` }));
       if (!open) { outs.append(h('section', { class: 'guide-out' }, h('button', { type: 'button', class: 'row-btn guide-out-btn', 'aria-expanded': 'false', onclick: toggle }, h('span', { class: 'chev' }, icon('chevron')), head))); return; }
       outs.append(h('section', { class: 'guide-out' + (single ? '' : ' open') },
         single ? head : h('button', { type: 'button', class: 'row-btn guide-out-btn', 'aria-expanded': 'true', onclick: toggle }, h('span', { class: 'chev' }, icon('chevron')), head),
         h('ol', { class: 'q-steps guide-steps' }, o.steps.map((s) => h('li', null,
           h('span', { class: 'guide-do', text: s.do }),
+          s.text ? h('span', { class: 'guide-say', text: s.text }) : null,
+          s.more ? h('ul', { class: 'gs-more guide-more' }, s.more.map((x) => h('li', { text: x }))) : null,
           s.where ? h('div', { class: 'q-line' }, h('span', { class: 'q-key', text: 'Where' }), h('span', { text: s.where })) : null,
           s.needs ? h('div', { class: 'q-line' }, h('span', { class: 'q-key', text: 'Needs' }), h('span', { text: s.needs })) : null))),
         o.fails ? h('div', { class: 'q-line guide-fails' }, h('span', { class: 'q-key', text: 'Breaks if' }), h('span', { text: o.fails })) : null));
     });
     box.append(outs);
-    box.append(h('div', null, h('button', { type: 'button', class: 'btn btn-sm', onclick: () => { S.dun.q = g.name; S.dun.kind = 'all'; go('dungeons'); } }, icon('gate'), 'Its enemies in the Dungeon Database')));
+    box.append(enemies());
     return box;
   }
   function pageGuides() {

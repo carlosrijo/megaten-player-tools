@@ -2706,6 +2706,126 @@ button.tag.ft-refold:focus-visible { outline: 2px solid var(--focus); outline-of
 .guide-out-btn:hover .guide-res-text { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .guide-out.open > .q-steps { margin-left: 22px; }
 .guide-out.open > .guide-fails { margin-left: 22px; }
+/* Dungeon Guides, a guide told as a story: the dungeon's map (the game's own walls, north up) beside the chapters, one
+   open at a time; the open chapter's places are lit on the map and the rest fades. Pictures carry the chapter (keys,
+   fragments, faces), words stay short. The key colours are the game's (Gray Key ... Four Colored Key), so they are data,
+   kept apart from the app's own palette: the same hue marks a pillar on the map, its key and the camp that drops it */
+.guide-detail.guide-story { max-width: 1180px; }
+.gs { --k-gray: #8f96b8; --k-black: #24283b; --k-blue: #2e7de9; --k-red: #f52a65; --k-yellow: #d9a400; --k-green: #4d8a1c; --k-orange: #d96f0b; --k-purple: #9854f1; --k-colorless: #ffffff; --k-none: var(--text-3);
+  --gs-floor: color-mix(in srgb, var(--text) 8%, var(--surface)); --gs-wall: color-mix(in srgb, var(--text) 34%, var(--surface));
+  display: grid; grid-template-columns: minmax(0, var(--gs-w, 440px)) minmax(0, 1fr); gap: 16px; align-items: start; }
+:root[data-theme="dark"] .gs { --k-gray: #a9b1d6; --k-black: #414868; --k-blue: #7aa2f7; --k-red: #f7768e; --k-yellow: #e0af68; --k-green: #9ece6a; --k-orange: #ff9e64; --k-purple: #bb9af7; --k-colorless: #f0efec; }
+.gs.gs-nomap { grid-template-columns: minmax(0, 1fr); }
+.gs-mapbox { position: sticky; top: 8px; display: grid; gap: 6px; padding: 6px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
+.gs-map { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.gs-maphost { display: grid; min-height: 120px; align-content: center; }
+.gs-maphost .note { margin: 0; text-align: center; }
+/* a chapter in a small corner of a big map shows that corner, with a small picture of the whole map */
+.gs-mapwrap { position: relative; display: grid; }
+.gs-zoom { position: absolute; right: 6px; bottom: 6px; height: 22px; padding: 0 8px; font-size: 11.5px; }
+.gs-mini-back { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.gs-mini .gs-floor { stroke-width: .5px; }
+.gs-mini-view { fill: color-mix(in srgb, var(--accent) 25%, transparent); stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.gs-floors { padding: 2px 2px 0; }
+.gs-floors .chip-btn { height: 24px; padding: 0 9px; }
+.gs-side { display: grid; gap: 8px; min-width: 0; }
+.gs-floor { fill: var(--gs-floor); stroke: var(--gs-wall); stroke-width: 1px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.gs-gates { fill: none; stroke: var(--gs-wall); stroke-width: 1px; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.gs-north { fill: var(--text-3); font-weight: 600; }
+.gs-k-gray { fill: var(--k-gray); } .gs-k-black { fill: var(--k-black); } .gs-k-blue { fill: var(--k-blue); } .gs-k-red { fill: var(--k-red); } .gs-k-yellow { fill: var(--k-yellow); }
+.gs-k-green { fill: var(--k-green); } .gs-k-orange { fill: var(--k-orange); } .gs-k-purple { fill: var(--k-purple); } .gs-k-colorless { fill: var(--k-colorless); } .gs-k-none { fill: var(--k-none); }
+.gs-ks-gray { stroke: var(--k-gray); } .gs-ks-black { stroke: var(--k-black); } .gs-ks-blue { stroke: var(--k-blue); } .gs-ks-red { stroke: var(--k-red); } .gs-ks-yellow { stroke: var(--k-yellow); }
+.gs-ks-green { stroke: var(--k-green); } .gs-ks-orange { stroke: var(--k-orange); } .gs-ks-purple { stroke: var(--k-purple); } .gs-ks-none { stroke: var(--k-none); }
+.gs-dot, .gs-rim { stroke: var(--surface); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.gs-rim { fill: none; }
+.gs-camp .gs-k-none { fill: var(--accent); }   /* a camp with no key colour: the app's own, so the dots stand out on the floor */
+:root[data-theme="dark"] .gs-camp .gs-k-none { fill: var(--focus); }
+.gs-swatch.gs-kb-none { background: var(--accent); }
+:root[data-theme="dark"] .gs-swatch.gs-kb-none { background: var(--focus); }
+.gs-k-colorless.gs-dot, .gs-k-black.gs-dot { stroke: var(--text-2); stroke-width: 1px; }
+.gs-letter { text-anchor: middle; font-weight: 700; fill: #15161e; pointer-events: none; }
+.gs-ink-black, .gs-ink-blue, .gs-ink-red, .gs-ink-green, .gs-ink-purple, .gs-ink-orange { fill: #ffffff; }
+:root[data-theme="dark"] .gs-ink-blue, :root[data-theme="dark"] .gs-ink-red, :root[data-theme="dark"] .gs-ink-green, :root[data-theme="dark"] .gs-ink-purple, :root[data-theme="dark"] .gs-ink-orange { fill: #15161e; }
+.gs-halo { fill: none; stroke-width: 2px; vector-effect: non-scaling-stroke; opacity: 0; stroke: var(--accent); }
+:root[data-theme="dark"] .gs-halo { stroke: var(--focus); }
+.gs-halo[class*="gs-ks-"] { stroke: unset; }
+.gs-faceback { fill: var(--surface-2); }
+.gs-facering { fill: none; stroke: var(--text); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.gs-boss .gs-facering { stroke: var(--chaos); stroke-width: 2px; }
+.gs-name { text-anchor: middle; font-weight: 600; fill: var(--text); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-linejoin: round; pointer-events: none; }
+.gs-startring { fill: none; stroke: var(--text); stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.gs-startdot { fill: var(--text); }
+.gs-mark { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+:root[data-theme="dark"] .gs-mark { fill: var(--focus); }
+.gs-chest .gs-mark { fill: var(--exp); }
+.gs-exit .gs-mark { fill: var(--text); }
+.gs-lead { stroke: var(--text); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.gs-anchor { fill: var(--text); }
+/* what is in front: pillars always show (they are the landmarks); camps rest faint; faces and start points only show in
+   the chapters that name them */
+.gs-place { transition: opacity .18s; }
+.gs-camp { opacity: .45; }
+.gs-enemy, .gs-boss, .gs-npc, .gs-start, .gs-spot { opacity: 0; pointer-events: none; }
+.gs-object, .gs-exit, .gs-chest { opacity: .55; }
+.gs-object .gs-name, .gs-exit .gs-name, .gs-chest .gs-name, .gs-npc .gs-name { display: none; }
+.gs-place.on .gs-name { display: inline; }
+.gs-map.lit .gs-object:not(.on), .gs-map.lit .gs-exit:not(.on), .gs-map.lit .gs-chest:not(.on) { opacity: .22; }
+.gs-map.lit .gs-pillar:not(.on) { opacity: .45; }
+.gs-map.lit .gs-camp:not(.on) { opacity: .12; }
+.gs-place.on { opacity: 1; pointer-events: auto; }
+.gs-place.on .gs-halo { opacity: .9; animation: gs-pulse 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes gs-pulse { 50% { opacity: .25; transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { .gs-place { transition: none; } .gs-place.on .gs-halo { animation: none; } }
+.gs-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 4px 2px; font-size: 12px; color: var(--text-2); min-height: 18px; }
+.gs-leg { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.gs-swatch { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px var(--border-strong); }
+.gs-kb-gray { background: var(--k-gray); } .gs-kb-black { background: var(--k-black); } .gs-kb-blue { background: var(--k-blue); } .gs-kb-red { background: var(--k-red); } .gs-kb-yellow { background: var(--k-yellow); }
+.gs-kb-green { background: var(--k-green); } .gs-kb-orange { background: var(--k-orange); } .gs-kb-purple { background: var(--k-purple); } .gs-kb-colorless { background: var(--k-colorless); } .gs-kb-none { background: var(--k-none); }
+.gs-kb-four { background: conic-gradient(var(--k-red) 0 25%, var(--k-yellow) 0 50%, var(--k-green) 0 75%, var(--k-blue) 0); }
+.gs-kb-start { background: var(--surface); box-shadow: 0 0 0 1.5px var(--text), inset 0 0 0 2px var(--surface), inset 0 0 0 9px var(--text); }
+/* the chapters: a numbered list, the open one a card with its pictures */
+.gs-chapters { margin: 0; padding: 0; list-style: none; display: grid; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: clip; }
+.gs-ch + .gs-ch { border-top: 1px solid var(--border); }
+.gs-head { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; cursor: pointer; color: var(--text-2); }
+.gs-head:hover { background: var(--hover); color: var(--text); }
+.gs-head:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 6px; }
+.gs-num { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--selected); color: var(--text); font-variant-numeric: tabular-nums; }
+.gs-title { font-weight: 600; }
+.gs-ch.on { box-shadow: inset 3px 0 0 var(--accent); }
+:root[data-theme="dark"] .gs-ch.on { box-shadow: inset 3px 0 0 var(--focus); }
+.gs-ch.on .gs-head { color: var(--text); padding-top: 10px; }
+.gs-ch.on .gs-num { background: var(--accent); color: var(--accent-ink); }
+.gs-ch.on .gs-title { font-size: 15px; font-family: var(--font-display); }
+.gs-body { display: grid; gap: 10px; padding: 0 12px 12px 42px; }
+.gs-text { margin: 0; max-width: 62ch; }
+.gs-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: center; }
+.gs-toks { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.gs-tok { display: inline-flex; align-items: center; gap: 6px; }
+.gs-toks > .gs-tok { padding: 3px 9px 3px 3px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); }
+.gs-tok[tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.gs-pic { flex: none; width: 32px; height: 32px; border-radius: 6px; background: color-mix(in srgb, var(--text) 12%, var(--surface)); display: grid; place-items: center; overflow: hidden; }
+.gs-pic img { display: block; width: 32px; height: 32px; }
+.gs-pic.gs-pic-none { display: none; }
+.gs-toks > .gs-tok:not(:has(> .gs-pic:not(.gs-pic-none))) { padding-left: 9px; min-height: 32px; }
+.gs-pic-mob, .gs-pic-npc { border-radius: 50%; }
+.gs-pic-npc img { object-fit: cover; object-position: top; }
+.gs-toks > .gs-tok-text, .gs-toks > .gs-tok-place { padding-left: 9px; min-height: 32px; }
+.gs-toks > .gs-tok-place { padding-left: 6px; }
+.gs-tname { display: grid; line-height: 1.25; font-weight: 600; font-size: 13px; }
+.gs-n { font-weight: 700; display: inline; }
+.gs-tname:has(.gs-n) { display: block; }
+.gs-tnote { display: block; font-weight: 400; font-size: 11px; color: var(--text-3); }
+.gs-op { color: var(--text-3); font-weight: 600; }
+.gs-badge { flex: none; min-width: 22px; height: 22px; padding: 0 3px; box-sizing: border-box; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; color: #15161e; box-shadow: 0 0 0 1px var(--border-strong); cursor: help; }
+.gs-badge.gs-kb-black, .gs-badge.gs-kb-blue, .gs-badge.gs-kb-red, .gs-badge.gs-kb-green, .gs-badge.gs-kb-purple, .gs-badge.gs-kb-orange { color: #ffffff; }
+:root[data-theme="dark"] .gs-badge.gs-kb-blue, :root[data-theme="dark"] .gs-badge.gs-kb-red, :root[data-theme="dark"] .gs-badge.gs-kb-green, :root[data-theme="dark"] .gs-badge.gs-kb-purple, :root[data-theme="dark"] .gs-badge.gs-kb-orange { color: #15161e; }
+.gs-badge.gs-badge-word { border-radius: 999px; padding: 0 8px; font-weight: 600; background: var(--surface); color: var(--text); cursor: default; }
+.guide-say { color: var(--text-2); max-width: 80ch; }
+.guide-more { border-top: 0; padding-top: 0; }
+.guide-out.open > .gs { margin: 6px 0 4px 22px; }
+.gs-more { margin: 0; padding: 8px 0 0 16px; border-top: 1px solid var(--border); display: grid; gap: 3px; font-size: 12px; color: var(--text-2); max-width: 78ch; }
+.gs-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 1020px) { .gs { grid-template-columns: minmax(0, 1fr); } .gs-mapbox { position: static; max-width: var(--gs-w, 440px); } }
 /* the Demon Planner's builds: the gallery's cards (the Build Planner's, with the demon's picture where the pieces are) */
 .rbp-build-pic { width: 45px; height: 45px; border-radius: 10px; background: var(--surface-2); display: grid; place-items: center; overflow: hidden; align-self: start; }
 .rbp-build-pic.none { opacity: .5; }
